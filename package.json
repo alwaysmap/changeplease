@@ -1,0 +1,26 @@
+{
+  "name": "impact-cafes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "a11y": "pa11y-ci --sitemap http://localhost:4321/sitemap-index.xml",
+    "a11y:built": "pa11y-ci dist/index.html dist/suggest/index.html dist/cafe/*/index.html",
+    "backup": "node scripts/backup-airtable.mjs",
+    "restore": "node scripts/restore-airtable.mjs",
+    "geocode": "node scripts/geocode-row.mjs"
+  },
+  "dependencies": {
+    "astro": "^5.0.0",
+    "maplibre-gl": "^4.7.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.0",
+    "pa11y-ci": "^3.1.0",
+    "typescript": "^5.6.0"
+  }
+}

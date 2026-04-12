@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+
+// Replace this with your real Airtable form embed URL after creating the base.
+// Find it in Airtable: open the table → Forms → Share form → Embed this form on your site.
+const FORM_EMBED_URL = import.meta.env.PUBLIC_AIRTABLE_FORM_URL || 'about:blank';
+---
+<Base
+  title="Suggest a café — Impact Cafés"
+  description="Know a coffee shop with an impact mission? Tell us and we'll add it."
+>
+  <h1>Suggest a café</h1>
+  <p>
+    Know a coffee shop with a training, recovery, reentry, or other social-impact mission?
+    Fill in the form below — we'll review it and add it to the map.
+  </p>
+  <p>
+    <em>Are you the owner of an existing listing?</em> Same form works — check the
+    "I'm the owner" option and we'll prioritize your edit.
+  </p>
+
+  {FORM_EMBED_URL === 'about:blank' ? (
+    <div style="padding:2rem;background:#fff4e5;border:1px solid #f0c48a;border-radius:8px;">
+      <strong>Form not configured yet.</strong> Set <code>PUBLIC_AIRTABLE_FORM_URL</code>
+      in your environment to your Airtable form's embed URL. See <code>OPS.md</code>.
+    </div>
+  ) : (
+    <iframe
+      class="airtable-embed"
+      src={FORM_EMBED_URL}
+      width="100%"
+      height="900"
+      style="background: white; border: 1px solid var(--border); border-radius: 8px;"
+      title="Suggest a café form"
+    ></iframe>
+  )}
+</Base>

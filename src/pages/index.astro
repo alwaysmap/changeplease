@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import Map from '../components/Map.astro';
+import { fetchCafes } from '../services/airtable';
+
+const all = await fetchCafes();
+const cafes = all.filter((c) => c.status === 'Approved');
+const featured = cafes.filter((c) => c.featured);
+---
+<Base
+  title="Impact Cafés"
+  description="Coffee shops with a mission — training and employment for people in recovery, reentry, and more."
+>
+  <Map cafes={cafes} />
+
+  {featured.length > 0 && (
+    <section>
+      <h2>Featured</h2>
+      <ul class="cafe-list">
+        {featured.map((c) => (
+          <li class="cafe-card">
+            <h3><a href={`/cafe/${c.slug}`}>{c.name}</a></h3>
+            <div class="city">{c.city}, {c.state}</div>
+            <p>{c.missionSummary}</p>
+            {c.populationsServed.map((p) => (
+              <span class="pill">{p}</span>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section>
+    <h2>All cafés</h2>
+    <ul class="cafe-list">
+      {cafes.map((c) => (
+        <li class="cafe-card">
+          <h3><a href={`/cafe/${c.slug}`}>{c.name}</a></h3>
+          <div class="city">{c.city}, {c.state}</div>
+          <p>{c.missionSummary}</p>
+          {c.populationsServed.map((p) => (
+            <span class="pill">{p}</span>
+          ))}
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>

@@ -1,0 +1,67 @@
+---
+import Base from '../../layouts/Base.astro';
+import { fetchCafes } from '../../services/airtable';
+
+export async function getStaticPaths() {
+  const cafes = await fetchCafes();
+  // Render Approved AND Hidden — keeps shared links working after a café closes.
+  return cafes.map((cafe) => ({
+    params: { slug: cafe.slug },
+    props: { cafe },
+  }));
+}
+
+const { cafe } = Astro.props;
+
+const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+  `${cafe.address}, ${cafe.city}, ${cafe.state}`
+)}`;
+---
+<Base
+  title={`${cafe.name} — Impact Cafés`}
+  description={cafe.missionSummary}
+  ogImage={cafe.photo?.url ?? null}
+>
+  <article class="cafe-page">
+    {cafe.status === 'Hidden' && (
+      <div class="closed-banner">
+        <strong>This café is no longer operating.</strong> We're keeping this page so older links still work.
+      </div>
+    )}
+
+    <h1>{cafe.name}</h1>
+    <div class="meta">
+      {cafe.city}, {cafe.state}
+      {cafe.brand && <> · <em>{cafe.brand}</em></>}
+    </div>
+
+    {cafe.photo && (
+      <img src={cafe.photo.url} alt={cafe.name} style="max-width:100%;border-radius:8px;" />
+    )}
+
+    <p>{cafe.missionSummary}</p>
+
+    {cafe.trainingPartner && (
+      <p><strong>Training partner:</strong> {cafe.trainingPartner}</p>
+    )}
+    {cafe.hiringModel && (
+      <p><strong>Hiring model:</strong> {cafe.hiringModel}</p>
+    )}
+    {cafe.populationsServed.length > 0 && (
+      <p>
+        <strong>Populations served:</strong>{' '}
+        {cafe.populationsServed.map((p) => (
+          <span class="pill">{p}</span>
+        ))}
+      </p>
+    )}
+
+    {cafe.status === 'Approved' && (
+      <div class="actions">
+        <a href={directionsUrl} target="_blank" rel="noopener noreferrer">Directions</a>
+        {cafe.website && <a href={cafe.website} target="_blank" rel="noopener noreferrer">Website</a>}
+        <a href={`/suggest?edit=${cafe.id}`}>Suggest an edit</a>
+      </div>
+    )}
+  </article>
+</Base>

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.astro/
+.cache/
+.env
+.env.local
+.env.*.local
+.DS_Store
+.vscode/
+.idea/
+*.log
+backups/*.json
+backups/*.zip
+!backups/.gitkeep
