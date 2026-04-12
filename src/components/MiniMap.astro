@@ -1,0 +1,88 @@
+---
+import type { Cafe } from '../services/types';
+
+interface Props {
+  cafe: Cafe;
+  zoom?: number;
+}
+
+const { cafe, zoom = 14 } = Astro.props;
+---
+<div
+  class="minimap"
+  data-lat={cafe.lat}
+  data-lng={cafe.lng}
+  data-zoom={zoom}
+  data-category={cafe.category}
+  data-name={cafe.name}
+  role="img"
+  aria-label={`Neighborhood map showing ${cafe.name}`}
+></div>
+
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+
+<script>
+  import maplibregl from 'maplibre-gl';
+  import { CATEGORY_STYLES } from '../lib/categories';
+  import type { CafeCategory } from '../services/types';
+  import '../styles/maplibre.css';
+
+  for (const el of Array.from(document.querySelectorAll('.minimap')) as HTMLDivElement[]) {
+    const lat = Number(el.dataset.lat);
+    const lng = Number(el.dataset.lng);
+    const zoom = Number(el.dataset.zoom) || 14;
+    const category = (el.dataset.category as CafeCategory) || 'other';
+    const cat = CATEGORY_STYLES[category];
+
+    const map = new maplibregl.Map({
+      container: el,
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      center: [lng, lat],
+      zoom,
+      // Smaller map: keep pinch/scroll zoom but disable rotation/pitch.
+      pitchWithRotate: false,
+      dragRotate: false,
+      touchPitch: false,
+    });
+    map.touchZoomRotate.disableRotation();
+    // No scroll-wheel zoom on the detail page — it would hijack page scroll
+    // when the cursor passes over the map. Pinch-zoom (touch) and the +/-
+    // controls still work.
+    map.scrollZoom.disable();
+    map.addControl(new maplibregl.NavigationControl({ showZoom: true, showCompass: false, visualizePitch: false }), 'top-right');
+
+    map.on('style.load', () => {
+      const NOISY = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
+      for (const layer of map.getStyle().layers ?? []) {
+        if (NOISY.some((re) => re.test(layer.id))) {
+          try { map.setLayoutProperty(layer.id, 'visibility', 'none'); } catch {}
+        }
+      }
+    });
+
+    const pin = document.createElement('div');
+    pin.className = 'cafe-pin minimap__pin';
+    pin.innerHTML = `
+      <svg class="cafe-pin__svg" width="44" height="56" viewBox="0 0 44 56" aria-hidden="true">
+        <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
+              fill="${cat.color}" stroke="white" stroke-width="2.5"/>
+        <g transform="translate(13 13) scale(0.75)" fill="white">${cat.icon}</g>
+      </svg>
+    `;
+    new maplibregl.Marker({ element: pin, anchor: 'bottom' })
+      .setLngLat([lng, lat])
+      .addTo(map);
+  }
+</script>
+
+<style>
+  .minimap {
+    width: 100%;
+    height: 320px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #f0ede6;
+    margin: 1rem 0 1.5rem;
+  }
+</style>

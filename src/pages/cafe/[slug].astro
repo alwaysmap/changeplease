@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import MiniMap from '../../components/MiniMap.astro';
 import { fetchCafes } from '../../services/airtable';
 
 export async function getStaticPaths() {
@@ -23,6 +24,8 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
   ogImage={cafe.photo?.url ?? null}
 >
   <article class="cafe-page">
+    <a class="back-link" href={`/?focus=${encodeURIComponent(cafe.slug)}`}>← Back to the map</a>
+
     {cafe.status === 'Hidden' && (
       <div class="closed-banner">
         <strong>This café is no longer operating.</strong> We're keeping this page so older links still work.
@@ -35,11 +38,18 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
       {cafe.brand && <> · <em>{cafe.brand}</em></>}
     </div>
 
+    {cafe.status === 'Approved' && (
+      <div class="actions">
+        <a href={directionsUrl} target="_blank" rel="noopener noreferrer">Directions</a>
+        {cafe.website && <a href={cafe.website} target="_blank" rel="noopener noreferrer">Website</a>}
+      </div>
+    )}
+
     {cafe.photo && (
       <img src={cafe.photo.url} alt={cafe.name} style="max-width:100%;border-radius:8px;" />
     )}
 
-    <p>{cafe.missionSummary}</p>
+    <p class="mission">{cafe.missionSummary}</p>
 
     {cafe.trainingPartner && (
       <p><strong>Training partner:</strong> {cafe.trainingPartner}</p>
@@ -56,12 +66,14 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
       </p>
     )}
 
+    {cafe.status === 'Approved' && cafe.lat != null && cafe.lng != null && (
+      <MiniMap cafe={cafe} />
+    )}
+
     {cafe.status === 'Approved' && (
-      <div class="actions">
-        <a href={directionsUrl} target="_blank" rel="noopener noreferrer">Directions</a>
-        {cafe.website && <a href={cafe.website} target="_blank" rel="noopener noreferrer">Website</a>}
-        <a href={`/suggest?edit=${cafe.id}`}>Suggest an edit</a>
-      </div>
+      <p class="edit-cta">
+        Something out of date? <a href={`/suggest?edit=${cafe.id}`}>Suggest an edit</a>.
+      </p>
     )}
   </article>
 </Base>

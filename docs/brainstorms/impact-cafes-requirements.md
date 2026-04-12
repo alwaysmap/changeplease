@@ -6,7 +6,7 @@
 
 ## Context
 
-A non-profit (the Change Please / DIRT Coffee Bar / Convict Coffee Company circle in Denver) wants a low-maintenance "app" highlighting coffee shops with a social-impact mission — shops that train and employ people in recovery or reentering the workforce.
+A non-profit (the Change Please / DIRT Coffee Bar / Convict Coffee Company circle in Denver) wants a low-maintenance "app" highlighting cafés and coffee shops with a social-impact mission — shops that train and employ people in recovery or reentering the workforce.
 
 Today they have a Google My Map with branded pins. That's fine for display but doesn't support: structured admin, public submissions with moderation, custom impact metadata, or rich per-location social share cards.
 
@@ -23,6 +23,8 @@ The trigger: a LinkedIn post from Andy Magel asking which Denver coffee shops ar
 - **Near-zero maintenance** — no monthly babysitting, no framework-upgrade breakage
 - Free or near-free hosting
 - Avoid Google geocode-retention ToS issues (store lat/lng from a provider whose ToS allows it)
+- **Mobile-first.** The primary use case is someone walking around with a phone trying to find a nearby impact café. Layout, tap targets, and map controls must work flawlessly at ~360px wide before any larger-viewport enhancements are considered.
+- **Map aesthetic:** warm pastel "Google Maps Lite" backdrop (matching the look of the existing Google My Map), not a stark locator-map style. Site chrome stays neutral so each café's brand color is the focal point on the map.
 
 ## Non-goals (v1)
 

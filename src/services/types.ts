@@ -1,4 +1,5 @@
 export type CafeStatus = 'Pending' | 'Approved' | 'Hidden';
+export type CafeCategory = 'coffeeshop' | 'cafe' | 'other';
 
 export interface Cafe {
   id: string;
@@ -15,7 +16,7 @@ export interface Cafe {
   populationsServed: string[];
   hiringModel: string | null;
   photo: { url: string; width: number; height: number } | null;
-  pinColor: string;
+  category: CafeCategory;
   brand: string | null;
   featured: boolean;
   status: CafeStatus;

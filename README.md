@@ -1,10 +1,10 @@
 # Impact Cafés
 
-A static site that displays a map of coffee shops with a social-impact mission (training and employment for people in recovery, reentry, etc.). Initial pilot covers the Denver area.
+A static site that displays a map of **cafés and coffee shops with a social-impact mission** — places that train and employ people in recovery, reentry, and other under-served communities. Initial pilot covers the Denver area.
 
 ## Goals
 
-- Map view of impact cafés with branded pins.
+- Map view of impact cafés with each shop's own brand color/icon as a pin.
 - Per-café page at a stable URL, with a real social-share preview (OG tags rendered into HTML at build time).
 - Café metadata beyond what a Google Business listing provides: training partner, populations served, hiring model.
 - Public submission form. New cafés enter as `Pending` and require admin approval before appearing.
@@ -31,10 +31,10 @@ A static site that displays a map of coffee shops with a social-impact mission (
 | CMS / admin | Airtable |
 | Public submission | Airtable form |
 | Site generator | Astro (static) |
-| Map | MapLibre GL JS + MapTiler tiles |
+| Map tiles | MapLibre GL JS + OpenFreeMap (free, no API key) |
 | Geocoding | MapTiler (license permits storing results) |
 | Hosting | Cloudflare Pages |
-| Rebuild trigger | Airtable automation → Cloudflare deploy hook |
+| Rebuild trigger | Airtable webhook → Cloudflare deploy hook |
 
 ## Running locally
 
@@ -45,18 +45,19 @@ npm run dev
 
 The site runs on http://localhost:4321 using sample data from `public/fixtures/cafes.json`. No environment variables required for development — the Airtable client falls back to fixtures when credentials are missing.
 
-To wire up real data, see [OPS.md](./OPS.md).
+To wire up real data, see [SETUP.md](./SETUP.md). For ongoing operations (geocoding new entries, backups, failure recovery), see [MAINTENANCE.md](./MAINTENANCE.md).
 
 ## Repo layout
 
 ```
-README.md                         goals + non-goals (this file)
-OPS.md                            full setup, deploy, backup/restore
-docs/brainstorms/                 the WHAT and WHY
-docs/plans/                       the HOW
-src/                              the Astro site
-scripts/                          Airtable automation script + backup/restore
-public/fixtures/                  sample data
+README.md           goals + non-goals (this file)
+SETUP.md            one-time stand-up: Airtable, MapTiler, Cloudflare, etc.
+MAINTENANCE.md      day-to-day: geocoding, backups, failure recovery
+docs/brainstorms/   the WHAT and WHY
+docs/plans/         the HOW
+src/                the Astro site
+scripts/            backup, restore, geocoding CLIs
+public/fixtures/    sample data so the site builds without secrets
 ```
 
 ## License

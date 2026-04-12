@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+
+// Edit this file directly to update About copy. Plain prose, no CMS round-trip.
+---
+<Base
+  title="About — Impact Cafés"
+  description="What this site is, who runs it, and how to get in touch."
+>
+  <article class="prose">
+    <h1>About</h1>
+
+    <p>
+      <strong>Impact Cafés</strong> is a directory of cafés and coffee shops with a social-impact
+      mission — places that train and employ people in recovery, in reentry, with disabilities,
+      and from other under-served communities.
+    </p>
+
+    <p>
+      Existing café-finder apps surface convenience metrics — Wi-Fi, hours, ratings. They don't
+      tell you which shops are doing meaningful work behind the counter. This site exists to make
+      that visible, so a coffee run can be a small choice that compounds.
+    </p>
+
+    <h2>What's listed here</h2>
+    <p>
+      Cafés are added by us after a public submission, or directly by the café
+      owner. Each listing covers the basics (location, hours via the café's own site) plus the
+      mission-specific details a Google listing doesn't capture: training partner, populations
+      served, and hiring model.
+    </p>
+
+    <h2>Suggest a café</h2>
+    <p>
+      Know somewhere we should add? <a href="/suggest">Suggest a café</a> — it takes a minute.
+      Owners can use the same form to update their own listing.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      <!-- TODO: replace placeholders with real contact info before launch. -->
+      Run by <a href="https://example.org">Organization Name</a>.<br />
+      Questions, corrections, or partnership ideas: <a href="mailto:hello@example.org">hello@example.org</a>.
+    </p>
+
+    <h2>Credits</h2>
+    <ul>
+      <li>Map tiles &amp; geocoding: <a href="https://www.maptiler.com/" rel="noopener">MapTiler</a>, with data from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>.</li>
+      <li>Built with <a href="https://astro.build/" rel="noopener">Astro</a> and <a href="https://maplibre.org/" rel="noopener">MapLibre GL</a>.</li>
+      <li>Hosted on <a href="https://pages.cloudflare.com/" rel="noopener">Cloudflare Pages</a>.</li>
+      <li>Source code: <a href="https://github.com/alwaysmap/changeplease">github.com/alwaysmap/changeplease</a>.</li>
+    </ul>
+  </article>
+</Base>
+
+<style>
+  .prose { max-width: 680px; }
+  .prose p { margin: 0.75rem 0 1.25rem; }
+  .prose h2 { margin-top: 2rem; }
+  .prose ul { padding-left: 1.25rem; }
+  .prose li { margin: 0.35rem 0; }
+</style>

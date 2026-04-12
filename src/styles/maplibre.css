@@ -1,0 +1,86 @@
+/* MapLibre GL DOM overrides — styling someone else's library, kept separate
+   from our own component CSS so the boundary is obvious. Imported by the
+   components that mount a MapLibre map (Locator, MiniMap). */
+
+/* === Pin (custom DOM marker we attach to MapLibre via Marker({element})) === */
+.cafe-pin {
+  position: relative;
+  width: 44px;
+  height: 56px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: block;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease-out;
+}
+.cafe-pin:hover,
+.cafe-pin:focus-visible {
+  transform: scale(1.08);
+  outline: none;
+}
+.cafe-pin__svg {
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+/* === "You are here" dot (rendered by us, not by GeolocateControl) === */
+.user-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 3px solid white;
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.25), 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* === Popup === */
+.maplibregl-popup-content {
+  border-radius: 10px;
+  padding: 0.7rem 0.95rem 0.75rem;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  line-height: 1.35;
+}
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.popup__name {
+  font-weight: 700;
+  font-size: 1rem;
+  color: #1c1c1c;
+  line-height: 1.2;
+  text-decoration: none;
+  border-radius: 3px;
+}
+.popup__name:hover {
+  color: #2f6b5e;
+  text-decoration: underline;
+}
+.popup__name:focus-visible {
+  outline: 2px solid #2f6b5e;
+  outline-offset: 2px;
+}
+.popup__addr {
+  color: #6b7280;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+/* === Built-in nav controls (zoom +/-, geolocate) — make them tap-friendly === */
+.maplibregl-ctrl-group button {
+  width: 36px !important;
+  height: 36px !important;
+}
+
+/* === MiniMap (cafe detail page): the pin is decorative, not interactive === */
+.minimap__pin {
+  cursor: default;
+  pointer-events: none;
+}
+.minimap__pin:hover {
+  transform: none;
+}

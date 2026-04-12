@@ -1,71 +1,275 @@
+/* Mobile-first. All defaults target ~360-420px viewports.
+   Larger breakpoints layered on at the bottom of this file. */
+
 :root {
   --bg: #fafaf7;
-  --fg: #1a1a1a;
-  --muted: #666;
-  --accent: #3F7D58;
-  --border: #e6e6e0;
-  --radius: 8px;
-  --maxw: 1100px;
+  --surface: #ffffff;
+  --fg: #1c1c1c;
+  --muted: #6b7280;
+  --accent: #2f6b5e;
+  --accent-hover: #244f47;
+  --border: #e6e3dc;
+  --pill-bg: #efece5;
+  --radius: 6px;
+  --maxw: 980px;
+
+  /* Min touch target across all interactive elements. WCAG 2.5.5 says 44px. */
+  --tap-min: 44px;
 }
 
 * { box-sizing: border-box; }
+
+html {
+  /* Reserve a stable scrollbar gutter so its appearance doesn't shift layout,
+     and avoid macOS "Always show scrollbars" looking like ragged right padding. */
+  scrollbar-gutter: stable;
+}
 
 html, body {
   margin: 0;
   padding: 0;
   background: var(--bg);
   color: var(--fg);
-  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px;          /* never <16px on mobile — iOS auto-zooms inputs below this */
+  line-height: 1.55;
+  font-weight: 400;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;       /* belt-and-braces against any horizontal overflow */
 }
 
-a { color: var(--accent); }
-a:hover { text-decoration: underline; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
+h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.2rem; margin: 1.5rem 0 0.75rem; }
+h3 { font-size: 1rem; }
 
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
+
+/* === Header: stacks on mobile, row on wider === */
 header.site {
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 1rem 1.25rem;
+  padding: 0.75rem 1rem;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
 }
-header.site h1 { margin: 0; font-size: 1.25rem; }
-header.site nav a { margin-left: 1rem; }
+header.site h1 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg);
+  text-align: center;
+}
+header.site h1 a { color: inherit; }
+header.site h1 a:hover { text-decoration: none; color: var(--accent); }
+header.site nav {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+header.site nav a {
+  color: var(--fg);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.4rem 0.25rem;
+  min-height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+}
+header.site nav a:hover { color: var(--accent); text-decoration: none; }
 
-main { max-width: var(--maxw); margin: 0 auto; padding: 1.25rem; }
+main { max-width: var(--maxw); margin: 0 auto; padding: 1rem 1rem 2rem; }
 
 footer.site {
   border-top: 1px solid var(--border);
-  padding: 1.5rem 1.25rem;
+  padding: 1.5rem 1rem;
   text-align: center;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   margin-top: 3rem;
 }
 
+/* === Buttons: meet 44px minimum tap height on mobile === */
+.btn, .cafe-page .actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0.55rem 1.1rem;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.btn:hover, .cafe-page .actions a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+.btn--primary {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: white; }
+
+/* === Map ===
+   On mobile the map dominates the viewport (it's the primary nav).
+   Larger screens get a more constrained height. */
 .map-wrap {
-  height: 60vh;
-  min-height: 360px;
+  height: 70svh;             /* svh = small viewport height — accounts for mobile URL bar */
+  min-height: 320px;
   border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--border);
   margin-bottom: 1.5rem;
+  background: #f0ede6;
+  touch-action: pan-x pan-y; /* lets MapLibre handle pinch-zoom; prevents page scroll inside the map */
 }
 
-.cafe-list { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.cafe-card { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: white; }
+/* === Cafe list cards: single-column on mobile, grid on wider === */
+.cafe-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1fr;
+}
+.cafe-card {
+  position: relative;       /* anchors the full-card-link overlay below */
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s;
+}
+.cafe-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
 .cafe-card h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
-.cafe-card .city { color: var(--muted); font-size: 0.9rem; }
-.cafe-card .pill { display: inline-block; padding: 2px 8px; background: #f0efe9; border-radius: 999px; font-size: 0.75rem; margin-right: 4px; margin-top: 4px; }
-
-.cafe-page { max-width: 700px; }
-.cafe-page .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
-.cafe-page .actions a {
-  display: inline-block; padding: 0.5rem 1rem; border: 1px solid var(--border);
-  border-radius: var(--radius); text-decoration: none; background: white;
+.cafe-card h3 a {
+  color: var(--fg);
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
 }
-.cafe-page .meta { color: var(--muted); margin-bottom: 1rem; }
+.cafe-card h3 a:hover { color: var(--accent); text-decoration: none; }
+
+/* The h3's <a> is the real, semantic link. This pseudo-element extends its
+   click area to cover the entire card. Screen readers still announce it as
+   one link with the cafe name. */
+.cafe-card h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--radius);
+}
+.cafe-card h3 a:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cafe-card .city { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.5rem; }
+
+.empty-state {
+  padding: 1.5rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+.empty-state h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.empty-state p { margin: 0 0 1rem; color: var(--muted); font-size: 0.9rem; }
+.empty-state--filter { padding: 1rem; }
+.empty-state--filter p { margin: 0; }
+
+.pill {
+  display: inline-block;
+  padding: 2px 10px;
+  background: var(--pill-bg);
+  color: var(--fg);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: 4px;
+  margin-top: 4px;
+}
+
+/* === Cafe detail page === */
+.cafe-page { max-width: 700px; }
+.cafe-page .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 1rem;
+  min-height: 32px;
+}
+.cafe-page .back-link:hover { color: var(--accent); text-decoration: none; }
+.cafe-page .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 1.25rem 0; }
+.cafe-page .meta { color: var(--muted); margin-bottom: 1rem; font-size: 0.95rem; }
+.cafe-page img { max-width: 100%; border-radius: var(--radius); margin-bottom: 1rem; }
+.cafe-page .mission {
+  font-size: 1.15rem;
+  line-height: 1.45;
+  margin: 1.25rem 0;
+}
+.cafe-page .edit-cta {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
 .cafe-page .closed-banner {
-  background: #fff4e5; border: 1px solid #f0c48a; padding: 0.75rem 1rem;
-  border-radius: var(--radius); margin-bottom: 1rem;
+  background: #fff4e5;
+  border: 1px solid #f0c48a;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--radius);
+  margin-bottom: 1.25rem;
+}
+
+/* === Responsive: tablet and up === */
+@media (min-width: 640px) {
+  h1 { font-size: 2rem; }
+  h2 { font-size: 1.4rem; }
+
+  header.site {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 1rem 1.5rem;
+  }
+  header.site h1 { text-align: left; }
+  header.site nav { justify-content: flex-end; }
+
+  main { padding: 1.5rem; }
+
+  .map-wrap { height: 60vh; min-height: 380px; }
+
+  .cafe-list {
+    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+  .cafe-card { padding: 1.25rem; }
+}
+
+/* === Reduced motion: respect the user's OS preference === */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
 }

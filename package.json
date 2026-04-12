@@ -12,7 +12,9 @@
     "a11y:built": "pa11y-ci dist/index.html dist/suggest/index.html dist/cafe/*/index.html",
     "backup": "node scripts/backup-airtable.mjs",
     "restore": "node scripts/restore-airtable.mjs",
-    "geocode": "node scripts/geocode-row.mjs"
+    "geocode": "node scripts/geocode-row.mjs",
+    "geocode:pending": "node scripts/geocode-pending.mjs",
+    "setup:cloudflare": "node scripts/setup-cloudflare.mjs"
   },
   "dependencies": {
     "astro": "^5.0.0",

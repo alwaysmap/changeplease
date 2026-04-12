@@ -14,7 +14,7 @@
     "populationsServed": ["Disability employment", "Youth"],
     "hiringModel": "Direct hire",
     "photo": null,
-    "pinColor": "#3F7D58",
+    "category": "coffeeshop",
     "brand": "DIRT Coffee",
     "featured": true,
     "status": "Approved"
@@ -34,7 +34,7 @@
     "populationsServed": ["Reentry", "Recovery"],
     "hiringModel": "Training program",
     "photo": null,
-    "pinColor": "#E07B39",
+    "category": "coffeeshop",
     "brand": "Change Please",
     "featured": false,
     "status": "Approved"
@@ -54,7 +54,7 @@
     "populationsServed": ["Reentry"],
     "hiringModel": "Direct hire",
     "photo": null,
-    "pinColor": "#C0392B",
+    "category": "cafe",
     "brand": "Convict Coffee",
     "featured": false,
     "status": "Approved"

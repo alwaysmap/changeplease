@@ -6,23 +6,23 @@ import { loadFixtures } from './fixtures';
 //
 // To populate these after creating your base, see OPS.md → "Get field IDs".
 const FIELDS = {
-  name: 'fld_REPLACE_ME_name',
-  slug: 'fld_REPLACE_ME_slug',
-  address: 'fld_REPLACE_ME_address',
-  city: 'fld_REPLACE_ME_city',
-  state: 'fld_REPLACE_ME_state',
-  lat: 'fld_REPLACE_ME_lat',
-  lng: 'fld_REPLACE_ME_lng',
-  website: 'fld_REPLACE_ME_website',
-  missionSummary: 'fld_REPLACE_ME_mission',
-  trainingPartner: 'fld_REPLACE_ME_partner',
-  populationsServed: 'fld_REPLACE_ME_populations',
-  hiringModel: 'fld_REPLACE_ME_hiring',
-  photo: 'fld_REPLACE_ME_photo',
-  pinColor: 'fld_REPLACE_ME_pin_color',
-  brand: 'fld_REPLACE_ME_brand',
-  featured: 'fld_REPLACE_ME_featured',
-  status: 'fld_REPLACE_ME_status',
+  name: 'fldLIbYwt6tp2awo5',
+  slug: 'fldOeF7JD3CFdQHYx',
+  address: 'fldsdRQPZCbduxdYu',
+  city: 'fldb148CM2zBJnUFP',
+  state: 'fld2fxnGauvCwJyzj',
+  lat: 'fldOOPDxE3caxSkK6',
+  lng: 'fldZ2wkrOjc8oDjW9',
+  website: 'fld1yc4t7R6SuI6A2',
+  missionSummary: 'fldNcyBJXsBvpVjKd',
+  trainingPartner: 'fldBL75hNflqAmLWh',
+  populationsServed: 'fldQLHoBcFcZzwvrO',
+  hiringModel: 'fldJUDg4uoLW2BMZm',
+  photo: 'fld6leUa0zDOHy2yj',
+  category: 'fld8vTDMxxeWnZbmU',
+  brand: 'fld5G1UxERH8lOQ3O',
+  featured: 'fldgCqq0Sl3Id3vda',
+  status: 'fldPmINSloRMOpdJN',
 } as const;
 
 interface AirtableRecord {
@@ -68,7 +68,23 @@ export async function fetchCafes(): Promise<Cafe[]> {
     offset = json.offset;
   } while (offset);
 
-  return records.map(toCafe).filter((c): c is Cafe => c !== null);
+  const cafes = records.map(toCafe).filter((c): c is Cafe => c !== null);
+  return ensureUniqueSlugs(cafes);
+}
+
+// Defensive last-line-of-defense: if two cafes ended up with the same slug
+// (e.g. admin missed the duplicate-flag warning), suffix the later ones with
+// -2, -3 etc. so URLs stay unique and the build doesn't crash.
+function ensureUniqueSlugs(cafes: Cafe[]): Cafe[] {
+  const seen = new Map<string, number>();
+  return cafes.map((cafe) => {
+    const count = (seen.get(cafe.slug) ?? 0) + 1;
+    seen.set(cafe.slug, count);
+    if (count === 1) return cafe;
+    const uniqueSlug = `${cafe.slug}-${count}`;
+    console.warn(`[airtable] duplicate slug "${cafe.slug}" — using "${uniqueSlug}". Fix this in Airtable.`);
+    return { ...cafe, slug: uniqueSlug };
+  });
 }
 
 function toCafe(record: AirtableRecord): Cafe | null {
@@ -85,6 +101,9 @@ function toCafe(record: AirtableRecord): Cafe | null {
 
   const photoAttachments = f[FIELDS.photo] as Array<{ url: string; width: number; height: number }> | undefined;
   const photo = photoAttachments?.[0] ?? null;
+  const rawCategory = str(f[FIELDS.category]).toLowerCase();
+  const category: 'coffeeshop' | 'cafe' | 'other' =
+    rawCategory === 'coffeeshop' || rawCategory === 'cafe' ? rawCategory : 'other';
 
   return {
     id: record.id,
@@ -101,7 +120,7 @@ function toCafe(record: AirtableRecord): Cafe | null {
     populationsServed: arr(f[FIELDS.populationsServed]),
     hiringModel: str(f[FIELDS.hiringModel]) || null,
     photo,
-    pinColor: str(f[FIELDS.pinColor]) || '#1F2937',
+    category,
     brand: str(f[FIELDS.brand]) || null,
     featured: Boolean(f[FIELDS.featured]),
     status: (str(f[FIELDS.status]) as CafeStatus) || 'Pending',

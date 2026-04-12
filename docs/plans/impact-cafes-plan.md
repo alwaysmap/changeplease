@@ -134,3 +134,20 @@ These are documented in the requirements doc as v1+:
 - Cloudflare Web Analytics wiring.
 
 Each is a small additive change — none require revisiting the architecture.
+
+## Scale path: Phase A → Phase B (cluster cutover)
+
+Current implementation is **Phase A**: one HTML `Marker` per café, beautiful per-café pins (logo or initial inside a brand-colored teardrop). Caps out usefully around **30–50 visible cafés** before pins start piling up. Plenty for the Denver pilot.
+
+**Phase A polish (the cheap stuff that extends the runway to ~80 cafés):**
+- Sort dropdown on the list (A–Z, by city, recently added, featured first).
+- Viewport-filter toggle: "Only show cafés on the map" — `map.on('moveend')` filters the list.
+- City grouping in the list when > 20 approved cafés exist.
+
+**Phase B trigger:** when there are 30+ approved cafés *or* the map starts visibly piling pins in any single zoom-level-12 view, switch to MapLibre's native clustering. This requires:
+- Replacing the per-café `new Marker({element})` with a single GeoJSON source (`cluster: true`).
+- Replacing the HTML pins with a symbol layer using `map.addImage` to register a per-brand-color SVG icon.
+- Adding cluster-count rendering and click-to-zoom-into-cluster behavior.
+- Per-café logos *inside* pins become harder (symbol layers can't render arbitrary HTML); we'd fall back to colored teardrops + popup-shows-logo.
+
+Estimated effort: half a day. **No data model changes; no URL changes; no deploy-flow changes.** This note exists so we don't reinvent the assessment when the cliff approaches.

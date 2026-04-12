@@ -1,0 +1,664 @@
+---
+import type { Cafe } from '../services/types';
+
+interface Props {
+  cafes: Cafe[];
+  defaultLat?: number;
+  defaultLng?: number;
+  defaultZoom?: number;
+}
+
+const { cafes, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } = Astro.props;
+
+// Server-side payload for the client. Only the fields the locator needs.
+const approved = cafes
+  .filter((c) => c.status === 'Approved')
+  .map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    lat: c.lat,
+    lng: c.lng,
+    category: c.category,
+    address: [c.address, c.city, c.state].filter(Boolean).join(', '),
+    city: c.city,
+    state: c.state,
+    populationsServed: c.populationsServed,
+    featured: c.featured,
+  }));
+---
+<section class="locator" aria-label="Café locator">
+  <div class="locator__controls">
+    <fieldset class="filter-chips" aria-label="Filter by type">
+      <legend class="visually-hidden">Filter by type</legend>
+      <label class="chip" data-cat="coffeeshop">
+        <input type="checkbox" value="coffeeshop" checked />
+        <span class="chip__dot" style="background:#5d4037;"></span>
+        Coffee shop
+      </label>
+      <label class="chip" data-cat="cafe">
+        <input type="checkbox" value="cafe" checked />
+        <span class="chip__dot" style="background:#c97551;"></span>
+        Café
+      </label>
+      <label class="chip" data-cat="other">
+        <input type="checkbox" value="other" checked />
+        <span class="chip__dot" style="background:#4a7c59;"></span>
+        Other
+      </label>
+    </fieldset>
+
+  </div>
+
+  <div class="locator__layout">
+    <div
+      class="map-wrap locator__map"
+      id="map"
+      data-default-lat={defaultLat}
+      data-default-lng={defaultLng}
+      data-default-zoom={defaultZoom}
+    ></div>
+
+    <section class="locator__sidebar" aria-labelledby="sidebar-heading">
+      <h2 id="sidebar-heading" class="visually-hidden">Cafés in view</h2>
+
+      {approved.length === 0 ? (
+        <div class="empty-state">
+          <h3>No cafés on the map yet</h3>
+          <p>Be the first to put a coffee shop with a mission here.</p>
+          <a class="btn btn--primary" href="/suggest">Suggest a café</a>
+        </div>
+      ) : (
+        <>
+          <div class="sort-toggle">
+            <span class="sort-toggle__label">Sort</span>
+            <div class="sort-toggle__group" role="group" aria-label="Sort cafés">
+              <button type="button" class="sort-toggle__btn is-active" data-sort="distance" aria-pressed="true">Distance</button>
+              <button type="button" class="sort-toggle__btn" data-sort="name" aria-pressed="false">Name</button>
+            </div>
+          </div>
+          <p class="sort-caption">Distances are from the center of the map. Click <strong>Find my location</strong> on the map to see how far locations are from you.</p>
+          <ul class="cafe-list" id="cafe-list">
+            {approved.map((c) => (
+              <li
+                class="cafe-card"
+                data-slug={c.slug}
+                data-cat={c.category}
+                data-lat={c.lat}
+                data-lng={c.lng}
+                data-name={c.name}
+              >
+                <span class="cafe-card__dist" data-dist></span>
+                <h3><a href={`/cafe/${c.slug}`}>{c.name}</a></h3>
+                <div class="city">{c.address}</div>
+                <div class="cafe-card__pills">
+                  {c.populationsServed.slice(0, 3).map((p) => <span class="pill">{p}</span>)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div class="empty-state empty-state--filter" id="empty-filter" hidden>
+            <p><strong>Nothing in this view.</strong> Pan or zoom the map, or turn a filter back on.</p>
+          </div>
+        </>
+      )}
+    </section>
+  </div>
+</section>
+
+<script type="application/json" id="locator-data" is:inline set:html={JSON.stringify(approved)} />
+
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+
+<script>
+  import maplibregl from 'maplibre-gl';
+  import { CATEGORY_STYLES } from '../lib/categories';
+  import { haversineMeters, formatDistance } from '../lib/distance';
+  import type { CafeCategory } from '../services/types';
+  import '../styles/maplibre.css';
+
+  type Cafe = {
+    slug: string; name: string; lat: number; lng: number;
+    category: CafeCategory; address: string; city: string; state: string;
+    populationsServed: string[]; featured: boolean;
+  };
+
+  const dataEl = document.getElementById('locator-data') as HTMLScriptElement;
+  const mapEl = document.getElementById('map') as HTMLDivElement;
+  const listEl = document.getElementById('cafe-list') as HTMLUListElement | null;
+  const emptyFilter = document.getElementById('empty-filter') as HTMLElement | null;
+  const sortBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.sort-toggle__btn'));
+
+  const cafes: Cafe[] = JSON.parse(dataEl.textContent || '[]');
+
+  // ---- Popup state ----
+  // popupMode tracks how the currently-open popup was opened.
+  //   'hover'  → opened by mouseenter (pin or card). Dismissed on mouseleave.
+  //   'sticky' → opened by click on a pin. Persists until user clicks elsewhere
+  //              or another pin, or presses Escape.
+  // suppressPanOnNextOpen disables the click-pin auto-pan for hover-opens.
+  let popupMode: 'hover' | 'sticky' = 'hover';
+  let activeEntry: MarkerEntry | null = null;
+  let closeTimer: number | null = null;
+  let suppressPanOnNextOpen = false;
+
+
+  // ---- Map setup ----
+  const map = new maplibregl.Map({
+    container: mapEl,
+    style: 'https://tiles.openfreemap.org/styles/positron',
+    center: [Number(mapEl.dataset.defaultLng), Number(mapEl.dataset.defaultLat)],
+    zoom: Number(mapEl.dataset.defaultZoom),
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), 'top-right');
+
+  // Built-in geolocate control: small "locate me" icon button on the map.
+  // We disable its built-in dot (it auto-hides once the user pans) and
+  // manage our own persistent blue dot below so it stays put.
+  const geolocate = new maplibregl.GeolocateControl({
+    positionOptions: { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+    trackUserLocation: false,
+    showUserLocation: false,
+  });
+  map.addControl(geolocate, 'top-right');
+
+  let userMarker: maplibregl.Marker | null = null;
+  function setUserDot(lat: number, lng: number) {
+    if (userMarker) userMarker.remove();
+    const dot = document.createElement('div');
+    dot.className = 'user-dot';
+    dot.setAttribute('aria-label', 'Your location');
+    userMarker = new maplibregl.Marker({ element: dot, anchor: 'center' })
+      .setLngLat([lng, lat])
+      .addTo(map);
+  }
+
+  geolocate.on('geolocate', (e: GeolocationPosition) => {
+    setUserDot(e.coords.latitude, e.coords.longitude);
+    frameUserAndNearest(e.coords.latitude, e.coords.longitude);
+  });
+
+  // Strip noisy POI/exit/junction layers once the style loads.
+  const NOISY = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
+  map.on('style.load', () => {
+    for (const layer of map.getStyle().layers ?? []) {
+      if (NOISY.some((re) => re.test(layer.id))) {
+        try { map.setLayoutProperty(layer.id, 'visibility', 'none'); } catch {}
+      }
+    }
+  });
+
+  function escapeHtml(s: string): string {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  }
+
+  function buildPin(c: Cafe): HTMLElement {
+    const cat = CATEGORY_STYLES[c.category];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cafe-pin';
+    btn.setAttribute('aria-label', `${cat.label}: show details for ${c.name}`);
+    btn.innerHTML = `
+      <svg class="cafe-pin__svg" width="44" height="56" viewBox="0 0 44 56" aria-hidden="true">
+        <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
+              fill="${cat.color}" stroke="white" stroke-width="2.5"/>
+        <g transform="translate(13 13) scale(0.75)" fill="white">${cat.icon}</g>
+      </svg>
+    `;
+    return btn;
+  }
+
+  // ---- Marker bookkeeping ----
+  type MarkerEntry = { cafe: Cafe; marker: maplibregl.Marker; popup: maplibregl.Popup; pinEl: HTMLElement };
+  const entries: MarkerEntry[] = cafes.map((c) => {
+    const popup = new maplibregl.Popup({
+      // Let MapLibre auto-pick the anchor (so the popup flips sides when
+      // it would go off-screen), but supply a per-anchor offset that
+      // accounts for the pin geometry: pin is 56px tall anchored at bottom,
+      // so a "bottom" anchor (popup above pin) needs ~60px clearance, an
+      // "top" anchor (popup below pin) sits at the lat/lng with a small gap,
+      // and side anchors split the difference.
+      offset: {
+        bottom: [0, -60],
+        top: [0, 8],
+        left: [16, -28],
+        right: [-16, -28],
+        'bottom-left': [16, -52],
+        'bottom-right': [-16, -52],
+        'top-left': [16, 8],
+        'top-right': [-16, 8],
+        center: [0, 0],
+      },
+      closeButton: false,        // redundant with closeOnClick + closeOnMove
+      closeOnClick: true,
+      closeOnMove: false,
+      maxWidth: '260px',
+    }).setHTML(
+      `<div class="popup">` +
+        `<a class="popup__name" href="/cafe/${encodeURIComponent(c.slug)}">${escapeHtml(c.name)}</a>` +
+        `<div class="popup__addr">${escapeHtml(c.address)}</div>` +
+      `</div>`
+    );
+    popup.on('open', () => {
+      // Pan + scroll-list happen for click and ?focus= opens (where the user
+      // didn't navigate the map themselves). Suppressed for hover-preview
+      // because panning would re-filter the visible list under the cursor.
+      if (!suppressPanOnNextOpen) {
+        map.easeTo({
+          center: [c.lng, c.lat],
+          padding: { top: 200, bottom: 60, left: 40, right: 40 },
+          duration: 350,
+        });
+        const card = listEl?.querySelector(`[data-slug="${CSS.escape(c.slug)}"]`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      // Always undo the auto-focus on the popup link so the green focus ring
+      // doesn't appear for programmatic opens. Keyboard users tab to it.
+      requestAnimationFrame(() => {
+        const a = document.activeElement as HTMLElement | null;
+        if (a && a.classList.contains('popup__name')) a.blur();
+      });
+    });
+    // Note: deliberately not calling marker.setPopup(popup). MapLibre's
+    // built-in click→togglePopup behavior doesn't differentiate hover from
+    // click. We attach our own pin event handlers further down so we can
+    // track hover vs sticky modes.
+    const pinEl = buildPin(c);
+    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom' })
+      .setLngLat([c.lng, c.lat])
+      .addTo(map);
+    const entry: MarkerEntry = { cafe: c, marker, popup, pinEl };
+    return entry;
+  });
+
+  // ---- Filter / sort state ----
+  const activeCats = new Set<CafeCategory>(['coffeeshop', 'cafe', 'other']);
+  let sortBy: 'distance' | 'name' = 'distance';
+
+  // Expand the map's bounds by HALO_FRACTION on each side before filtering,
+  // so cafés just outside what's strictly visible still appear in the list.
+  // Avoids the "the café I just panned past disappeared" effect.
+  const HALO_FRACTION = 0.3;
+  function paddedBounds(): maplibregl.LngLatBounds {
+    const b = map.getBounds();
+    const sw = b.getSouthWest();
+    const ne = b.getNorthEast();
+    const dLng = (ne.lng - sw.lng) * HALO_FRACTION;
+    const dLat = (ne.lat - sw.lat) * HALO_FRACTION;
+    return new maplibregl.LngLatBounds(
+      [sw.lng - dLng, sw.lat - dLat],
+      [ne.lng + dLng, ne.lat + dLat],
+    );
+  }
+
+  function visibleCafes(): Cafe[] {
+    const bounds = paddedBounds();
+    return cafes.filter((c) =>
+      activeCats.has(c.category) && bounds.contains([c.lng, c.lat])
+    );
+  }
+
+  function render() {
+    const center = map.getCenter();
+    const centerObj = { lat: center.lat, lng: center.lng };
+
+    // Marker visibility is driven by category filter regardless of whether
+    // a list exists (e.g., zero-data state still renders the map).
+    for (const { cafe, marker } of entries) {
+      marker.getElement().style.display = activeCats.has(cafe.category) ? '' : 'none';
+    }
+
+    if (!listEl) return;
+
+    const visible = visibleCafes().map((c) => ({
+      cafe: c,
+      meters: haversineMeters(c, centerObj),
+    }));
+    if (sortBy === 'name') {
+      visible.sort((a, b) => a.cafe.name.localeCompare(b.cafe.name));
+    } else {
+      visible.sort((a, b) => a.meters - b.meters);
+    }
+
+    const visibleSlugs = new Set(visible.map((v) => v.cafe.slug));
+    const allCards = Array.from(listEl.children) as HTMLLIElement[];
+    const cardBySlug = new Map(allCards.map((el) => [el.dataset.slug!, el]));
+
+    for (const card of allCards) {
+      card.style.display = visibleSlugs.has(card.dataset.slug!) ? '' : 'none';
+    }
+    for (const { cafe, meters } of visible) {
+      const card = cardBySlug.get(cafe.slug);
+      if (!card) continue;
+      const distEl = card.querySelector('[data-dist]') as HTMLElement | null;
+      if (distEl) distEl.textContent = formatDistance(meters);
+      listEl.appendChild(card);
+    }
+
+    // Toggle the filter empty state when there are cafés in the dataset but
+    // none currently visible (filtered out by category or panned-off-map).
+    if (emptyFilter) emptyFilter.hidden = visible.length > 0;
+  }
+
+  // ---- Wiring ----
+  map.on('moveend', render);
+  map.once('load', render);
+
+  // ---- Popup open/close machinery ----
+  // Single source of truth for showing the popup. Used by both pin events
+  // and card events. Mode determines persistence:
+  //   'hover'  → dismissed when mouseleave fires (small debounce to avoid
+  //              flicker when the cursor moves between pin and its card).
+  //   'sticky' → only dismissed by clicking the map, another pin, or Escape.
+  function openPopup(entry: MarkerEntry, mode: 'hover' | 'sticky') {
+    if (closeTimer !== null) { window.clearTimeout(closeTimer); closeTimer = null; }
+    // Close any other open popup; we only ever show one at a time.
+    for (const other of entries) {
+      if (other !== entry && other.popup.isOpen()) other.popup.remove();
+    }
+    if (entry.popup.isOpen()) {
+      // Already open: just upgrade hover → sticky if click came in.
+      if (mode === 'sticky') popupMode = 'sticky';
+      activeEntry = entry;
+      return;
+    }
+    popupMode = mode;
+    activeEntry = entry;
+    suppressPanOnNextOpen = (mode === 'hover');
+    entry.popup.setLngLat([entry.cafe.lng, entry.cafe.lat]).addTo(map);
+    suppressPanOnNextOpen = false;
+  }
+
+  function closeIfHover() {
+    if (popupMode !== 'hover' || !activeEntry) return;
+    // Tiny debounce so moving the cursor from pin → card (or card → pin)
+    // doesn't cause a visible close+reopen flicker.
+    if (closeTimer !== null) window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => {
+      if (popupMode === 'hover' && activeEntry?.popup.isOpen()) {
+        activeEntry.popup.remove();
+        activeEntry = null;
+      }
+      closeTimer = null;
+    }, 120);
+  }
+
+  // ---- Pin events ----
+  const hoverCapable = window.matchMedia('(hover: hover)').matches;
+  for (const entry of entries) {
+    const { pinEl } = entry;
+    if (hoverCapable) {
+      pinEl.addEventListener('mouseenter', () => openPopup(entry, 'hover'));
+      pinEl.addEventListener('mouseleave', () => closeIfHover());
+    }
+    pinEl.addEventListener('click', (e) => {
+      // Stop propagation so the map doesn't also receive the click and
+      // immediately close the popup we're about to open (closeOnClick: true).
+      e.stopPropagation();
+      openPopup(entry, 'sticky');
+    });
+    // Keyboard: focusing a pin via Tab opens its popup transiently.
+    pinEl.addEventListener('focus', () => openPopup(entry, 'hover'));
+    pinEl.addEventListener('blur', () => closeIfHover());
+  }
+
+  // ---- Card events (same machinery) ----
+  if (listEl && hoverCapable) {
+    for (const card of Array.from(listEl.children) as HTMLLIElement[]) {
+      const slug = card.dataset.slug;
+      const entry = entries.find((e) => e.cafe.slug === slug);
+      if (!entry) continue;
+      card.addEventListener('mouseenter', () => openPopup(entry, 'hover'));
+      card.addEventListener('mouseleave', () => closeIfHover());
+      card.addEventListener('focusin', () => openPopup(entry, 'hover'));
+      card.addEventListener('focusout', () => closeIfHover());
+    }
+  }
+
+  document.querySelectorAll<HTMLInputElement>('.filter-chips input').forEach((input) => {
+    input.addEventListener('change', () => {
+      const cat = input.value as CafeCategory;
+      if (input.checked) activeCats.add(cat);
+      else activeCats.delete(cat);
+      render();
+    });
+  });
+
+  for (const btn of sortBtns) {
+    btn.addEventListener('click', () => {
+      sortBy = (btn.dataset.sort as 'distance' | 'name') ?? 'distance';
+      for (const b of sortBtns) {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      render();
+    });
+  }
+
+  // ---- Geolocation framing ----
+  // The "you are here" dot is rendered by maplibregl.GeolocateControl
+  // automatically — we no longer manage our own user marker.
+  function frameUserAndNearest(lat: number, lng: number, n = 3) {
+    if (cafes.length === 0) {
+      map.flyTo({ center: [lng, lat], zoom: 13, duration: 600 });
+      return;
+    }
+    const sorted = [...cafes].sort((a, b) => {
+      const da = (a.lat - lat) ** 2 + (a.lng - lng) ** 2;
+      const db = (b.lat - lat) ** 2 + (b.lng - lng) ** 2;
+      return da - db;
+    });
+    const nearest = sorted.slice(0, Math.min(n, sorted.length));
+    const bounds = new maplibregl.LngLatBounds([lng, lat], [lng, lat]);
+    for (const c of nearest) bounds.extend([c.lng, c.lat]);
+    // maxZoom so we don't slam to street-level when user is right next door;
+    // padding keeps pins clear of map edges + the navigation control.
+    map.fitBounds(bounds, {
+      padding: { top: 90, bottom: 60, left: 40, right: 60 },
+      maxZoom: 14,
+      duration: 700,
+    });
+  }
+
+  // Trigger the GeolocateControl programmatically. Works the same as the
+  // user tapping its on-map button, but on page load. If the user previously
+  // denied permission the browser silently refuses — they can retry via the
+  // map button at any time.
+  function autoLocate() {
+    map.once('idle', () => geolocate.trigger());
+  }
+
+  // ---- Initial focus precedence ----
+  // ?focus=<slug> in the URL wins over geolocation auto-prompt — that's how
+  // the "← Back to the map" link from a detail page brings you back to where
+  // you were. If no focus param, fall back to geolocation auto-prompt.
+  function focusOnSlug(slug: string): boolean {
+    const entry = entries.find((e) => e.cafe.slug === slug);
+    if (!entry) return false;
+    map.flyTo({ center: [entry.cafe.lng, entry.cafe.lat], zoom: 14, duration: 500 });
+    setTimeout(() => openPopup(entry, 'sticky'), 550);
+    return true;
+  }
+
+  // Escape closes any open popup — keyboard a11y replacement for the X button.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (activeEntry?.popup.isOpen()) activeEntry.popup.remove();
+    activeEntry = null;
+  });
+
+  const focusSlug = new URLSearchParams(window.location.search).get('focus');
+  if (!focusSlug || !focusOnSlug(focusSlug)) {
+    autoLocate();
+  }
+</script>
+
+<style>
+  .locator__controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .filter-chips {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 0.85rem;
+    cursor: pointer;
+    user-select: none;
+    min-height: var(--tap-min);
+  }
+  .chip input {
+    /* visually hidden but still tabable */
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0,0,0,0); border: 0;
+  }
+  .chip:has(input:not(:checked)) { opacity: 0.45; background: transparent; }
+  .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .chip__dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Segmented sort toggle: lives inside the sidebar, above the list.
+     Single bordered wrapper -> no inter-button gap. Buttons themselves are
+     borderless. Slightly shorter than before to save vertical space. */
+  .sort-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+  }
+  .sort-toggle__label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .sort-toggle__group {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .sort-toggle__btn {
+    padding: 0.2rem 0.7rem;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 26px;
+    line-height: 1;
+  }
+  .sort-toggle__btn.is-active {
+    background: var(--fg);
+    color: white;
+  }
+  .sort-toggle__btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .sort-caption {
+    margin: 0 0 0.6rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .locator__meta {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0.25rem 0 0.75rem;
+  }
+
+  .cafe-card__pills { margin-top: 0.25rem; }
+
+  /* Distance badge in the top-right of each card. */
+  :global(.cafe-card__dist) {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.85rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    z-index: 2; /* sits above the full-card link overlay */
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0,0,0,0); border: 0;
+  }
+
+  /* MapLibre DOM styling (pin, popup, controls, user-dot) lives in
+     src/styles/maplibre.css — imported by the script block above. */
+
+  /* Sidebar list: scrolls inside its column on desktop. */
+  .locator__sidebar { min-width: 0; }
+  .locator__meta {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0.25rem 0 0.6rem;
+  }
+
+  /* Mobile (default): everything stacks. */
+  .locator__layout { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  @media (min-width: 640px) {
+    .locator__controls {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+  }
+
+  /* Side-by-side: map + sidebar grid, sidebar scrolls.
+     Heights use calc(svh - chrome) so the whole locator fits one viewport on
+     desktop without forcing the page to scroll. svh = small viewport height,
+     correct on iPad Safari with the URL bar visible. */
+  @media (min-width: 900px) {
+    .locator__layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    .locator__map.map-wrap {
+      height: calc(100svh - 240px);
+      min-height: 420px;
+      max-height: 640px;
+      margin-bottom: 0;
+    }
+    .locator__sidebar {
+      max-height: calc(100svh - 240px);
+      min-height: 420px;
+      overflow-y: auto;
+      padding-right: 0.4rem;
+    }
+    .locator__sidebar .cafe-list {
+      grid-template-columns: 1fr;
+      gap: 0.6rem;
+    }
+    .locator__sidebar .cafe-card { padding: 0.85rem; }
+  }
+</style>

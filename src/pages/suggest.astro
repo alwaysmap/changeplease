@@ -7,16 +7,12 @@ const FORM_EMBED_URL = import.meta.env.PUBLIC_AIRTABLE_FORM_URL || 'about:blank'
 ---
 <Base
   title="Suggest a café — Impact Cafés"
-  description="Know a coffee shop with an impact mission? Tell us and we'll add it."
+  description="Know a café or coffee shop with an impact mission? Tell us and we'll add it."
 >
   <h1>Suggest a café</h1>
   <p>
-    Know a coffee shop with a training, recovery, reentry, or other social-impact mission?
+    Know a café or coffee shop with a training, recovery, reentry, or other social-impact mission?
     Fill in the form below — we'll review it and add it to the map.
-  </p>
-  <p>
-    <em>Are you the owner of an existing listing?</em> Same form works — check the
-    "I'm the owner" option and we'll prioritize your edit.
   </p>
 
   {FORM_EMBED_URL === 'about:blank' ? (
