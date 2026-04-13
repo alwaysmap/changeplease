@@ -48,7 +48,7 @@ const image = ogImage ??
       <h1><a href="/" style="text-decoration:none;color:inherit;">Impact Cafes</a></h1>
       <nav>
         <a href="/">Map</a>
-        <a href="/suggest">Suggest a cafe</a>
+        {/* TODO: restore <a href="/suggest">Suggest a cafe</a> once the form flow works */}
         <a href="/about">About</a>
       </nav>
     </header>
@@ -56,7 +56,8 @@ const image = ogImage ??
       <slot />
     </main>
     <footer class="site">
-      <p>Cafes and coffee shops with a mission. <a href="/suggest">Know one we're missing?</a></p>
+      {/* TODO: restore "Know one we're missing?" link to /suggest once the form flow works */}
+      <p>Cafes and coffee shops with a mission.</p>
     </footer>
   </body>
 </html>

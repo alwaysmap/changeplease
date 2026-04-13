@@ -66,10 +66,7 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
       <MiniMap cafe={cafe} />
     )}
 
-    {cafe.status === 'Approved' && (
-      <p class="edit-cta">
-        Something out of date? <a href="/suggest">Suggest an edit</a>.
-      </p>
-    )}
+    {/* TODO: restore "Suggest an edit" link once the /suggest form flow works.
+        Hiding for now so visitors don't see a broken CTA. */}
   </article>
 </Base>
