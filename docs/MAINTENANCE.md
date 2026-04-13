@@ -4,10 +4,12 @@ Day-to-day operation of the live site. For one-time setup, see [SETUP.md](./SETU
 
 1. [Admin day-to-day](#1-admin-day-to-day)
 2. [How changes become live](#2-how-changes-become-live)
-3. [Verifying geocoding](#3-verifying-geocoding)
-4. [Failure modes & recovery](#4-failure-modes--recovery)
-5. [Backups](#5-backups)
-6. [Env var reference](#6-env-var-reference)
+3. [Watching the pipeline fire (live)](#3-watching-the-pipeline-fire-live)
+4. [Verifying geocoding](#4-verifying-geocoding)
+5. [Troubleshooting: triage any "my edit didn't show up"](#5-troubleshooting-triage-any-my-edit-didnt-show-up)
+6. [Failure modes & recovery](#6-failure-modes--recovery)
+7. [Backups](#7-backups)
+8. [Env var reference](#8-env-var-reference)
 
 ---
 
@@ -15,28 +17,26 @@ Day-to-day operation of the live site. For one-time setup, see [SETUP.md](./SETU
 
 The admin only ever opens the Google Sheet. Everything else — geocoding, deploys, rebuilds — happens automatically.
 
-**Adding a new cafe manually (not via the public form):**
+**Adding a new cafe manually:**
 1. Add a row. Fill Name, Address, City, State, Mission, Category. Leave Lat/Lng blank.
 2. Set Status to `Approved`.
-3. Watch: Lat/Lng and Geocoded Address auto-populate within a few seconds. The site rebuilds in the background and is live ~30 seconds later.
+3. Watch: Lat/Lng and Geocoded Address auto-populate within a few seconds. The site rebuilds and is live in ~30 seconds.
 
 **Reviewing a public-form submission:**
 1. Form responses land in the sheet as new rows with Status blank.
 2. Open the sheet, find the new row, review the contents.
-3. Set Status to `Approved` (or `Hidden` if rejecting — keeps the record without publishing).
+3. Set Status to `Approved` (or `Hidden` to reject while keeping the record).
 4. Same automatic flow from here.
 
-**Editing an existing cafe:** just edit the row. Any change to an Approved row triggers a rebuild. Live in ~30 seconds.
+**Editing an existing cafe:** just edit the row. Any change to an Approved row triggers a rebuild.
 
-**Closing a cafe:** set Status to `Hidden`. Don't delete — the Hidden state preserves the cafe's URL so older shared links keep resolving with a "this cafe has closed" banner.
+**Closing a cafe:** set Status to `Hidden`. Don't delete — Hidden preserves the cafe's URL so older shared links keep resolving with a "this cafe has closed" banner.
 
-**Featuring a cafe:** tick the `Featured` checkbox on the row. It'll surface in the Featured section on `/`.
+**Featuring a cafe:** tick the `Featured` checkbox.
 
-**Changing a cafe's category or icon:** edit the `Category` column (`coffeeshop` / `cafe` / `other`).
+**Spotting duplicate slugs:** sort by `Slug`. Duplicates sit adjacent. Rename one's Name (e.g. "Joe's Coffee" → "Joe's Coffee Capitol Hill"); the slug auto-updates.
 
-**Spotting duplicate slugs:** sort the sheet by the `Slug` column. Duplicates sit adjacent. Rename one's Name (e.g. "Joe's Coffee" → "Joe's Coffee Capitol Hill") — the slug auto-updates from the formula, and the duplicate resolves.
-
-That's the entire admin loop. There is no other interface.
+That's the entire admin loop.
 
 ---
 
@@ -46,101 +46,181 @@ That's the entire admin loop. There is no other interface.
 You edit a row in the sheet  (OR a form submission adds a row)
              │
              ▼
-Apps Script's handleEdit / handleFormSubmit trigger fires
+Apps Script's handleEdit / handleFormSubmit fires
              │
-             ├─ If Status = Approved and Lat/Lng blank:
-             │    geocode via MapTiler, write Lat/Lng + Geocoded Address
+             ├─ Auto-fills Slug if blank
+             ├─ Bumps Last Modified
+             ├─ If Status = Approved/Soon:
+             │     If Lat/Lng are blank → MapTiler geocode → write them back
+             │     (If the result looks like a street-centroid match, prefixes
+             │      Geocoded Address with "⚠️ LOW PRECISION" so admin sees it)
              │
-             ├─ Bump Last Modified timestamp (useful for debugging)
-             │
-             └─ If Status = Approved:
-                  POST to Cloudflare deploy hook
-                       │
-                       ▼
-                  Cloudflare clones the repo
-                       │
-                       ▼
-                  Astro build fetches the sheet's CSV export
-                       │
-                       ▼
-                  Static HTML uploaded to the edge
-                       │
-                       ▼
-                  Live in ~30 seconds
+             └─ If Status = Approved/Soon AND the edit was a "public" column:
+                   POST to Cloudflare deploy hook
+                        │
+                        ▼
+                   Cloudflare clones repo, runs Astro build, fetches sheet CSV,
+                   uploads static HTML to the edge
+                        │
+                        ▼
+                   Live in ~30 seconds
 ```
 
-Pending rows are inert — they don't trigger geocoding or deploys. Hidden rows trigger deploys (so the hidden-banner shows up) but don't geocode again.
+Edits to **Notes**, **Geocoded Address**, and **Last Modified** **do not trigger builds** — they're admin-only or script-generated. Saves Cloudflare build quota.
+
+**Pending** rows are completely inert. **Hidden** rows trigger deploys (so the hidden-banner takes effect) but don't re-geocode.
 
 ---
 
-## 3. Verifying geocoding
+## 3. Watching the pipeline fire (live)
 
-MapTiler sometimes resolves ambiguous addresses to the wrong place (e.g. a suite number confuses the parser and you get the city centroid instead of the street). The sheet surfaces this explicitly:
+When you want to see an edit flow end-to-end in real time, open three tabs side by side:
 
-- **`Address`** column: what you typed.
-- **`Geocoded Address`** column: what MapTiler thinks it resolved to.
+**Tab 1: the sheet**
+- Watch Lat, Lng, Geocoded Address, and Last Modified populate/update in the seconds after you change Status.
 
-Glance at these whenever a new cafe is approved. If they don't match sensibly:
+**Tab 2: Apps Script Executions log**
+- In the sheet: **Extensions → Apps Script → ⏱ Executions** (sidebar clock icon).
+- Refresh the page to see new runs (it doesn't live-update).
+- Click a run to expand the log output. The last two lines of a healthy Approved run:
+  ```
+  Firing deploy hook with id 8dc92c22-52a9-4851-ac4f-6e373f439f02
+  Deploy hook fired successfully.
+  ```
 
-1. Open Google Maps, right-click the actual cafe location, click the lat/lng at the top of the popup — it's copied to your clipboard.
-2. Paste it into the row's `Lat` and `Lng` columns manually (replace the bad values).
-3. Apps Script **never overwrites non-blank Lat/Lng** — your manual values persist forever. Safe.
+**Tab 3: Cloudflare Pages Deployments**
+- Cloudflare dashboard → Workers & Pages → `changeplease` → **Deployments** tab.
+- New deployment appears within ~5 seconds of the Apps Script firing the hook.
+- Status goes: Queued → Building → Success (total ~30–60s).
 
-Common causes of coarse geocoding:
-- Suite / unit / floor number in Address (move to Notes instead)
-- Missing street number
-- Address newer than OpenStreetMap's dataset
+If all three show activity but the live site still looks stale, the HTML is correct but Cloudflare's edge or your browser cached it briefly. Hard-refresh or try an incognito window.
+
+---
+
+## 4. Verifying geocoding
+
+MapTiler's OpenStreetMap backend has uneven coverage of commercial buildings, especially in smaller towns. It will sometimes return a "street centroid" (no house number) but label it as `place_type: "address"`, misleading the admin.
+
+The Apps Script has a guardrail: if the input started with a street number but the resolved address doesn't, it prefixes the Geocoded Address cell with **⚠️ LOW PRECISION**. Scan that column when you approve a new cafe.
+
+**If you see a ⚠️ LOW PRECISION row:**
+1. Open Google Maps, search for the cafe
+2. Right-click its pin → click the lat/lng at the top of the popup (it copies to clipboard)
+3. Paste into the row's Lat and Lng cells manually (overwriting the coarse values)
+4. Delete the `⚠️ LOW PRECISION: …` text in Geocoded Address so the row looks clean
+
+The Apps Script **never overwrites non-blank Lat/Lng** — your manual fix sticks.
 
 ### Editing an address after the fact
 
-If you edit `Address`, `City`, or `State` on an Approved row, the script auto-detects that and re-geocodes:
-
-- **Auto-geocoded rows** (Geocoded Address column populated): Lat/Lng/Geocoded Address are cleared on the edit, then the geocoder runs fresh against the new address. Pin moves to the new coordinates.
-- **Manually-pasted rows** (Geocoded Address blank — you right-clicked in Google Maps and typed the coordinates yourself): Lat/Lng are left alone. Editing the Address won't touch them. If you actually want to re-geocode after manual coords, clear Lat/Lng yourself first.
+If you edit `Address`, `City`, or `State` on an Approved row, the script auto-detects and re-geocodes:
+- **Auto-geocoded rows** (Geocoded Address populated): Lat/Lng cleared and re-geocoded.
+- **Manually-pasted rows** (Geocoded Address blank): Lat/Lng left alone. Editing the Address won't touch them. Clear Lat/Lng yourself first if you actually want to re-geocode.
 
 ---
 
-## 4. Failure modes & recovery
+## 5. Troubleshooting: triage any "my edit didn't show up"
+
+This is the workflow whenever you edit the sheet and the live site doesn't reflect it within ~90 seconds. Walk through in order; each step eliminates one suspect.
+
+### Step 1 — is the edit in the sheet?
+- Open the sheet; confirm the cell value is what you expect, no trailing spaces, correct row.
+- If the edit was a form submission, confirm the new row appears in the sheet.
+
+### Step 2 — did Apps Script fire?
+- Apps Script editor → ⏱ Executions → look for `handleEdit` / `handleFormSubmit` at the edit's timestamp.
+- **No matching execution?** The trigger didn't fire. Likely causes:
+  - Tab was renamed away from `Locations` (Apps Script's sheet-name check failed — you'll see a `Sheet tab is named "..."` warning in a recent execution)
+  - Trigger got deleted (Apps Script → ⏱ Triggers should show both `handleEdit` and `handleFormSubmit`)
+  - Your Google account's Apps Script quotas blown (very unlikely at this scale)
+
+### Step 3 — what did Apps Script DO?
+- Click the most recent execution. Scan the log:
+  - `Row X geocoded: …` → geocoding succeeded
+  - `⚠️ LOW PRECISION` warning → geocoding was coarse; admin fix needed
+  - `Firing deploy hook with id …` + `Deploy hook fired successfully.` → hook fired cleanly; go to Step 4
+  - `Deploy hook 400: The deploy hook ID you have provided is invalid.` → your Script Property `CLOUDFLARE_DEPLOY_HOOK_URL` has a wrong UUID. See Failure modes below.
+  - `Deploy hook 400: invalid git provider` → you pasted the Cloudflare API *project* URL, not the *webhook* URL. The path must be `/pages/webhooks/deploy_hooks/<uuid>`, NOT `/accounts/.../pages/projects/...`.
+  - `MapTiler 403: Key usage restricted` → the MapTiler key has HTTP origin allowlist set. Apps Script runs server-side with no Origin header — use an unrestricted key. In MapTiler, open the key Apps Script uses → clear "Allowed HTTP Origins" → Save.
+  - `MAPTILER_API_KEY not set in Script Properties.` → add it: Apps Script → Project Settings → Script Properties.
+  - `CLOUDFLARE_DEPLOY_HOOK_URL not set in Script Properties.` → same place, add the URL.
+
+### Step 4 — did Cloudflare build?
+- Cloudflare dashboard → Workers & Pages → `changeplease` → Deployments.
+- Most recent deployment should be within the last minute, with trigger `deploy_hook`, status `success`.
+- **Build is red?** Click into it, read the log. Most common: a required column header was renamed or deleted in the sheet. Fix it back and it'll auto-retry.
+- **No new deployment at all?** Apps Script's Executions said hook fired, but Cloudflare didn't see it. Very rare — wait 60 seconds, refresh. If still nothing, the hook URL's validity got revoked between runs (unlikely but possible after deleting/recreating).
+
+### Step 5 — do I just need to wait?
+- Cloudflare builds typically take 30–60s.
+- Edge cache: Cloudflare Pages serves HTML with `cache-control: max-age=0, must-revalidate`, so the browser always revalidates. But CDN edge caching can briefly serve stale for ~30–60s after a deploy while new version propagates. Open an incognito window to bypass browser state; the CDN will catch up shortly.
+
+### Last resort — run the doctor
+```bash
+set -a; source .env; set +a
+npm run doctor
+```
+Checks env vars, sheet accessibility, MapTiler key, Cloudflare project, deploy hook existence. Prints exactly what's wrong. Does NOT check Apps Script itself (only observable inside Google's UI).
+
+### Last-last resort — manually kick a build
+If you're confident the sheet data is correct but the site is out of sync and you just need it to catch up:
+- Cloudflare dashboard → Deployments → "Create new deployment" (or POST to the deploy hook URL from the terminal).
+- This bypasses Apps Script entirely — useful for verifying the data pipeline works even when Apps Script is misbehaving.
+
+---
+
+## 6. Failure modes & recovery
 
 | Symptom | Likely cause | Recovery |
 |---|---|---|
-| New cafe doesn't appear after approval | Apps Script trigger didn't fire, or geocoding failed | Check Apps Script Executions log (Apps Script editor → Executions). Most common: `MAPTILER_API_KEY` script property missing or revoked. |
-| Edits don't propagate | Deploy hook not firing, or Cloudflare build failing | Check Cloudflare Pages → Deployments. If red, read the log. Most common: a column header was renamed in the sheet. |
-| Build fails with "Required column header 'X' not found" | Column header renamed or deleted | Rename it back in the sheet. (Reordering columns is safe; renaming is not.) |
-| Pin appears in the wrong place | MapTiler resolved an ambiguous address | See [section 3](#3-verifying-geocoding). Paste correct coords from Google Maps. |
-| Apps Script run fails with `MapTiler 403` | Origin restriction turned on for the MapTiler key | In MapTiler dashboard, clear "Allowed HTTP Origins" on the key Apps Script uses. That key has to work server-to-server. |
-| Apps Script run fails with `Deploy hook 401/403/404` | Hook URL in Script Properties points at a deleted/rotated hook | Re-run `npm run setup:cloudflare` locally, copy the freshly-printed hook URL, paste into Apps Script Project Settings → Script Properties → `CLOUDFLARE_DEPLOY_HOOK_URL`. **Script properties do not auto-sync** — you update them by hand every time the hook rotates. |
-| Sheet edits succeed, rows geocode, Apps Script Executions all show "Completed" — but no Cloudflare build fires | Same as above: Apps Script silently POSTs to a dead hook; Cloudflare never hears about it | Open the most recent Execution log — you'll see a `Deploy hook <status>` warning. Fix via the row above. |
-| Map tiles don't load on the live site | OpenFreeMap outage (rare) | The map appears blank; cards still render. No immediate fix — tiles return when they recover. To migrate away: change `style:` URL in `src/components/Locator.astro` to a MapTiler style. |
-| A cafe closed | Don't delete — set Status to `Hidden` | The cafe page keeps resolving with a closed-banner, preserving older shared links. |
-| Form submissions are getting spam | Google Forms includes basic protections | Enable reCAPTCHA in form settings if it becomes a problem. |
+| New cafe doesn't appear after approval | Apps Script trigger didn't fire, or geocoding failed | Triage via section 5. Most common: `MAPTILER_API_KEY` script property missing or revoked. |
+| Edits don't propagate | Deploy hook not firing, or build failing | Triage via section 5. Most common: `CLOUDFLARE_DEPLOY_HOOK_URL` in Script Properties is stale (pointed at a deleted hook). |
+| Build fails with `Required column header 'X' not found` | Header renamed or deleted | Rename it back. (Reordering columns is safe; renaming is not.) |
+| Pin appears in the wrong place | MapTiler resolved an ambiguous address | Paste correct coords from Google Maps (section 4). |
+| Apps Script log: `MapTiler 403: Key usage restricted` | Origin restrictions enabled on the key Apps Script uses | MapTiler dashboard → that key → clear "Allowed HTTP Origins". Apps Script has no Origin header. |
+| Apps Script log: `Deploy hook 400: invalid deploy hook ID` | Script property URL has a wrong UUID | Script Properties → delete → re-add with exactly the URL from `npm run setup:cloudflare`. No extra whitespace. |
+| Apps Script log: `Deploy hook 400: invalid git provider` | You pasted the Cloudflare API project URL, not the webhook URL | The correct URL's path is `/pages/webhooks/deploy_hooks/<uuid>`. If you see `/accounts/.../pages/projects/...`, that's wrong. Re-paste. |
+| Apps Script log: `handleEdit` runs all show "Completed" but no deploys fire | Hook URL wrong, or edit was on a non-public column (Notes, Geocoded Address, Last Modified — deploys are intentionally skipped) | Check the specific log output in Step 3 of section 5. |
+| Sheet tab is named `Sheet1` (or anything not `Locations`) | Tab was renamed or never renamed | Apps Script logs a clear warning. Rename the tab back to `Locations`. |
+| LinkedIn share of a cafe page shows generic/blank preview | LinkedIn doesn't render SVG or placehold.co OG images | Commit a real 1200×630 PNG to `public/og-default.png` and update `src/layouts/Base.astro` to reference `${siteUrl}/og-default.png`. |
+| `PUBLIC_SITE_URL` mismatches the real hostname | Domain changed (custom domain added, or Cloudflare appended a random suffix) | Update `PUBLIC_SITE_URL` in `.env` AND re-run `npm run setup:cloudflare` to push to Cloudflare. Then trigger a rebuild. |
+| Map tiles don't load (gray map) | OpenFreeMap outage (rare) | No immediate fix — tiles return when they recover. The site itself stays usable. Longer-term: swap to a MapTiler tile URL in `src/components/Locator.astro`. |
+| Form submissions are spam | Google Forms defaults are minimal | Form settings → enable reCAPTCHA. |
+| Doctor: `Sheet CSV fetch returned HTML/login page` | Sheet sharing isn't "Anyone with the link" | File → Share → change to Anyone with the link → Viewer. |
+| Latest Apps Script execution took 3+ seconds | Geocoding is slow (~2s) plus deploy-hook roundtrip. Normal. | No action. |
 
 **Key property worth repeating:** a failed build does not take the site down. Cloudflare Pages keeps serving the previous successful build. Worst case is "edits aren't propagating" — never "the site is offline."
 
 ---
 
-## 5. Backups
+## 7. Backups
 
-Google takes care of this for you more than any previous approach. Sheet version history is **unlimited** on any free Google account — File → Version history → See version history → every change is recoverable forever.
+Google takes care of this for you. Sheet version history is **unlimited** on any free Google account: File → Version history → See version history → every change is restorable forever.
 
-Additional optional hardening:
-- **File → Make a copy** before any bulk operation (mass delete, schema change) you're nervous about.
-- **Periodic CSV download** — File → Download → Comma-separated values — commit to a private repo if you want git-tracked snapshots.
+Optional hardening:
+- **File → Make a copy** before any bulk operation or schema change
+- **Periodic CSV download** (File → Download → CSV) committed to a private repo if you want git-tracked snapshots
+
+If the **Apps Script code** itself ever gets corrupted, the source of truth is `scripts/apps-script.gs` in this repo — paste from there.
 
 ---
 
-## 6. Env var reference
+## 8. Env var reference
 
 | Variable | Where it's used | Sensitive? |
 |---|---|---|
-| `SHEET_ID` | Build (Cloudflare) | Not strictly secret, but don't publish — it's the URL-secret for read access. |
-| `SHEET_TAB` | Build (Cloudflare). Optional; defaults to `Locations`. | No. |
+| `SHEET_ID` | Build (Cloudflare) | Treat as URL-secret. Don't publish. |
+| `SHEET_TAB` | Build. Optional; defaults to `Locations`. | No. |
 | `PUBLIC_FORM_URL` | Browser (`/suggest` iframe) | Public. |
-| `PUBLIC_MAPTILER_API_KEY` | Browser (reserved; currently unused since OpenFreeMap serves tiles) | Public — origin-restricted. |
-| `PUBLIC_SITE_URL` | Build (canonical + OG URLs) | No. |
-| `CLOUDFLARE_API_TOKEN` | Local only (`npm run setup:cloudflare`) | Yes. Pages:Edit permission. |
+| `PUBLIC_MAPTILER_API_KEY` | Browser (reserved) | Public — origin-restricted. |
+| `PUBLIC_SITE_URL` | Build (canonical + OG URLs). **Must match the real live hostname.** | No. |
+| `CLOUDFLARE_API_TOKEN` | Local only | Yes. Pages:Edit permission. |
 | `CLOUDFLARE_ACCOUNT_ID` | Local only | No. |
 | `CLOUDFLARE_PAGES_PROJECT` | Local only | No. |
-| `MAPTILER_API_KEY` | Local only (reserved for future CLI tools — Apps Script has its own copy in Script Properties) | Yes. |
+| `MAPTILER_API_KEY` | Local only (reserved; Apps Script has its own copy) | Yes. |
 
-The Apps Script additionally stores its own copies of the MapTiler key + Cloudflare deploy hook URL in the Apps Script project's **Script Properties** (Project Settings → Script Properties in the Apps Script editor). Those aren't in any `.env` file.
+The Apps Script has **its own** copies in Project Settings → Script Properties:
+- `MAPTILER_API_KEY` — unrestricted server-side key
+- `CLOUDFLARE_DEPLOY_HOOK_URL` — full webhook URL. Rotate carefully; see Failure modes.
+
+**These are NOT synced automatically from `.env`.** If you rotate either, update both places.

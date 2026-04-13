@@ -196,7 +196,34 @@ In the Apps Script editor sidebar: **Triggers** (clock icon) → **Add Trigger**
 - Event source: `From spreadsheet`
 - Event type: `On form submit`
 
+**On each trigger you create, set "Failure notification settings" to "Notify me immediately".** This makes Google email the script owner (you) whenever a trigger throws. Free early-warning system — no polling, no code, just a checkbox.
+
 Google will ask you to authorize the script's permissions on first save. It needs: read/write the sheet, call external URLs (MapTiler + Cloudflare), read script properties. Authorize.
+
+### 6.3b (Optional) Set up a daily health check
+
+The script includes a `dailyHealthCheck` function that verifies end-to-end wiring (sheet accessible, all required headers present, MapTiler key working, deploy hook URL well-formed) and emails you if anything's off. Good insurance — even if you stop looking at the site for a while, you'll know when it breaks.
+
+To enable:
+1. Apps Script → ⏱ Triggers → + Add Trigger
+2. Function: `dailyHealthCheck`
+3. Event source: **Time-driven**
+4. Type: **Day timer**, pick a time (e.g. 9am-10am)
+5. Failure notifications: **Notify me immediately**
+6. Save
+
+On first run, Google prompts for additional Gmail-send permission (needed for the failure alert). Authorize.
+
+### 6.3c Verify the deploy hook after any rotation
+
+Whenever you re-run `npm run setup:cloudflare` and get a new deploy hook URL, paste it into the Script Property `CLOUDFLARE_DEPLOY_HOOK_URL`. Then **verify it works** without waiting for a real sheet edit:
+
+1. Apps Script editor → open the function dropdown at the top (next to Run / Debug)
+2. Select `verifyDeployHook`
+3. Click **Run**
+4. Executions log shows either `PASS: deploy hook responded 200. URL is valid.` or a specific `FAIL:` message with the problem
+
+This catches the "I pasted the wrong URL" bug the instant it happens, not three days later when an admin edit silently fails to deploy.
 
 ### 6.4 Test end-to-end
 

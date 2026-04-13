@@ -32,8 +32,12 @@ export async function fetchCafes(): Promise<Cafe[]> {
     return loadFixtures();
   }
 
-  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetTab)}`;
-  const res = await fetch(url);
+  // Cache-bust the CSV endpoint. Google's gviz endpoint has its own edge
+  // cache (~1-5 min) that can serve stale sheet data to a fresh build right
+  // after an edit, which makes the build look "broken" until the next rebuild.
+  // A timestamp query param forces a fresh fetch every build.
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetTab)}&_t=${Date.now()}`;
+  const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) {
     throw new Error(`[sheets] CSV fetch failed: ${res.status} ${await res.text().catch(() => '')}`);
   }

@@ -47,7 +47,14 @@ try {
     fail('Sheet CSV fetch', `HTTP ${res.status}. Body: ${text.slice(0, 120)}`);
   } else {
     const headerRow = text.split('\n')[0];
-    const required = ['Name', 'Status', 'Lat', 'Lng', 'Category'];
+    // Matches REQUIRED_HEADERS in src/services/sheets.ts — keep in sync
+    // if you add a column.
+    const required = [
+      'Name', 'Slug', 'Address', 'City', 'State', 'Lat', 'Lng',
+      'Geocoded Address', 'Website', 'Mission', 'Populations Served',
+      'Hiring Model', 'Photo URL', 'Category', 'Featured', 'Status',
+      'Notes', 'Last Modified',
+    ];
     const missing = required.filter((h) => !headerRow.includes(h));
     if (missing.length) {
       fail('Sheet headers', `missing required columns: ${missing.join(', ')}. Did someone rename them?`);
@@ -120,6 +127,33 @@ if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && pro
     }
   } catch (err) {
     fail('Deploy hook check', err.message);
+  }
+
+  // PUBLIC_SITE_URL drift check: must match the project's real Cloudflare
+  // subdomain (or a custom domain). If these disagree, OG/canonical URLs on
+  // shared cafe pages point at a hostname that doesn't exist → blank previews.
+  try {
+    const res = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/pages/projects/${process.env.CLOUDFLARE_PAGES_PROJECT}`,
+      { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } }
+    );
+    const json = await res.json();
+    if (res.ok && json.success) {
+      const realDomains = json.result.domains || [];
+      const siteUrl = process.env.PUBLIC_SITE_URL || '';
+      const hostInSiteUrl = siteUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!hostInSiteUrl) {
+        fail('PUBLIC_SITE_URL drift', 'PUBLIC_SITE_URL is not set locally. Social share previews will use a placeholder hostname.');
+      } else if (realDomains.some((d) => d === hostInSiteUrl || hostInSiteUrl.endsWith('.' + d))) {
+        ok('PUBLIC_SITE_URL', `matches a Cloudflare domain (${hostInSiteUrl})`);
+      } else {
+        fail('PUBLIC_SITE_URL drift',
+          `PUBLIC_SITE_URL has "${hostInSiteUrl}" but Cloudflare serves from [${realDomains.join(', ')}]. ` +
+          `OG + canonical URLs will be wrong. Fix: update PUBLIC_SITE_URL in .env and re-run setup:cloudflare.`);
+      }
+    }
+  } catch (err) {
+    fail('PUBLIC_SITE_URL drift check', err.message);
   }
 } else {
   fail('Cloudflare check', 'skipped (CLOUDFLARE_* env vars not fully set)');
