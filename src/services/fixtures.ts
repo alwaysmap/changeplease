@@ -4,7 +4,10 @@ import { dirname, resolve } from 'node:path';
 import type { Cafe } from './types';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const FIXTURE_PATH = resolve(here, '../../public/fixtures/cafes.json');
+// Swap in a different fixture file via FIXTURE_FILE (e.g. cafes.dense.json for
+// a dense 50-pin Denver-metro test set). Defaults to the canonical fixture.
+const FIXTURE_FILE = process.env.FIXTURE_FILE ?? 'cafes.json';
+const FIXTURE_PATH = resolve(here, '../../public/fixtures/', FIXTURE_FILE);
 
 export async function loadFixtures(): Promise<Cafe[]> {
   const raw = await readFile(FIXTURE_PATH, 'utf-8');

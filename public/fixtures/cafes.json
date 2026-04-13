@@ -10,12 +10,16 @@
     "lng": -105.0166,
     "website": "https://www.dirtcoffee.org",
     "mission": "Job training and employment for neurodivergent young adults.",
-    "populationsServed": ["Disability employment", "Youth"],
+    "populationsServed": [
+      "Disability employment",
+      "Youth"
+    ],
     "hiringModel": "Direct hire",
     "photo": null,
     "category": "coffeeshop",
     "featured": true,
-    "status": "Approved"
+    "status": "Approved",
+    "lastModified": "2026-04-13T12:00:00.000Z"
   },
   {
     "id": "change-please",
@@ -24,16 +28,20 @@
     "address": "1601 Wewatta St",
     "city": "Denver",
     "state": "CO",
-    "lat": 39.7530,
-    "lng": -105.0010,
+    "lat": 39.753,
+    "lng": -105.001,
     "website": "https://www.changeplease.org",
     "mission": "Provides barista training and employment for people experiencing homelessness.",
-    "populationsServed": ["Reentry", "Recovery"],
+    "populationsServed": [
+      "Reentry",
+      "Recovery"
+    ],
     "hiringModel": "Training program",
     "photo": null,
     "category": "coffeeshop",
     "featured": false,
-    "status": "Approved"
+    "status": "Approved",
+    "lastModified": "2026-03-11T12:00:00.000Z"
   },
   {
     "id": "convict-coffee-company",
@@ -46,11 +54,14 @@
     "lng": -104.9903,
     "website": "https://www.convictcoffee.com",
     "mission": "Roastery and cafe employing people who are formerly incarcerated.",
-    "populationsServed": ["Reentry"],
+    "populationsServed": [
+      "Reentry"
+    ],
     "hiringModel": "Direct hire",
     "photo": null,
     "category": "cafe",
     "featured": false,
-    "status": "Approved"
+    "status": "Approved",
+    "lastModified": "2026-03-08T12:00:00.000Z"
   }
 ]

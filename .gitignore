@@ -12,3 +12,7 @@ dist/
 backups/*.json
 backups/*.zip
 !backups/.gitkeep
+
+# Playwright artifacts
+test-results/
+playwright-report/

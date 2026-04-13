@@ -6,8 +6,16 @@
   --surface: #ffffff;
   --fg: #1c1c1c;
   --muted: #6b7280;
-  --accent: #2f6b5e;
-  --accent-hover: #244f47;
+  /* Accent expressed as hue/sat/lightness so derivative colors can be
+     computed with hsl(calc(...)). --accent is the base; --active-glow
+     rotates the hue by +35° for a warm, thematic complement that reads as
+     "selected" without clashing with the teal accent. */
+  --accent-h: 167;
+  --accent-s: 39%;
+  --accent-l: 30%;
+  --accent: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
+  --accent-hover: hsl(var(--accent-h) var(--accent-s) 22%);
+  --active-glow: hsl(calc(var(--accent-h) + 35) 78% 55%);
   --border: #e6e3dc;
   --pill-bg: #efece5;
   --radius: 6px;
@@ -15,6 +23,29 @@
 
   /* Min touch target across all interactive elements. WCAG 2.5.5 says 44px. */
   --tap-min: 44px;
+
+  /* Sticky-header height used by descendants (e.g. the mobile sticky map
+     offsets itself below the header). Kept as a variable so tweaking header
+     padding/size in one place updates everything that anchors to it.
+     Measured: header renders ~61px on narrow phones (smaller font/padding)
+     and ~69px on ≥640px (bumped padding + font-size). If these numbers
+     drift, the sticky controls slide behind the header — previously set
+     to 52 which caused chips to get clipped. */
+  --header-h: 61px;
+}
+@media (min-width: 640px) {
+  :root { --header-h: 69px; }
+}
+
+/* Scroll-padding-top on the scroll root so any scrollIntoView call (anchor
+   jumps, card expansion, etc.) leaves room above the target equal to the
+   sticky header — and on mobile, the sticky controls + map too. We add
+   ~14px extra below the sticky stack: 4px for the map's bottom-border
+   spacer + ~10px breathing room so the first card doesn't butt against
+   the map's visual edge when scrolled-to. */
+html { scroll-padding-top: calc(var(--header-h) + 6px); }
+@media (max-width: 899px) {
+  html { scroll-padding-top: calc(var(--header-h) + 37px + 38svh + 6px); }
 }
 
 * { box-sizing: border-box; }
@@ -34,7 +65,11 @@ html, body {
   line-height: 1.55;
   font-weight: 400;
   -webkit-text-size-adjust: 100%;
-  overflow-x: hidden;       /* belt-and-braces against any horizontal overflow */
+  /* `overflow-x: clip` (not hidden) so html/body don't become scroll
+     containers. `overflow: hidden` on one axis causes the other to compute
+     to `auto` — which breaks position: sticky on descendants (the mobile
+     map relies on sticky to pin to the top while the list scrolls). */
+  overflow-x: clip;
 }
 
 /* On wide screens, the locator page (index) fits exactly one viewport:
@@ -52,11 +87,23 @@ html, body {
   }
   header.site, footer.site { flex: 0 0 auto; }
   main {
-    flex: 1 0 auto;   /* grow to fill remaining space; don't shrink smaller than content */
+    /* flex: 1 1 auto (not 1 0 auto) so main can shrink inside its viewport
+       flex parent. With shrink:0, 50+ list cards pushed main past 100vh and
+       the whole single-viewport contract collapsed — the map grew to ~5000px
+       tall. min-height: 0 below the grow:1 lets the inner grid + sidebar
+       scroll containers actually constrain. */
+    flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
   }
+
+  /* On the locator page specifically, cap the whole document to one viewport
+     so the inner grid has a constrained container to divvy up. Content-heavy
+     pages (about, cafe detail) don't match :has(.locator) and keep their
+     natural grow-past-viewport behavior. */
+  html:has(.locator), body:has(.locator) { height: 100vh; min-height: 0; }
+  body:has(.locator) { overflow: hidden; }
 }
 
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
@@ -67,39 +114,46 @@ h3 { font-size: 1rem; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-hover); text-decoration: underline; }
 
-/* === Header: stacks on mobile, row on wider === */
+/* === Header: compact horizontal bar on all screens — title left, nav right.
+   Previously stacked on mobile, which ate ~110px of vertical real estate
+   before the user saw any content. Sticky at the top so it stays accessible
+   (brand + nav) while the list scrolls underneath. z-index:20 > the mobile
+   sticky map (z:10) so the header always wins the overlap. */
 header.site {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 1rem;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5rem;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 header.site h1 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--fg);
-  text-align: center;
 }
 header.site h1 a { color: inherit; }
 header.site h1 a:hover { text-decoration: none; color: var(--accent); }
 header.site nav {
   display: flex;
-  justify-content: center;
-  gap: 1.25rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
+  justify-content: flex-end;
 }
 header.site nav a {
   color: var(--fg);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  padding: 0.4rem 0.25rem;
+  padding: 0.35rem 0.35rem;
   min-height: var(--tap-min);
   display: inline-flex;
   align-items: center;
@@ -107,6 +161,25 @@ header.site nav a {
 header.site nav a:hover { color: var(--accent); text-decoration: none; }
 
 main { max-width: var(--maxw); margin: 0 auto; padding: 1rem 1rem 2rem; }
+
+/* Locator page: the sticky filter bar sits directly below the sticky header,
+   so main's top padding must be 0 — otherwise the bar's initial position
+   is `header.height + padding` but its sticky-stuck position is just
+   `header.height`, and the first scroll appears to shove the bar 16-24px
+   up "behind" the header. Zero top padding keeps the stuck position === the
+   in-flow position, so no jump. */
+main:has(.locator) { padding-top: 0; }
+
+/* Locator page is map-centric — give it more horizontal room than the
+   content pages (about, cafe detail) so the map isn't cramped on wide
+   monitors. Content pages stay at --maxw for comfortable line length.
+   `width: 100%` is load-bearing: without it, main is a flex item with
+   `margin: 0 auto`, which lets auto margins absorb free space and main
+   shrinks to its grid's intrinsic size (observed 813px instead of 1440).
+   Worse, card expansion then grows that intrinsic, which changed main's
+   and the map's widths on card click — the very invariant the tests were
+   catching. width:100% pins main to the viewport up to max-width. */
+main:has(.locator) { max-width: 1400px; width: 100%; }
 
 footer.site {
   border-top: 1px solid var(--border);
@@ -150,14 +223,84 @@ footer.site {
    On mobile the map dominates the viewport (it's the primary nav).
    Larger screens get a more constrained height. */
 .map-wrap {
-  height: 70svh;             /* svh = small viewport height — accounts for mobile URL bar */
-  min-height: 320px;
+  /* Mobile/mid-width map height is capped so that the viewport always has
+     at least one expanded card's worth of room below the sticky map. The
+     subtraction (header + controls + expanded-card-height) is what the
+     non-map area needs; the map gets whatever remains, up to 38svh.
+     --expanded-card-h is seeded conservatively in :root and refined at
+     runtime by measuring an actual expanded card (see Locator.astro). */
+  /* E2 guarantee: reserve room below the map for one full expanded card
+     PLUS a ~48px peek of the next card, so the user always sees the list
+     continues. Map gets whatever's left, up to 38svh. */
+  height: min(
+    38svh,
+    calc(100svh - var(--header-h) - 37px - var(--expanded-card-h, 260px) - 48px - 1rem)
+  );
+  min-height: 200px;
+  max-height: 340px;
   border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--border);
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
   background: #f0ede6;
   touch-action: pan-x pan-y; /* lets MapLibre handle pinch-zoom; prevents page scroll inside the map */
+  /* Fade the map in once it's been positioned. Avoids the "load everything at
+     default center, then vertigo-zoom to user" flash on return visits where
+     geolocation permission is already granted. */
+  transition: opacity 0.25s ease-out;
+}
+/* Loading state: map canvas is hidden, but the container keeps its tan
+   background + border and shows a centered pin + subtle "Locating…" label.
+   Used on return visits where geolocation permission is granted — we don't
+   want to paint the default-center view and then vertigo-zoom to the user. */
+.map-wrap--loading { position: relative; }
+.map-wrap--loading > :not(.map-wrap__pending) {
+  visibility: hidden;
+}
+.map-wrap__pending {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+/* Discoverable icon shown when geolocation is denied. Hovering the icon
+   triggers the native tooltip (from the button's `title` attr) with the
+   recovery instructions — less intrusive than a persistent banner. */
+.map-wrap__denied {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(28, 28, 28, 0.85);
+  color: #fff;
+  cursor: help;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  z-index: 3;
+}
+.map-wrap__denied:hover { background: #1c1c1c; }
+.map-wrap__denied[hidden] { display: none; }
+
+.map-wrap__pending svg {
+  width: 36px;
+  height: 36px;
+  animation: map-pending-pulse 1.4s ease-in-out infinite;
+}
+@keyframes map-pending-pulse {
+  0%, 100% { transform: translateY(0); opacity: 0.55; }
+  50%      { transform: translateY(-4px); opacity: 1; }
 }
 
 /* === Cafe list cards: single-column on mobile, grid on wider === */
@@ -169,8 +312,10 @@ footer.site {
   grid-template-columns: 1fr;
 }
 .cafe-card {
-  position: relative;       /* anchors the full-card-link overlay below */
-  padding: 1rem;
+  position: relative;
+  /* Padding moved down into .cafe-card__trigger so the trigger button fills
+     the card's content area — clicks near the edge still open the expando. */
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -180,20 +325,20 @@ footer.site {
   border-color: var(--accent);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
-.cafe-card--featured {
-  background: linear-gradient(to right, #fff8e6 0%, var(--surface) 30%);
-}
-/* Gold vertical bar on the left edge of featured cards — noticeable but
-   doesn't eat any content space. Uses a pseudo-element so it doesn't
-   interfere with card padding / layout. */
-.cafe-card--featured::before {
-  content: '';
+/* Featured cards are visually identical to regular cards — the only cue is
+   a small floating gold star in the top-left corner. Previous left-edge
+   bar + gold gradient made the card feel structurally different from its
+   neighbors; the floating badge keeps the layout consistent and still
+   communicates "promoted". */
+.cafe-card__featured-badge {
   position: absolute;
-  top: 0; bottom: 0; left: 0;
-  width: 4px;
-  border-top-left-radius: var(--radius);
-  border-bottom-left-radius: var(--radius);
-  background: #d4a017;
+  top: 0.35rem;
+  right: 0.45rem;
+  color: #d4a017;
+  font-size: 0.95rem;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 2;
 }
 
 /* Inline star used only inside map popups (no card left-edge to decorate). */
@@ -203,36 +348,181 @@ footer.site {
   margin-right: 0.25rem;
   vertical-align: baseline;
 }
-.cafe-card h3 {
-  margin: 0 0 0.25rem;
-  font-size: 1.05rem;
-  line-height: 1.25;
-  padding-right: 3.5rem; /* reserves room for the absolute-positioned distance badge */
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-}
-.cafe-card h3 a {
-  color: var(--fg);
-  display: inline;   /* wrap normally across multiple lines */
-}
-.cafe-card h3 a:hover { color: var(--accent); text-decoration: none; }
-
-/* The h3's <a> is the real, semantic link. This pseudo-element extends its
-   click area to cover the entire card. Screen readers still announce it as
-   one link with the cafe name. */
-.cafe-card h3 a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+/* === Trigger button: entire non-expanded card body is this button. It's a
+   button (not a link) now that clicking expands an inline section instead
+   of navigating. Button reset so it reads as card content visually. The
+   distance badge still absolute-positions against .cafe-card (not the
+   trigger) so it lines up with the card's top-right regardless of state. */
+.cafe-card__trigger {
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
   border-radius: var(--radius);
 }
-.cafe-card h3 a:focus-visible::after {
+.cafe-card__trigger:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* Active (expanded) card: soft lift + a category-themed background gradient.
+   Each category's hex maps to a low-alpha tint at the top of the card that
+   fades to surface — reinforces which type was selected without shouting.
+   The gold featured gradient takes precedence when a featured card is also
+   expanded. */
+.cafe-card.is-expanded {
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.06);
+  border-color: rgba(47, 107, 94, 0.35);
+}
+.cafe-card.is-expanded[data-cat="coffeeshop"] {
+  background: linear-gradient(180deg, rgba(93, 64, 55, 0.10), transparent 55%);
+}
+.cafe-card.is-expanded[data-cat="cafe"] {
+  background: linear-gradient(180deg, rgba(201, 117, 81, 0.12), transparent 55%);
+}
+.cafe-card.is-expanded[data-cat="other"] {
+  background: linear-gradient(180deg, rgba(74, 124, 89, 0.10), transparent 55%);
+}
 
-.cafe-card .city { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.5rem; }
+/* === Inline expando: mission (clipped) + actions + close === */
+.cafe-card__expando {
+  /* No top border — the expando reads as a continuation of the card. Top
+     padding is 0 because the trigger above has its own bottom padding. */
+  padding: 0 1rem 0.6rem;
+  position: relative;
+}
+.cafe-card__mission {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--fg);
+  /* Clip to 4 lines — just enough to convey the mission without the card
+     dominating the list scroll when expanded. Users who want more click
+     Details. */
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cafe-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.cafe-card__action {
+  /* Tighter horizontal padding so the three actions fit on one line in the
+     tablet card width (~320–340px). Wrap still kicks in if the container
+     ever shrinks further. */
+  font-size: 0.78rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--fg);
+  background: var(--surface);
+  white-space: nowrap;
+}
+.cafe-card__action--icon {
+  /* Square icon button — same border/radius as the text actions but no
+     text. Used for the zoom-to-cafe action. Padding is equal on all sides
+     so the 14×14 SVG centers cleanly. */
+  padding: 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.cafe-card__action--icon:hover { border-color: var(--accent); color: var(--accent); }
+.cafe-card__action:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+.cafe-card__action--primary {
+  background: var(--fg);
+  color: white;
+  border-color: var(--fg);
+}
+.cafe-card__action--primary:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+/* Head row: name on the left, distance right-aligned, both center-aligned
+   vertically on line 1. Featured star (if any) is absolutely positioned in
+   the card's top-right corner — padding on .cafe-card__dist leaves room
+   for it without clobbering the distance text. */
+.cafe-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.cafe-card__head .cafe-card__dist {
+  margin-left: auto;
+  padding-right: 1rem; /* clear the star */
+}
+.cafe-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.2;
+  min-width: 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  flex: 1 1 auto;
+}
+.cafe-card .city { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.35rem; }
+
+/* Only the selected card flips with a visible animation. The rest of the
+   page (including non-selected cards) doesn't cross-fade via the root
+   view transition — the `animation: none` on the root snapshots kills the
+   default fade so non-selected cards snap straight to their new position
+   and content. Less visual noise on every pan/zoom. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(selected-card),
+::view-transition-new(selected-card) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+/* Experiment: no fade-out on non-selected cards. They snap to their new
+   position and content when the list re-sorts. Only the selected card
+   animates (its flip to the top via `view-transition-name: selected-card`).
+   Kept the `.is-sorting` class + the JS toggle in case we want to layer
+   another treatment back in — but the CSS below is intentionally empty. */
+
+/* Dense two-line collapsed state — line 2 is the compact meta: city + up
+   to 3 populations joined by middots. Halves the per-card vertical cost
+   vs. the old "city line + pills row" layout. */
+.cafe-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.35rem;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.cafe-card__tag {
+  text-transform: uppercase;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: var(--fg);
+}
+.cafe-card__meta-sep { color: var(--border); }
+
+/* Full address is only shown when the card is expanded; collapsed cards
+   use the compact meta line above. */
+.cafe-card__full-addr { display: none; }
+.cafe-card.is-expanded .cafe-card__full-addr { display: block; }
+.cafe-card.is-expanded .cafe-card__meta { display: none; }
 
 .empty-state {
   padding: 1.5rem 1rem;
@@ -307,26 +597,27 @@ footer.site {
   h1 { font-size: 2rem; }
   h2 { font-size: 1.4rem; }
 
-  header.site {
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 1rem 1.5rem;
-  }
-  header.site h1 { text-align: left; }
-  header.site nav { justify-content: flex-end; }
+  header.site { padding: 0.75rem 1.5rem; }
+  header.site h1 { font-size: 1rem; }
+  header.site nav a { font-size: 0.8rem; padding: 0.4rem 0.5rem; }
 
   main { padding: 1.5rem; }
 
-  .map-wrap { height: 60vh; min-height: 380px; }
-
   .cafe-list {
-    gap: 1.25rem;
+    gap: 0.6rem;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
-  .cafe-card { padding: 1.25rem; }
+  /* .cafe-card padding intentionally not set here — padding lives on
+     .cafe-card__trigger so the trigger button fills the card. The previous
+     1.25rem here was legacy from the old full-card-link design and was
+     adding ~40px of wasted vertical space per card on tablet. */
 }
 
 /* === Reduced motion: respect the user's OS preference === */
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+  /* Also disable smooth-scroll so scrollIntoView / scrollTo resolve
+     instantly. Otherwise tests (and real users with the OS preference set)
+     see a long scroll animation that masks instant behavior. */
+  html { scroll-behavior: auto !important; }
 }

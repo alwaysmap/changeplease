@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "astro dev",
     "dev:fast": "USE_FIXTURES=1 astro dev",
+    "dev:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro dev",
     "build": "astro build",
     "build:fast": "USE_FIXTURES=1 astro build",
     "preview": "astro preview",
@@ -14,7 +15,12 @@
     "a11y": "pa11y-ci --sitemap http://localhost:4321/sitemap-index.xml",
     "a11y:built": "pa11y-ci dist/index.html dist/suggest/index.html dist/cafe/*/index.html",
     "setup:cloudflare": "node scripts/setup-cloudflare.mjs",
-    "doctor": "node scripts/doctor.mjs"
+    "doctor": "node scripts/doctor.mjs",
+    "test:unit": "vitest run",
+    "test:unit:watch": "vitest",
+    "test:visual": "playwright test",
+    "preview:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro preview",
+    "build:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro build"
   },
   "dependencies": {
     "astro": "^5.0.0",
@@ -22,7 +28,9 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.0",
+    "@playwright/test": "^1.59.1",
     "pa11y-ci": "^3.1.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.4"
   }
 }

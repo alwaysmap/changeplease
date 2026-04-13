@@ -1,0 +1,64 @@
+import type { Cafe, CafeCategory } from '../services/types';
+import { haversineMeters } from './distance';
+
+export type Radius = 1 | 3 | 5 | 'any';
+export type LatLng = { lat: number; lng: number };
+
+export interface FilterInput<C extends { category: CafeCategory; lat: number; lng: number; featured?: boolean }> {
+  cafes: C[];
+  categories: Set<CafeCategory>;
+  radius: Radius;
+  reference: LatLng;
+}
+
+export interface FilteredCafe<C> {
+  cafe: C;
+  meters: number;
+}
+
+const METERS_PER_MILE = 1609.344;
+
+/** Pure function: filter by category + radius, sort featured-first then by
+ *  ascending distance from `reference`. No DOM, no map — easy to unit-test. */
+export function filterCafes<C extends { category: CafeCategory; lat: number; lng: number; featured?: boolean }>(
+  input: FilterInput<C>,
+): FilteredCafe<C>[] {
+  const radiusMeters = input.radius === 'any' ? Infinity : input.radius * METERS_PER_MILE;
+  // Sort purely by distance. Featured cafes used to float to the top, but
+  // that behavior conflicted with the distance-based mental model: a
+  // featured cafe 10 mi away shouldn't outrank a non-featured one next
+  // door. Featured status is now a purely visual treatment (the gold star
+  // badge), not a sort key.
+  return input.cafes
+    .filter((c) => input.categories.has(c.category))
+    .map((c) => ({ cafe: c, meters: haversineMeters(c, input.reference) }))
+    .filter(({ meters }) => meters <= radiusMeters)
+    .sort((a, b) => a.meters - b.meters);
+}
+
+export interface FeaturedSelectionInput {
+  slug: string;
+  featured: boolean;
+  lastModified: string | null;
+  status: 'Approved' | 'Soon' | 'Pending' | 'Hidden';
+}
+
+/** Pure function: pick the N most recently-updated featured cafes that are
+ *  actually live (Approved or Soon). Ties broken by slug for determinism. */
+export function selectFeaturedSlugs(cafes: FeaturedSelectionInput[], cap: number): Set<string> {
+  return new Set(
+    cafes
+      .filter((c) => c.featured && (c.status === 'Approved' || c.status === 'Soon'))
+      .sort((a, b) => {
+        const ta = a.lastModified ? Date.parse(a.lastModified) : 0;
+        const tb = b.lastModified ? Date.parse(b.lastModified) : 0;
+        if (tb !== ta) return tb - ta;
+        return a.slug.localeCompare(b.slug);
+      })
+      .slice(0, cap)
+      .map((c) => c.slug),
+  );
+}
+
+// Reuse type to document intent (not used by filterCafes, but by callers).
+export type { Cafe };

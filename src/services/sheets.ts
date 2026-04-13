@@ -97,6 +97,7 @@ export async function fetchCafes(): Promise<Cafe[]> {
       photo: photoUrl ? { url: photoUrl } : null,
       category,
       featured: featuredRaw === 'true' || featuredRaw === 'yes',
+      lastModified: (row[cols['Last Modified']] ?? '').trim() || null,
       status: statusRaw as CafeStatus,
     });
   }

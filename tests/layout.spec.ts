@@ -1,0 +1,211 @@
+import { test, expect } from '@playwright/test';
+import { waitForMapReady, box, mapSize, noVerticalOverlap } from './helpers';
+
+// Each test asserts one thing. Reduced motion in playwright.config.ts
+// makes all transitions and smooth scrolls instant, so no arbitrary waits.
+
+test('header is visible on load', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.locator('header.site')).toBeVisible();
+});
+
+test('filter controls are visible on load', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.locator('.locator__controls')).toBeVisible();
+});
+
+test('map is visible on load', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.locator('.locator__map')).toBeVisible();
+});
+
+test('header and controls do not vertically overlap', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const h = await box(page, 'header.site');
+  const c = await box(page, '.locator__controls');
+  expect(noVerticalOverlap(
+    { y: h!.y, height: h!.height },
+    { y: c!.y, height: c!.height },
+  )).toBe(true);
+});
+
+test('controls and map do not vertically overlap', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const c = await box(page, '.locator__controls');
+  const m = await box(page, '.locator__map');
+  expect(noVerticalOverlap(
+    { y: c!.y, height: c!.height },
+    { y: m!.y, height: m!.height },
+  )).toBe(true);
+});
+
+test('filter bar stays visible after scrolling the list', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.evaluate(() => window.scrollBy(0, 1000));
+  await expect(page.locator('.locator__controls')).toBeVisible();
+});
+
+test('filter chip stays in viewport after scrolling', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.evaluate(() => window.scrollBy(0, 1000));
+  const chip = await box(page, '.chip[data-cat="coffeeshop"]');
+  expect(chip!.y).toBeGreaterThanOrEqual(0);
+});
+
+test('map size does not change when toggling a category filter off', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = await mapSize(page);
+  await page.locator('.chip[data-cat="coffeeshop"]').click();
+  const after = await mapSize(page);
+  expect(after).toEqual(before);
+});
+
+test('map size does not change when toggling a category filter back on', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('.chip[data-cat="coffeeshop"]').click();
+  const before = await mapSize(page);
+  await page.locator('.chip[data-cat="coffeeshop"]').click();
+  const after = await mapSize(page);
+  expect(after).toEqual(before);
+});
+
+test('map size does not change when selecting a 3 mi radius', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = await mapSize(page);
+  await page.locator('#radius-select').selectOption('3');
+  const after = await mapSize(page);
+  expect(after).toEqual(before);
+});
+
+test('map size does not change when expanding a card', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = await mapSize(page);
+  await page.locator('.cafe-card__trigger').first().click();
+  const after = await mapSize(page);
+  expect(after).toEqual(before);
+});
+
+test('map-wrap has the loading class in server-rendered HTML (no zoom flash)', async ({ page }) => {
+  // Expectation: the map must not paint its default center/zoom before the
+  // framing pass runs. The mechanism: .map-wrap--loading is applied in the
+  // server-rendered HTML so the CSS `opacity: 0` rule takes effect before
+  // any client JS runs. We read the HTML response directly — by the time
+  // Playwright's page.goto lifecycle resolves, the client JS may have
+  // already removed the class, so we can't use a runtime check here.
+  const html = await page.request.get('/').then((r) => r.text());
+  expect(html).toContain('map-wrap--loading');
+});
+
+test('map becomes visible after it has been framed', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const opacity = await page.evaluate(() => {
+    const map = document.querySelector('.locator__map');
+    return map ? parseFloat(getComputedStyle(map).opacity) : 0;
+  });
+  expect(opacity).toBeGreaterThan(0.99);
+});
+
+// E9 — header, filter bar, and map are pinned in the viewport during page
+// scroll (mobile + tablet). Scrolling the card list must not move them.
+test('E9: header does not scroll away on mobile/tablet', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.endsWith('desktop'), 'desktop uses internal sidebar scroll, not page scroll');
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = (await box(page, 'header.site'))!.y;
+  await page.evaluate(() => window.scrollBy(0, 1200));
+  const after = (await box(page, 'header.site'))!.y;
+  expect(after).toBe(before);
+});
+
+test('filter bar does not move when the page scrolls', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = (await box(page, '.locator__controls'))!;
+  await page.evaluate(() => window.scrollBy(0, 1500));
+  const after = (await box(page, '.locator__controls'))!;
+  expect(after.y).toBe(before.y);
+  expect(after.height).toBe(before.height);
+});
+
+test('filter bar is vertically short (< 48px tall)', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const h = (await box(page, '.locator__controls'))!.height;
+  expect(h).toBeLessThan(48);
+});
+
+test('filter bar chips are vertically centered in the bar', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const bar = (await box(page, '.locator__controls'))!;
+  const chip = (await box(page, '.chip[data-cat="coffeeshop"]'))!;
+  const barCenter = bar.y + bar.height / 2;
+  const chipCenter = chip.y + chip.height / 2;
+  expect(Math.abs(chipCenter - barCenter)).toBeLessThan(1);
+});
+
+test('E9: filter bar does not scroll away on mobile/tablet', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.endsWith('desktop'), 'desktop uses internal sidebar scroll, not page scroll');
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = (await box(page, '.locator__controls'))!.y;
+  await page.evaluate(() => window.scrollBy(0, 1200));
+  const after = (await box(page, '.locator__controls'))!.y;
+  expect(after).toBe(before);
+});
+
+test('E9: map does not scroll away on mobile/tablet', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.endsWith('desktop'), 'desktop uses internal sidebar scroll, not page scroll');
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = (await box(page, '.locator__map'))!.y;
+  await page.evaluate(() => window.scrollBy(0, 1200));
+  const after = (await box(page, '.locator__map'))!.y;
+  expect(after).toBe(before);
+});
+
+// E12 — when viewport resizes (but breakpoint doesn't change the layout
+// shape), map center lat/lng and zoom stay put. User perception: the same
+// landmarks stay at the middle of the map; the wider canvas just shows
+// more area around them.
+test('map center stays put when viewport resizes without layout change', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  // Read pin's pixel position relative to the MAP CONTAINER's midpoint.
+  // If map center (lat/lng) is preserved across resize, this offset is
+  // stable.
+  const pinOffset = () => page.evaluate(() => {
+    const m = document.querySelector('.locator__map')!.getBoundingClientRect();
+    const p = document.querySelector('.cafe-pin')?.getBoundingClientRect();
+    if (!p) return null;
+    return {
+      x: p.x + p.width / 2 - (m.x + m.width / 2),
+      y: p.y + p.height / 2 - (m.y + m.height / 2),
+    };
+  });
+  const before = await pinOffset();
+  await page.setViewportSize({ width: 1700, height: 900 });
+  // Poll: resize observer + map.resize + jumpTo happen async after setViewportSize.
+  await expect.poll(pinOffset).toEqual(before);
+});
+
+test('map width changes when the viewport width changes', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const before = await mapSize(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  const after = await mapSize(page);
+  expect(after.width).not.toEqual(before.width);
+});

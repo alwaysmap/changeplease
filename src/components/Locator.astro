@@ -1,5 +1,6 @@
 ---
 import type { Cafe } from '../services/types';
+import { selectFeaturedSlugs } from '../lib/filterCafes';
 
 interface Props {
   cafes: Cafe[];
@@ -13,6 +14,12 @@ const { cafes, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } 
 // Server-side payload for the client. Only the fields the locator needs.
 // Approved + Soon both appear on the map. Hidden cafes keep their detail
 // page (for URL stability) but aren't in the locator.
+// Cap featured to the single most recently-updated. Beyond that, the gold-
+// accent card loses its "hand-curated spotlight" meaning. Logic extracted
+// to src/lib/filterCafes.ts so it can be unit-tested (see filterCafes.test.ts).
+const FEATURED_CAP = 1;
+const featuredSlugs = selectFeaturedSlugs(cafes, FEATURED_CAP);
+
 const approved = cafes
   .filter((c) => c.status === 'Approved' || c.status === 'Soon')
   .map((c) => ({
@@ -25,7 +32,13 @@ const approved = cafes
     city: c.city,
     state: c.state,
     populationsServed: c.populationsServed,
-    featured: c.featured,
+    // Payload for the inline expando on card click: mission, website, and
+    // a directions URL. Kept on approved (not fetched lazily) so expansion
+    // is instant — one cafe's worth of strings is cheap.
+    mission: c.mission,
+    website: c.website,
+    // Only the top-N featured get the featured treatment in the list/UI.
+    featured: featuredSlugs.has(c.slug),
     soon: c.status === 'Soon',
   }));
 ---
@@ -33,33 +46,72 @@ const approved = cafes
   <div class="locator__controls">
     <fieldset class="filter-chips" aria-label="Filter by type">
       <legend class="visually-hidden">Filter by type</legend>
-      <label class="chip" data-cat="coffeeshop">
+      <label class="chip" data-cat="coffeeshop" title="Coffee shops are about the beverages first.">
         <input type="checkbox" value="coffeeshop" checked />
         <span class="chip__dot" style="background:#5d4037;"></span>
         Coffee shop
       </label>
-      <label class="chip" data-cat="cafe">
+      <label class="chip" data-cat="cafe" title="Cafes have a food-centric menu.">
         <input type="checkbox" value="cafe" checked />
         <span class="chip__dot" style="background:#c97551;"></span>
         Cafe
       </label>
-      <label class="chip" data-cat="other">
+      <label class="chip" data-cat="other" title="Everything else — roasters, co-ops, and mixed-use spots.">
         <input type="checkbox" value="other" checked />
         <span class="chip__dot" style="background:#4a7c59;"></span>
         Other
       </label>
     </fieldset>
-
+    <label class="radius-select">
+      <span class="sort-toggle__label">Within</span>
+      <select id="radius-select" aria-label="Distance radius">
+        <option value="1">1 mi</option>
+        <option value="3">3 mi</option>
+        <option value="5">5 mi</option>
+        <option value="any" selected>Any</option>
+      </select>
+    </label>
+    <p class="cafe-count" id="cafe-count" aria-live="polite" aria-atomic="true"></p>
+    <p class="sort-caption" id="sort-caption"></p>
   </div>
 
   <div class="locator__layout">
     <div
-      class="map-wrap locator__map"
+      class="map-wrap locator__map map-wrap--loading"
       id="map"
       data-default-lat={defaultLat}
       data-default-lng={defaultLng}
       data-default-zoom={defaultZoom}
-    ></div>
+    >
+      {/* Visible only while .map-wrap--loading is set (see the script: we
+          wait for geolocation before revealing the map on return visits to
+          avoid a vertigo-inducing flyTo). Uses the brand pin silhouette so
+          the loading state looks like part of the product, not a spinner. */}
+      <div class="map-wrap__pending" aria-hidden="true">
+        <svg viewBox="0 0 24 32" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+          <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/>
+        </svg>
+        <span>Locating…</span>
+      </div>
+      {/* Shown when the browser refuses geolocation. A small circular icon
+          in the lower-left of the map; hovering reveals the native tooltip
+          with the recovery instructions. Less intrusive than a large text
+          banner but still discoverable. */}
+      <button
+        type="button"
+        class="map-wrap__denied"
+        data-testid="location-denied"
+        aria-label="Location blocked — hover for details"
+        title="Location is blocked for this site. Reset the permission in your browser's site settings, then reload."
+        hidden
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="8" cy="8" r="6.5"/>
+          <line x1="8" y1="4.5" x2="8" y2="8.5"/>
+          <circle cx="8" cy="11.25" r="0.6" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
 
     <section class="locator__sidebar" aria-labelledby="sidebar-heading">
       <h2 id="sidebar-heading" class="visually-hidden">Cafes in view</h2>
@@ -72,14 +124,6 @@ const approved = cafes
         </div>
       ) : (
         <>
-          <div class="sort-toggle">
-            <span class="sort-toggle__label">Sort</span>
-            <div class="sort-toggle__group" role="group" aria-label="Sort cafes">
-              <button type="button" class="sort-toggle__btn is-active" data-sort="distance" aria-pressed="true">Distance</button>
-              <button type="button" class="sort-toggle__btn" data-sort="name" aria-pressed="false">Name</button>
-            </div>
-          </div>
-          <p class="sort-caption">Distances are from the center of the map. Click <strong>Find my location</strong> on the map to see how far locations are from you.</p>
           <ul class="cafe-list" id="cafe-list">
             {approved.map((c) => (
               <li
@@ -91,18 +135,67 @@ const approved = cafes
                 data-name={c.name}
                 data-featured={c.featured ? '1' : '0'}
               >
-                <span class="cafe-card__dist" data-dist></span>
-                <h3><a href={`/cafe/${c.slug}`}>{c.name}</a></h3>
-                {c.featured && <span class="visually-hidden">(Featured)</span>}
-                <div class="city">{c.address}</div>
-                <div class="cafe-card__pills">
-                  {c.populationsServed.slice(0, 3).map((p) => <span class="pill">{p}</span>)}
+                {c.featured && (
+                  <span class="cafe-card__featured-badge" aria-label="Featured" title="Featured cafe">★</span>
+                )}
+                <button
+                  type="button"
+                  class="cafe-card__trigger"
+                  data-card-trigger
+                  aria-expanded="false"
+                  aria-controls={`card-expando-${c.slug}`}
+                >
+                  {/* Top line: name + right-aligned distance. Featured star
+                      is positioned absolutely in the card corner. */}
+                  <div class="cafe-card__head">
+                    <h3>{c.name}</h3>
+                    {c.featured && <span class="visually-hidden">(Featured)</span>}
+                    <span class="cafe-card__dist" data-dist></span>
+                  </div>
+                  {/* Compact meta line — shown only in the collapsed state. */}
+                  <div class="cafe-card__meta">
+                    <span class="cafe-card__city">{c.city}</span>
+                    {c.populationsServed.slice(0, 3).map((p) => (
+                      <>
+                        <span class="cafe-card__meta-sep">·</span>
+                        <span class="cafe-card__tag">{p}</span>
+                      </>
+                    ))}
+                  </div>
+                  {/* Full address — visible only when the card is expanded. */}
+                  <div class="city cafe-card__full-addr">{c.address}</div>
+                </button>
+                <div class="cafe-card__expando" id={`card-expando-${c.slug}`} hidden>
+                  <p class="cafe-card__mission">{c.mission}</p>
+                  <div class="cafe-card__actions">
+                    <button
+                      type="button"
+                      class="cafe-card__action cafe-card__action--icon"
+                      data-card-zoom
+                      aria-label="Zoom map to this cafe"
+                      title="Zoom map to this cafe"
+                    >
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="7" cy="7" r="4.5"/>
+                        <line x1="10.4" y1="10.4" x2="13.5" y2="13.5"/>
+                        <line x1="5" y1="7" x2="9" y2="7"/>
+                        <line x1="7" y1="5" x2="7" y2="9"/>
+                      </svg>
+                    </button>
+                    <a
+                      class="cafe-card__action"
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`}
+                      target="_blank"
+                      rel="noopener"
+                    >Directions</a>
+                    <a class="cafe-card__action cafe-card__action--primary" href={`/cafe/${c.slug}`}>Details →</a>
+                  </div>
                 </div>
               </li>
             ))}
           </ul>
           <div class="empty-state empty-state--filter" id="empty-filter" hidden>
-            <p><strong>Nothing in this view.</strong> Pan or zoom the map, or turn a filter back on.</p>
+            <p id="empty-filter-msg"><strong>No matching cafes.</strong> Try widening the distance or turning a filter back on.</p>
           </div>
         </>
       )}
@@ -125,25 +218,27 @@ const approved = cafes
     slug: string; name: string; lat: number; lng: number;
     category: CafeCategory; address: string; city: string; state: string;
     populationsServed: string[]; featured: boolean;
+    mission: string; website: string | null;
   };
 
   const dataEl = document.getElementById('locator-data') as HTMLScriptElement;
   const mapEl = document.getElementById('map') as HTMLDivElement;
   const listEl = document.getElementById('cafe-list') as HTMLUListElement | null;
+  const countEl = document.getElementById('cafe-count') as HTMLElement | null;
   const emptyFilter = document.getElementById('empty-filter') as HTMLElement | null;
-  const sortBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.sort-toggle__btn'));
+  const captionEl = document.getElementById('sort-caption') as HTMLElement | null;
 
   const cafes: Cafe[] = JSON.parse(dataEl.textContent || '[]');
 
   // ---- Popup state ----
-  // popupMode tracks how the currently-open popup was opened.
-  //   'hover'  → opened by mouseenter (pin or card). Dismissed on mouseleave.
-  //   'sticky' → opened by click on a pin. Persists until user clicks elsewhere
-  //              or another pin, or presses Escape.
-  // suppressPanOnNextOpen disables the click-pin auto-pan for hover-opens.
-  let popupMode: 'hover' | 'sticky' = 'hover';
+  // Popup only opens on explicit click now (no hover-opens), so we only
+  // need to track which popup is currently open. Dismissed by: clicking
+  // another pin, clicking the map (MapLibre's closeOnClick), the popup's
+  // own × button, or Escape.
+  // suppressPanOnNextOpen disables the popup's built-in pan-to-cafe on
+  // open; used when the caller is already handling the pan (e.g. expandCard
+  // pans then opens the popup, we don't want a second pan).
   let activeEntry: MarkerEntry | null = null;
-  let closeTimer: number | null = null;
   let suppressPanOnNextOpen = false;
 
 
@@ -153,8 +248,36 @@ const approved = cafes
     style: 'https://tiles.openfreemap.org/styles/positron',
     center: [Number(mapEl.dataset.defaultLng), Number(mapEl.dataset.defaultLat)],
     zoom: Number(mapEl.dataset.defaultZoom),
+    // Collapse attribution to an info icon by default; users click to expand.
+    attributionControl: { compact: true },
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), 'top-right');
+
+  // MapLibre sizes its canvas to the container once, on init. If the
+  // container resizes afterwards (responsive breakpoint, fonts loading,
+  // sticky-map entering flow, Safari URL bar hiding), the canvas stays
+  // at the old dimensions and renders as partial tiles / blank strips
+  // until the next interaction. A ResizeObserver on the container element
+  // calls map.resize() whenever the box dimensions change. We also re-set
+  // the center after resize because MapLibre's default resize keeps the
+  // same lat/lng at the top-left pixel, not at the new center — so the
+  // user sees the data "drift" toward one edge when the canvas grows.
+  // Capturing the center before resize and setting it back preserves the
+  // visual anchor.
+  const resizeObserver = new ResizeObserver(() => {
+    const c = map.getCenter();
+    map.resize();
+    map.jumpTo({ center: c });
+  });
+  resizeObserver.observe(mapEl);
+
+  // MapLibre's compact AttributionControl adds `maplibregl-compact-show` on
+  // init so the attribution is visible expanded on first paint. Strip it so
+  // the control starts collapsed to just the "i" icon; clicking still toggles.
+  map.once('load', () => {
+    mapEl.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show')
+      ?.classList.remove('maplibregl-compact-show');
+  });
 
   // Built-in geolocate control: small "locate me" icon button on the map.
   // We disable its built-in dot (it auto-hides once the user pans) and
@@ -177,16 +300,71 @@ const approved = cafes
     userMarker = new maplibregl.Marker({ element: dot, anchor: 'center' })
       .setLngLat([lng, lat])
       .addTo(map);
-    // Distance caption now reflects the anchor (see updateSortCaption below)
-    updateSortCaption();
+    // Caption reflects the new anchor (user location vs. map center).
+    updateCaption();
   }
+
+  // Track whether we're still in the "initial frame" period. Until the map
+  // has been positioned once, animations are suppressed so the first paint
+  // the user sees is the correct frame — not a default center that jumps.
+  let initialFramed = false;
 
   geolocate.on('geolocate', (e: GeolocationPosition) => {
     setUserDot(e.coords.latitude, e.coords.longitude);
-    frameUserAndNearest(e.coords.latitude, e.coords.longitude);
+    if (!focusSlug) {
+      frameUserAndNearest(e.coords.latitude, e.coords.longitude, 3, initialFramed);
+    } else {
+      // MapLibre's GeolocateControl fits bounds to user position BEFORE
+      // firing this event — it yanks the view away from the focused cafe.
+      // Fly back to where ?focus= asked us to be. setUserDot still runs so
+      // distances anchor to "you".
+      const focused = entries.find((en) => en.cafe.slug === focusSlug);
+      if (focused) {
+        map.flyTo({
+          center: [focused.cafe.lng, focused.cafe.lat],
+          zoom: 15,
+          duration: 500,
+          essential: true,
+        });
+      }
+    }
+    revealMap();
   });
 
-  // Strip noisy POI/exit/junction layers once the style loads.
+  // If the user denies location, the browser is offline, or the request
+  // times out, fall back to framing the whole dataset so visitors immediately
+  // see the scale of the list rather than landing on a blank default center.
+  geolocate.on('error', (e: GeolocationPositionError) => {
+    // Code 1 = PERMISSION_DENIED. Browsers won't re-prompt once denied, so
+    // show a recovery hint + gray-out the geolocate button so it's obvious
+    // the control is currently non-functional.
+    if (e && e.code === 1) {
+      const hint = mapEl.querySelector<HTMLElement>('.map-wrap__denied');
+      if (hint) hint.hidden = false;
+      const btn = mapEl.querySelector<HTMLButtonElement>('.maplibregl-ctrl-geolocate');
+      if (btn) {
+        btn.classList.add('is-location-blocked');
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('title', 'Location is blocked — reset the permission in your browser\'s site settings, then reload.');
+      }
+    }
+    frameAllCafes(initialFramed);
+    revealMap();
+  });
+
+  // Map starts hidden via CSS when we're waiting for geolocation on a page
+  // where permission was already granted. Reveal once we've positioned it.
+  function revealMap() {
+    if (initialFramed) return;
+    initialFramed = true;
+    mapEl.classList.remove('map-wrap--loading');
+  }
+
+  // Strip noisy POI/exit/junction layers once the style loads. Also set up
+  // the radius scrim: a dark fill that covers everything OUTSIDE the
+  // currently-selected radius, giving the user a visible circle of what's
+  // "within X miles". renderRadiusScrim() updates its geometry whenever
+  // the reference center or radius changes.
   const NOISY = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
   map.on('style.load', () => {
     for (const layer of map.getStyle().layers ?? []) {
@@ -194,7 +372,112 @@ const approved = cafes
         try { map.setLayoutProperty(layer.id, 'visibility', 'none'); } catch {}
       }
     }
+    map.addSource('radius-scrim', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    });
+    map.addLayer({
+      id: 'radius-scrim-fill',
+      type: 'fill',
+      source: 'radius-scrim',
+      paint: {
+        'fill-color': '#1c1c1c',
+        'fill-opacity': 0.22,
+        'fill-antialias': true,
+      },
+    });
+    renderRadiusScrim();
   });
+
+  // Build a polygon with one outer ring (world-sized) and one inner ring
+  // (circle around `center` at `radiusMeters`). MapLibre fills the outer
+  // minus the inner — i.e., everything EXCEPT the radius.
+  function radiusScrimFeature(center: { lat: number; lng: number }, radiusMeters: number) {
+    const STEPS = 64;
+    const ring: [number, number][] = [];
+    const latRad = (center.lat * Math.PI) / 180;
+    const dLatPerM = 1 / 111320;
+    const dLngPerM = 1 / (111320 * Math.cos(latRad));
+    for (let i = 0; i <= STEPS; i++) {
+      const a = (i / STEPS) * 2 * Math.PI;
+      ring.push([
+        center.lng + Math.sin(a) * radiusMeters * dLngPerM,
+        center.lat + Math.cos(a) * radiusMeters * dLatPerM,
+      ]);
+    }
+    // Outer ring: the visible world, slightly inset from ±180/±90 to avoid
+    // edge-case antimeridian rendering.
+    const outer: [number, number][] = [
+      [-179.9, -85], [179.9, -85], [179.9, 85], [-179.9, 85], [-179.9, -85],
+    ];
+    return {
+      type: 'Feature' as const,
+      properties: {},
+      geometry: { type: 'Polygon' as const, coordinates: [outer, ring] },
+    };
+  }
+
+  // Animated scrim: when the reference center changes (pan, radius change,
+  // card click), interpolate the circle's center from its last position to
+  // the new target over ~300ms with ease-out. Keeps the visual anchored to
+  // the map without a hard jump.
+  let scrimCurrent: { lat: number; lng: number } | null = null;
+  let scrimAnim: number | null = null;
+
+  function setScrimData(center: { lat: number; lng: number } | null) {
+    const src = map.getSource('radius-scrim') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    if (!center || radius === 'any') {
+      src.setData({ type: 'FeatureCollection', features: [] });
+      return;
+    }
+    src.setData({
+      type: 'FeatureCollection',
+      features: [radiusScrimFeature(center, radius * METERS_PER_MILE)],
+    });
+  }
+
+  function renderRadiusScrim() {
+    if (radius === 'any') {
+      scrimCurrent = null;
+      if (scrimAnim !== null) { cancelAnimationFrame(scrimAnim); scrimAnim = null; }
+      setScrimData(null);
+      return;
+    }
+    const c = map.getCenter();
+    const target = userLocation ?? { lat: c.lat, lng: c.lng };
+    if (!scrimCurrent) {
+      // First render with a radius: no animation, just place.
+      scrimCurrent = { ...target };
+      setScrimData(scrimCurrent);
+      return;
+    }
+    animateScrim(scrimCurrent, target);
+  }
+
+  function animateScrim(from: { lat: number; lng: number }, to: { lat: number; lng: number }) {
+    if (scrimAnim !== null) cancelAnimationFrame(scrimAnim);
+    const start = performance.now();
+    const duration = 300;
+    // Ease-out cubic: fast start, gentle landing. Matches MapLibre's default.
+    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const k = ease(t);
+      const current = {
+        lat: from.lat + (to.lat - from.lat) * k,
+        lng: from.lng + (to.lng - from.lng) * k,
+      };
+      scrimCurrent = current;
+      setScrimData(current);
+      if (t < 1) {
+        scrimAnim = requestAnimationFrame(step);
+      } else {
+        scrimAnim = null;
+      }
+    };
+    scrimAnim = requestAnimationFrame(step);
+  }
 
   function escapeHtml(s: string): string {
     return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -206,11 +489,29 @@ const approved = cafes
     btn.type = 'button';
     btn.className = 'cafe-pin';
     btn.setAttribute('aria-label', `${cat.label}: show details for ${c.name}`);
+    // data-slug lets tests (and future a11y wiring) target pins by cafe.
+    // MapLibre wraps the marker element and overrides aria-label with its
+    // own generic "Map marker", so the aria-label above isn't stable for
+    // selectors — a data attribute survives MapLibre's wrapping untouched.
+    btn.dataset.slug = c.slug;
+    // viewBox is inset by 2px on each side so the 2.5-wide white stroke
+    // (which paints half-outside the path) has room. Without this, each
+    // pin edge gets clipped ~1–2px by the SVG rect.
+    // viewBox is inset by 2px on every side so the 2.5-wide white stroke
+    // (which paints half-outside the path) has room — otherwise the pin
+    // edges get clipped. The bottom 2px padding means the visual tip is 2px
+    // above the element's bottom edge; the Marker constructor compensates
+    // with `offset: [0, -2]` so the tip still sits on the lat/lng.
     btn.innerHTML = `
-      <svg class="cafe-pin__svg" width="44" height="56" viewBox="0 0 44 56" aria-hidden="true">
-        <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
-              fill="${cat.color}" stroke="white" stroke-width="2.5"/>
-        <g transform="translate(13 13) scale(0.75)" fill="white">${cat.icon}</g>
+      <svg class="cafe-pin__svg" width="48" height="60" viewBox="-2 -2 48 60" aria-hidden="true">
+        <g class="cafe-pin__full">
+          <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
+                fill="${cat.color}" stroke="white" stroke-width="2.5"/>
+          <g transform="translate(13 13) scale(0.75)" fill="white">${cat.icon}</g>
+        </g>
+        <g class="cafe-pin__dot">
+          <circle cx="22" cy="50" r="6" fill="${cat.color}" stroke="white" stroke-width="2"/>
+        </g>
       </svg>
     `;
     return btn;
@@ -248,22 +549,34 @@ const approved = cafes
           `${escapeHtml(c.name)}` +
         `</a>` +
         `<div class="popup__addr">${escapeHtml(c.address)}</div>` +
+        `<button type="button" class="popup__close" aria-label="Dismiss">\u00d7</button>` +
       `</div>`
     );
+    // Delegate the close button click — popup HTML is added/removed per open,
+    // so we attach handlers via event delegation on the map container.
     popup.on('open', () => {
-      // Pan + scroll-list happen for click and ?focus= opens (where the user
-      // didn't navigate the map themselves). Suppressed for hover-preview
-      // because panning would re-filter the visible list under the cursor.
+      // Wire the custom dismiss button. MapLibre re-creates the content
+      // element on each open, so the handler has to re-bind each time.
+      const closeBtn = popup.getElement()?.querySelector<HTMLButtonElement>('.popup__close');
+      closeBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        popup.remove();
+      });
+    });
+    popup.on('open', () => {
+      // Popup open pans the map to center on the cafe, but does NOT scroll
+      // the card list — expandCard (which triggered this) has already
+      // positioned the expanded card at the top of the list by re-ordering.
+      // A separate scrollIntoView here used to race and override, producing
+      // the "autoscroll that moves the selected card away" bug.
       if (!suppressPanOnNextOpen) {
         map.easeTo({
           center: [c.lng, c.lat],
           padding: { top: 200, bottom: 60, left: 40, right: 40 },
           duration: 350,
         });
-        const card = listEl?.querySelector(`[data-slug="${CSS.escape(c.slug)}"]`);
-        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-      // Always undo the auto-focus on the popup link so the green focus ring
+      // Undo the auto-focus on the popup link so the green focus ring
       // doesn't appear for programmatic opens. Keyboard users tab to it.
       requestAnimationFrame(() => {
         const a = document.activeElement as HTMLElement | null;
@@ -275,79 +588,113 @@ const approved = cafes
     // click. We attach our own pin event handlers further down so we can
     // track hover vs sticky modes.
     const pinEl = buildPin(c);
-    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom' })
+    // offset [0, -2] nudges the element up 2px so the pin tip — which sits
+    // 2px above the bottom of the 60-tall element (the bottom viewBox
+    // padding) — lands exactly on the lat/lng.
+    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', offset: [0, -2] })
       .setLngLat([c.lng, c.lat])
       .addTo(map);
     const entry: MarkerEntry = { cafe: c, marker, popup, pinEl };
     return entry;
   });
 
-  // ---- Filter / sort state ----
+  // ---- Filter state ----
+  // List order is always distance-from-reference (featured cafes float to
+  // top within that). No sort toggle — the centerpoint semantics (user
+  // location or map center) already give the user control over what
+  // "closest" means.
   const activeCats = new Set<CafeCategory>(['coffeeshop', 'cafe', 'other']);
-  let sortBy: 'distance' | 'name' = 'distance';
 
-  // Expand the map's bounds by HALO_FRACTION on each side before filtering,
-  // so cafes just outside what's strictly visible still appear in the list.
-  // Avoids the "the cafe I just panned past disappeared" effect.
-  const HALO_FRACTION = 0.3;
-  function paddedBounds(): maplibregl.LngLatBounds {
-    const b = map.getBounds();
-    const sw = b.getSouthWest();
-    const ne = b.getNorthEast();
-    const dLng = (ne.lng - sw.lng) * HALO_FRACTION;
-    const dLat = (ne.lat - sw.lat) * HALO_FRACTION;
-    return new maplibregl.LngLatBounds(
-      [sw.lng - dLng, sw.lat - dLat],
-      [ne.lng + dLng, ne.lat + dLat],
-    );
+  // Filter by distance radius (user-selected), not by map extent. The map
+  // is a visual surface for browsing; the list is the inventory. Panning the
+  // map re-sorts by new center but never removes cafes from the list unless
+  // they're outside the chosen radius.
+  //
+  // Radius is in miles, 'any' means no cap. Centerpoint: user location if
+  // we have it, else map center.
+  type Radius = 1 | 3 | 5 | 'any';
+  let radius: Radius = 'any';
+  const METERS_PER_MILE = 1609.344;
+
+  function withinRadius(meters: number): boolean {
+    return radius === 'any' || meters <= (radius as number) * METERS_PER_MILE;
   }
 
-  function visibleCafes(): Cafe[] {
-    const bounds = paddedBounds();
-    return cafes.filter((c) =>
-      activeCats.has(c.category) && bounds.contains([c.lng, c.lat])
-    );
+  // Caption only rendered when a radius is active. Format: "within N mi of
+  // you" when geolocation is granted, "within N mi of map center" otherwise.
+  // When radius is 'any', caption is empty (hidden via :empty { display:none }).
+  function updateCaption() {
+    if (!captionEl) return;
+    if (radius === 'any') {
+      captionEl.textContent = '';
+      return;
+    }
+    const anchor = userLocation ? 'you' : 'map center';
+    captionEl.textContent = `within ${radius} mi of ${anchor}`;
   }
 
-  function updateSortCaption() {
-    const el = document.querySelector<HTMLElement>('.sort-caption');
-    if (!el) return;
-    el.textContent = userLocation
-      ? 'Distances are from your location.'
-      : 'Distances are from the center of the map. Click Find my location on the map to measure from you.';
-  }
+  // When the map is animating (programmatic pan from expandCard), sort the
+  // list relative to the TARGET center right away — not the pre-pan center.
+  // Without this, render runs once with the old center, then again via
+  // moveend with the new center, producing a visible "sort flash" as the
+  // list re-orders twice in quick succession.
+  let pendingReference: { lat: number; lng: number } | null = null;
 
   function render() {
-    const center = map.getCenter();
-    // Distance reference: the user's geolocated position if we have one,
-    // otherwise the current map center. Anchoring to user location means
-    // distances stop changing when the admin pans the map — which is what
-    // people expect when they've tapped Find my location.
-    const reference = userLocation ?? { lat: center.lat, lng: center.lng };
+    // Wrap DOM mutations in a View Transition when available so card
+    // re-sorts animate positions + sizes instead of snap-shuffling. The
+    // `.is-sorting` class on the list hides dynamic text (distance badges)
+    // during the transition, so users don't see an awkward text morph as
+    // the old "2.4 mi" cross-fades to the new "1.8 mi" — the cards move
+    // with the text hidden, then the updated distance snaps in at the end.
+    type DocWithVT = Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+    const doc = document as DocWithVT;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && typeof doc.startViewTransition === 'function' && listEl) {
+      listEl.classList.add('is-sorting');
+      const vt = doc.startViewTransition(renderImpl);
+      vt.finished.finally(() => listEl?.classList.remove('is-sorting'));
+    } else {
+      renderImpl();
+    }
+  }
 
-    // Marker visibility is driven by category filter regardless of whether
-    // a list exists (e.g., zero-data state still renders the map).
+  function renderImpl() {
+    // Distance reference: user's geolocated position if set, else the map's
+    // current center. Read fresh each render so pan/zoom/programmatic
+    // moves all reflect accurately — MapLibre keeps getCenter() current.
+    const reference = userLocation ?? pendingReference ?? (() => {
+      const c = map.getCenter();
+      return { lat: c.lat, lng: c.lng };
+    })();
+
+    // Marker visibility: category filter hides the marker entirely.
+    // Radius filter DIMS markers outside the circle rather than hiding them —
+    // they're still clickable, and their faded state makes it obvious where
+    // the current radius cuts off.
+    const radiusMeters = radius === 'any' ? Infinity : radius * METERS_PER_MILE;
     for (const { cafe, marker } of entries) {
-      marker.getElement().style.display = activeCats.has(cafe.category) ? '' : 'none';
+      const el = marker.getElement();
+      el.style.display = activeCats.has(cafe.category) ? '' : 'none';
+      const outside = haversineMeters(cafe, reference) > radiusMeters;
+      el.classList.toggle('cafe-pin--dim', outside);
     }
 
     if (!listEl) return;
 
-    const visible = visibleCafes().map((c) => ({
-      cafe: c,
-      meters: haversineMeters(c, reference),
-    }));
-    // Featured cafes always appear first regardless of sort mode. Within
-    // the featured group and within the non-featured group, the chosen
-    // sort (distance or name) still applies.
-    type SortEntry = { cafe: Cafe; meters: number };
-    const secondary: (a: SortEntry, b: SortEntry) => number = sortBy === 'name'
-      ? (a, b) => a.cafe.name.localeCompare(b.cafe.name)
-      : (a, b) => a.meters - b.meters;
-    visible.sort((a, b) => {
-      if (a.cafe.featured !== b.cafe.featured) return a.cafe.featured ? -1 : 1;
-      return secondary(a, b);
-    });
+    // Distance-first filtering: compute distances, then keep cafes that pass
+    // both the category filter and the radius filter.
+    const visible = cafes
+      .filter((c) => activeCats.has(c.category))
+      .map((c) => ({ cafe: c, meters: haversineMeters(c, reference) }))
+      .filter(({ meters }) => withinRadius(meters));
+    // Featured cafes float to the top; everyone else sorted by distance
+    // Sort by distance only. Featured status is visual (gold star), not
+    // a sort priority — a featured cafe 10 mi away shouldn't outrank a
+    // non-featured one 0.3 mi away.
+    visible.sort((a, b) => a.meters - b.meters);
 
     const visibleSlugs = new Set(visible.map((v) => v.cafe.slug));
     const allCards = Array.from(listEl.children) as HTMLLIElement[];
@@ -356,7 +703,19 @@ const approved = cafes
     for (const card of allCards) {
       card.style.display = visibleSlugs.has(card.dataset.slug!) ? '' : 'none';
     }
-    for (const { cafe, meters } of visible) {
+    // Pin the expanded card to the top of the list. When the map pans or
+    // zooms, surrounding cards re-sort by new distance but the selected
+    // card stays put — no more "crazy scrolling" of the active entry.
+    const expandedSlug = expandedCard?.dataset.slug ?? null;
+    const ordered: typeof visible = [];
+    if (expandedSlug) {
+      const match = visible.find((v) => v.cafe.slug === expandedSlug);
+      if (match) ordered.push(match);
+    }
+    for (const v of visible) {
+      if (v.cafe.slug !== expandedSlug) ordered.push(v);
+    }
+    for (const { cafe, meters } of ordered) {
       const card = cardBySlug.get(cafe.slug);
       if (!card) continue;
       const distEl = card.querySelector('[data-dist]') as HTMLElement | null;
@@ -364,85 +723,297 @@ const approved = cafes
       listEl.appendChild(card);
     }
 
+    // Count header: reflects the radius filter. "within N mi" when a radius
+    // is set, otherwise just a total. Live region announces on filter change.
+    if (countEl) {
+      const total = visible.length;
+      const scope = radius === 'any' ? '' : ` within ${radius} mi`;
+      const noun = total === 1 ? 'cafe' : 'cafes';
+      countEl.textContent = total === 0 ? '' : `${total} ${noun}${scope}`;
+    }
+
     // Toggle the filter empty state when there are cafes in the dataset but
-    // none currently visible (filtered out by category or panned-off-map).
+    // none currently visible (filtered out by category or radius).
     if (emptyFilter) emptyFilter.hidden = visible.length > 0;
+
+    // Remember what center we rendered for. The moveend handler checks
+    // this to skip duplicate renders when the map settles at the center
+    // we've already rendered for (e.g. after a programmatic panTo whose
+    // target we used via pendingReference).
+    lastRenderedCenter = { lat: reference.lat, lng: reference.lng };
+
+    // Keep the radius scrim in sync with the current reference center and
+    // radius. No-ops when the scrim source hasn't been added yet (pre-
+    // style.load); the style.load handler calls renderRadiusScrim itself.
+    renderRadiusScrim();
+
+    // The expanded card was re-appended first above, so it's at DOM
+    // position 0 of the list. The scroll container's scrollTop, however,
+    // may still point to wherever the user was before the click. Reset it
+    // so the now-top card is actually visible. Only adjusts when something
+    // is expanded — otherwise leaves the scroll alone.
+    if (expandedCard && expandedCard.style.display !== 'none') {
+      scrollCardToTop(expandedCard);
+    }
+  }
+
+  // Debounce moveend → render with rAF. At 50 pins the unthrottled version
+  // is fine; at 200+ it stutters on mid-range mobile. Cheap insurance.
+  let renderScheduled = false;
+  function scheduleRender() {
+    if (renderScheduled) return;
+    renderScheduled = true;
+    requestAnimationFrame(() => {
+      renderScheduled = false;
+      render();
+    });
   }
 
   // ---- Wiring ----
-  map.on('moveend', render);
+  // Re-render on meaningful map movement. We skip render when the center
+  // hasn't changed from our last render (zoom-only, or programmatic pans
+  // we've already rendered for via pendingReference). 1m threshold avoids
+  // cursor-anchored-zoom jitter.
+  let lastRenderedCenter: { lat: number; lng: number } | null = null;
+  map.on('moveend', () => {
+    const c = map.getCenter();
+    if (lastRenderedCenter) {
+      const dLat = (c.lat - lastRenderedCenter.lat) * 111320;
+      const dLng = (c.lng - lastRenderedCenter.lng) * 111320 * Math.cos((c.lat * Math.PI) / 180);
+      if (Math.hypot(dLat, dLng) < 1) return;
+    }
+    scheduleRender();
+  });
   map.once('load', render);
+  updateCaption();
 
-  // ---- Popup open/close machinery ----
-  // Single source of truth for showing the popup. Used by both pin events
-  // and card events. Mode determines persistence:
-  //   'hover'  → dismissed when mouseleave fires (small debounce to avoid
-  //              flicker when the cursor moves between pin and its card).
-  //   'sticky' → only dismissed by clicking the map, another pin, or Escape.
-  function openPopup(entry: MarkerEntry, mode: 'hover' | 'sticky') {
-    if (closeTimer !== null) { window.clearTimeout(closeTimer); closeTimer = null; }
-    // Close any other open popup; we only ever show one at a time.
+
+  // ---- Popup open/close ----
+  // Only one popup is ever open at a time. `pan` controls whether the popup's
+  // built-in open handler pans the map to the cafe (true = pan, false =
+  // caller already handled the pan, e.g. expandCard).
+  function openPopup(entry: MarkerEntry, pan = false) {
     for (const other of entries) {
       if (other !== entry && other.popup.isOpen()) other.popup.remove();
     }
-    if (entry.popup.isOpen()) {
-      // Already open: just upgrade hover → sticky if click came in.
-      if (mode === 'sticky') popupMode = 'sticky';
-      activeEntry = entry;
-      return;
-    }
-    popupMode = mode;
     activeEntry = entry;
-    suppressPanOnNextOpen = (mode === 'hover');
+    if (entry.popup.isOpen()) return;
+    suppressPanOnNextOpen = !pan;
     entry.popup.setLngLat([entry.cafe.lng, entry.cafe.lat]).addTo(map);
     suppressPanOnNextOpen = false;
   }
 
-  function closeIfHover() {
-    if (popupMode !== 'hover' || !activeEntry) return;
-    // Tiny debounce so moving the cursor from pin → card (or card → pin)
-    // doesn't cause a visible close+reopen flicker.
-    if (closeTimer !== null) window.clearTimeout(closeTimer);
-    closeTimer = window.setTimeout(() => {
-      if (popupMode === 'hover' && activeEntry?.popup.isOpen()) {
-        activeEntry.popup.remove();
-        activeEntry = null;
-      }
-      closeTimer = null;
-    }, 120);
-  }
-
   // ---- Pin events ----
-  const hoverCapable = window.matchMedia('(hover: hover)').matches;
+  // Popup only opens on explicit pin click. No hover-open — users found the
+  // hover-triggered popups flashy when panning the map, and on touch devices
+  // hover is unreliable anyway. Keyboard focus doesn't open either, matching
+  // click's explicitness (Tab to a pin, press Enter/Space to activate).
   for (const entry of entries) {
     const { pinEl } = entry;
-    if (hoverCapable) {
-      pinEl.addEventListener('mouseenter', () => openPopup(entry, 'hover'));
-      pinEl.addEventListener('mouseleave', () => closeIfHover());
-    }
     pinEl.addEventListener('click', (e) => {
       // Stop propagation so the map doesn't also receive the click and
       // immediately close the popup we're about to open (closeOnClick: true).
       e.stopPropagation();
-      openPopup(entry, 'sticky');
+      // Pin click mirrors card click: expand the matching card and scroll
+      // it into view. If the cafe is currently hidden by the radius filter
+      // (click on a pin just outside the active radius), lift the radius to
+      // 'Any' so the card appears — the user's explicit pin click should
+      // always beat an implicit filter. Category-filtered-out cafes still
+      // fall back to just a popup (category is a more deliberate exclusion).
+      let card = cardForSlug(entry.cafe.slug);
+      if (!card && activeCats.has(entry.cafe.category) && radius !== 'any') {
+        radius = 'any';
+        if (radiusSel) radiusSel.value = 'any';
+        updateCaption();
+        render();
+        card = cardForSlug(entry.cafe.slug);
+      }
+      if (card) {
+        expandCard(card, entry, { scroll: true });
+      } else {
+        if (expandedCard) collapseCard(expandedCard);
+        openPopup(entry, true);
+      }
     });
-    // Keyboard: focusing a pin via Tab opens its popup transiently.
-    pinEl.addEventListener('focus', () => openPopup(entry, 'hover'));
-    pinEl.addEventListener('blur', () => closeIfHover());
   }
 
-  // ---- Card events (same machinery) ----
-  if (listEl && hoverCapable) {
+  // ---- Card events ----
+  // Only ever one card expanded at a time. Tracked so clicking a second
+  // card collapses the first without a full-list sweep.
+  let expandedCard: HTMLLIElement | null = null;
+
+  // Measure the tallest expanded-card height once on load, set as a CSS
+  // custom property, and use it to cap the mobile map height so a newly
+  // expanded card always fits below the sticky map. Without this, on short
+  // viewports the map ate so much space that the last card's action buttons
+  // got clipped under the Safari URL bar.
+  function refreshExpandedCardHeight() {
+    if (!listEl) return;
+    const sample = listEl.querySelector<HTMLLIElement>('.cafe-card');
+    if (!sample) return;
+    const expando = sample.querySelector<HTMLElement>('.cafe-card__expando');
+    if (!expando) return;
+    const wasOpen = !expando.hidden;
+    if (!wasOpen) expando.hidden = false;
+    // Measure after paint so transitions/fonts have settled.
+    requestAnimationFrame(() => {
+      const h = sample.getBoundingClientRect().height;
+      if (!wasOpen) expando.hidden = true;
+      if (h > 0) {
+        document.documentElement.style.setProperty('--expanded-card-h', `${Math.ceil(h)}px`);
+      }
+    });
+  }
+  refreshExpandedCardHeight();
+  window.addEventListener('resize', refreshExpandedCardHeight);
+
+  // Reflect selected-cafe in the URL's ?focus= param so links to the page
+  // always mirror the current selection (shareable, browser-back friendly).
+  // Uses replaceState so every click doesn't clutter history.
+  function syncFocusParam(slug: string | null) {
+    const url = new URL(window.location.href);
+    if (slug) url.searchParams.set('focus', slug);
+    else url.searchParams.delete('focus');
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  function collapseCard(card: HTMLLIElement | null) {
+    if (!card) return;
+    card.classList.remove('is-expanded');
+    card.style.viewTransitionName = '';
+    syncFocusParam(null);
+    const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
+    const expando = card.querySelector<HTMLElement>('.cafe-card__expando');
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (expando) expando.hidden = true;
+    const slug = card.dataset.slug;
+    if (slug) {
+      const entry = entries.find((e) => e.cafe.slug === slug);
+      entry?.pinEl.classList.remove('cafe-pin--active');
+    }
+    if (expandedCard === card) expandedCard = null;
+  }
+
+  function expandCard(card: HTMLLIElement, entry: MarkerEntry, opts: { scroll?: boolean; skipPan?: boolean } = {}) {
+    if (expandedCard && expandedCard !== card) collapseCard(expandedCard);
+    card.classList.add('is-expanded');
+    syncFocusParam(entry.cafe.slug);
+    // Only the selected card gets a view-transition-name — it's the only
+    // element we want to animate between positions. Other cards just
+    // reposition via layout and fade their content back in after.
+    card.style.viewTransitionName = 'selected-card';
+    // Mirror the selected state on the matching pin — its stroke changes to
+    // the accent color so the map-to-list connection reads at a glance.
+    for (const e of entries) e.pinEl.classList.remove('cafe-pin--active');
+    entry.pinEl.classList.add('cafe-pin--active');
+    const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
+    const expando = card.querySelector<HTMLElement>('.cafe-card__expando');
+    trigger?.setAttribute('aria-expanded', 'true');
+    if (expando) expando.hidden = false;
+    expandedCard = card;
+    // Pan (not zoom) the map to the cafe's lat/lng. Update the reference
+    // center synchronously so the immediate render reflects the new anchor
+    // — otherwise the list would show distances from the old center until
+    // the pan animation completes.
+    // Tell render() to use the cafe's coords as the reference right now,
+    // so the list sorts relative to where we're panning to (not the old
+    // center). We clear this override when the pan animation completes,
+    // at which point map.getCenter() will return the same coords anyway.
+    pendingReference = { lat: entry.cafe.lat, lng: entry.cafe.lng };
+    if (!opts.skipPan) {
+      map.panTo([entry.cafe.lng, entry.cafe.lat], { duration: 600, essential: true });
+    }
+    map.once('moveend', () => { pendingReference = null; });
+    openPopup(entry, false);
+    // Run render synchronously so the expanded card is re-ordered to the
+    // top of the list immediately — waiting for panTo's moveend to trigger
+    // render left the card visually at its original (maybe-bottom) position
+    // for the pan's ~600ms animation. render() also handles scroll-to-top
+    // once the DOM is settled.
+    render();
+  }
+
+  function scrollCardToTop(card: HTMLLIElement) {
+    // Walk ancestors to find the actual scroll container. On mobile/tablet
+    // the page (documentElement) scrolls; on desktop the sidebar does.
+    // We skip <body> and <html> in the loop because (a) overflow-x:clip
+    // on those makes overflow-y compute to 'auto' in some engines even
+    // when no internal scroll exists, and (b) page scrolling goes through
+    // document.scrollingElement, not body.
+    let container: HTMLElement = (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+    for (let el = card.parentElement; el && el !== document.body; el = el.parentElement) {
+      const ov = getComputedStyle(el).overflowY;
+      if ((ov === 'auto' || ov === 'scroll') && el.scrollHeight > el.clientHeight) {
+        container = el;
+        break;
+      }
+    }
+    // documentElement is also an HTMLElement, so we check for it explicitly
+    // rather than relying on instanceof (a previous version of this code
+    // mistakenly used the sidebar branch for documentElement, scrolling
+    // by the wrong amount on tablet/mobile).
+    const isPageScroll = container === document.documentElement || container === document.scrollingElement;
+    if (isPageScroll) {
+      // Page scroll: getBoundingClientRect + current scroll + scroll-padding.
+      const rect = card.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const target = window.scrollY + rect.top - pad;
+      window.scrollTo({ top: target, behavior: 'auto' });
+    } else if (container instanceof HTMLElement) {
+      // Sidebar (or other inner-scroller) case: offsetTop isn't reliable
+      // because offsetParent may differ — compute card's top relative to
+      // the container via bounding rects.
+      const cardRect = card.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      const relativeTop = cardRect.top - containerRect.top + container.scrollTop;
+      const pad = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
+      container.scrollTo({ top: relativeTop - pad, behavior: 'auto' });
+    }
+  }
+
+  // Find a card element by slug. Only cards currently rendered (display !=
+  // none) are candidates — expanding a filter-hidden card would be confusing.
+  function cardForSlug(slug: string): HTMLLIElement | null {
+    if (!listEl) return null;
+    const el = listEl.querySelector<HTMLLIElement>(`[data-slug="${CSS.escape(slug)}"]`);
+    if (!el || el.style.display === 'none') return null;
+    return el;
+  }
+
+  if (listEl) {
     for (const card of Array.from(listEl.children) as HTMLLIElement[]) {
       const slug = card.dataset.slug;
       const entry = entries.find((e) => e.cafe.slug === slug);
       if (!entry) continue;
-      card.addEventListener('mouseenter', () => openPopup(entry, 'hover'));
-      card.addEventListener('mouseleave', () => closeIfHover());
-      card.addEventListener('focusin', () => openPopup(entry, 'hover'));
-      card.addEventListener('focusout', () => closeIfHover());
+
+      const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
+      trigger?.addEventListener('click', () => {
+        if (card.classList.contains('is-expanded')) collapseCard(card);
+        else expandCard(card, entry, { scroll: true });
+      });
+
+      // Zoom-to-cafe button inside the expanded card's action row. Flies
+      // the map to a higher zoom centered on the cafe. Stops propagation
+      // so the trigger-click collapse handler doesn't also fire.
+      const zoomBtn = card.querySelector<HTMLButtonElement>('[data-card-zoom]');
+      zoomBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        map.flyTo({
+          center: [entry.cafe.lng, entry.cafe.lat],
+          zoom: 15,
+          duration: 700,
+          essential: true,
+        });
+      });
+
+      // No hover-opens popup — only explicit click on a pin or card does.
     }
   }
+
+  // Escape also collapses the expanded card (in addition to popups).
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && expandedCard) collapseCard(expandedCard);
+  });
 
   document.querySelectorAll<HTMLInputElement>('.filter-chips input').forEach((input) => {
     input.addEventListener('change', () => {
@@ -453,22 +1024,43 @@ const approved = cafes
     });
   });
 
-  for (const btn of sortBtns) {
-    btn.addEventListener('click', () => {
-      sortBy = (btn.dataset.sort as 'distance' | 'name') ?? 'distance';
-      for (const b of sortBtns) {
-        const active = b === btn;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-pressed', String(active));
-      }
-      render();
+  const radiusSel = document.getElementById('radius-select') as HTMLSelectElement | null;
+  radiusSel?.addEventListener('change', () => {
+    const raw = radiusSel.value;
+    radius = raw === 'any' ? 'any' : (Number(raw) as 1 | 3 | 5);
+    // Zoom the map to match the new radius (with a small buffer) so the
+    // visual frame matches the list's scope. 'any' means leave the current
+    // frame — the user already has whatever extent they want.
+    if (radius !== 'any') fitMapToRadius(radius);
+    updateCaption();
+    render();
+  });
+
+  // Fit the map to a circle of `miles` around the current reference point
+  // (user location if we have it, else map center). A 15% buffer keeps the
+  // furthest-allowed pins clear of the viewport edges and the map controls.
+  // Does NOT update refCenter — the reference point doesn't change when
+  // we zoom to a radius around it; only the visual framing does.
+  function fitMapToRadius(miles: number) {
+    const mapCenter = map.getCenter();
+    const ref = userLocation ?? { lat: mapCenter.lat, lng: mapCenter.lng };
+    const meters = miles * METERS_PER_MILE * 1.15;
+    const dLat = meters / 111320;
+    const dLng = meters / (111320 * Math.cos((ref.lat * Math.PI) / 180));
+    const bounds = new maplibregl.LngLatBounds(
+      [ref.lng - dLng, ref.lat - dLat],
+      [ref.lng + dLng, ref.lat + dLat],
+    );
+    map.fitBounds(bounds, {
+      padding: { top: 90, bottom: 60, left: 60, right: 90 },
+      duration: 600,
     });
   }
 
   // ---- Geolocation framing ----
   // The "you are here" dot is rendered by maplibregl.GeolocateControl
   // automatically — we no longer manage our own user marker.
-  function frameUserAndNearest(lat: number, lng: number, n = 3) {
+  function frameUserAndNearest(lat: number, lng: number, n = 3, animate = true) {
     if (cafes.length === 0) {
       map.flyTo({ center: [lng, lat], zoom: 13, duration: 600 });
       return;
@@ -479,14 +1071,52 @@ const approved = cafes
       return da - db;
     });
     const nearest = sorted.slice(0, Math.min(n, sorted.length));
-    const bounds = new maplibregl.LngLatBounds([lng, lat], [lng, lat]);
+    // Only fit the cafes (not the user dot). Including the user pulls the
+    // frame off-balance when user is far from any cafe, and — at small n —
+    // the nearest pin landed flush against the viewport edge and got visually
+    // clipped. padding keeps pins comfortably clear of map edges + the
+    // navigation + geolocate controls in the top-right.
+    const bounds = new maplibregl.LngLatBounds(
+      [nearest[0].lng, nearest[0].lat],
+      [nearest[0].lng, nearest[0].lat],
+    );
     for (const c of nearest) bounds.extend([c.lng, c.lat]);
-    // maxZoom so we don't slam to street-level when user is right next door;
-    // padding keeps pins clear of map edges + the navigation control.
+    bounds.extend([lng, lat]);
     map.fitBounds(bounds, {
-      padding: { top: 90, bottom: 60, left: 40, right: 60 },
-      maxZoom: 14,
-      duration: 700,
+      padding: { top: 110, bottom: 80, left: 80, right: 110 },
+      maxZoom: 13,
+      // animate:false = instant jump (no 700ms flyTo). Used on initial load
+      // when we've already hidden the map until geolocation resolves, so
+      // the first paint the user sees is already the correct frame.
+      duration: animate ? 700 : 0,
+      animate,
+    });
+  }
+
+  // Fallback when geolocation is unavailable/denied: show the whole dataset
+  // so a first-time visitor sees everything we have at a glance. If there's
+  // only one cafe, center on it at a reasonable zoom.
+  function frameAllCafes(animate = true) {
+    if (cafes.length === 0) return;
+    if (cafes.length === 1) {
+      map.flyTo({
+        center: [cafes[0].lng, cafes[0].lat],
+        zoom: 12,
+        duration: animate ? 700 : 0,
+        animate,
+      });
+      return;
+    }
+    const bounds = new maplibregl.LngLatBounds(
+      [cafes[0].lng, cafes[0].lat],
+      [cafes[0].lng, cafes[0].lat],
+    );
+    for (const c of cafes) bounds.extend([c.lng, c.lat]);
+    map.fitBounds(bounds, {
+      padding: { top: 90, bottom: 60, left: 60, right: 90 },
+      maxZoom: 12,
+      duration: animate ? 700 : 0,
+      animate,
     });
   }
 
@@ -505,8 +1135,21 @@ const approved = cafes
   function focusOnSlug(slug: string): boolean {
     const entry = entries.find((e) => e.cafe.slug === slug);
     if (!entry) return false;
-    map.flyTo({ center: [entry.cafe.lng, entry.cafe.lat], zoom: 14, duration: 500 });
-    setTimeout(() => openPopup(entry, 'sticky'), 550);
+    // Match the zoom-button behavior on the selected card: fly to zoom 15
+    // centered on the cafe over 700ms. Same feel as clicking the zoom icon.
+    map.flyTo({ center: [entry.cafe.lng, entry.cafe.lat], zoom: 15, duration: 700, essential: true });
+    // Mirror what a click does: expand the matching card, activate the pin,
+    // scroll the list to put it at the top. Fall back to popup-only if the
+    // card isn't in the list (e.g. category filter excludes it).
+    const card = cardForSlug(slug);
+    if (card) {
+      // skipPan — we just called flyTo above, which already positions the
+      // map (and includes a zoom to 14). expandCard's panTo would cancel
+      // the fly animation.
+      expandCard(card, entry, { scroll: true, skipPan: true });
+    } else {
+      setTimeout(() => openPopup(entry, true), 550);
+    }
     return true;
   }
 
@@ -517,18 +1160,77 @@ const approved = cafes
     activeEntry = null;
   });
 
+  // The .map-wrap--loading class is applied SSR (in the markup above) so
+  // the map is never visible before it's been framed correctly. Every
+  // initial-positioning path below MUST call revealMap() once it's done.
   const focusSlug = new URLSearchParams(window.location.search).get('focus');
-  if (!focusSlug || !focusOnSlug(focusSlug)) {
+  if (focusSlug && focusOnSlug(focusSlug)) {
+    // flyTo is animated; wait for the moveend to reveal so the user doesn't
+    // see the pre-focus state flash.
+    map.once('moveend', revealMap);
+    // Still fetch user location — the focused cafe controls initial framing,
+    // but we want distances anchored to "you" once permission is granted.
+    // Skipping this was why repeated reloads of a ?focus= URL never
+    // prompted for geolocation.
     autoLocate();
+  } else {
+    (async () => {
+      const granted = await isGeolocationGranted();
+      if (granted) {
+        // Hide map → trigger geolocate → on success jumpTo user+nearest,
+        // on error or timeout fall back to frameAllCafes. Either way reveal.
+        autoLocate();
+        window.setTimeout(() => {
+          if (initialFramed) return;
+          frameAllCafes(false);
+          revealMap();
+        }, 2500);
+      } else {
+        // Prompt or denied → frame all cafes, then reveal. Once the prompt
+        // is answered (if ever), frameUserAndNearest will animate the reframe.
+        map.once('load', () => {
+          frameAllCafes(false);
+          revealMap();
+        });
+        autoLocate();
+      }
+    })();
+  }
+
+  async function isGeolocationGranted(): Promise<boolean> {
+    if (!navigator.permissions) return false;
+    try {
+      const p = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
+      return p.state === 'granted';
+    } catch {
+      return false;
+    }
   }
 </script>
 
 <style>
   .locator__controls {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 0.6rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.5rem;
+    min-height: 40px;
+  }
+  .locator__controls::-webkit-scrollbar { display: none; }
+  .filter-chips { flex: 0 0 auto; }
+  .radius-select { flex: 0 0 auto; }
+  /* Caption + count hidden across all widths. The filter controls are the
+     only UI in the bar now. JS still updates these elements' textContent for
+     screen readers via the live-region (see aria-live="polite" in markup),
+     but they're visually hidden. */
+  .sort-caption,
+  .cafe-count {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .filter-chips {
@@ -542,15 +1244,19 @@ const approved = cafes
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.4rem 0.75rem;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--surface);
-    font-size: 0.85rem;
+    font-size: 0.75rem;
+    line-height: 1;
     cursor: pointer;
     user-select: none;
-    min-height: var(--tap-min);
+    /* Dropped the var(--tap-min) floor for chips specifically — at that size
+       they dominate the viewport on narrow screens. Still a 28px target with
+       padding, which stays within reach for touch. */
+    min-height: 28px;
   }
   .chip input {
     /* visually hidden but still tabable */
@@ -562,18 +1268,63 @@ const approved = cafes
   .chip:has(input:not(:checked)) { opacity: 0.45; background: transparent; }
   .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .chip__dot {
-    width: 10px; height: 10px; border-radius: 50%;
+    width: 8px; height: 8px; border-radius: 50%;
     display: inline-block;
   }
 
   /* Segmented sort toggle: lives inside the sidebar, above the list.
      Single bordered wrapper -> no inter-button gap. Buttons themselves are
      borderless. Slightly shorter than before to save vertical space. */
-  .sort-toggle {
+  .list-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0 0 0.5rem;
+    align-items: center;
+  }
+  .sort-toggle, .radius-select {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    margin: 0 0 0.5rem;
+  }
+  /* Native <select>, styled to match the toggle buttons. `appearance: none`
+     strips the OS chrome so we can add our own padding, border-radius, and
+     chevron — but keyboard behavior, screen-reader role, and the native
+     dropdown picker are all preserved. We do not replace it with a custom
+     div-based combobox; native selects are the a11y-correct default. */
+  .radius-select select {
+    appearance: none;
+    -webkit-appearance: none;
+    font: inherit;
+    color: var(--fg);
+    background-color: var(--surface);
+    /* Chevron: inline SVG, currentColor via mask so it follows text color.
+       Positioned right so the option text doesn't run under it. */
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%231c1c1c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='1 1.5 6 6.5 11 1.5'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 0.55rem center;
+    background-size: 10px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    /* Tightened from 0.4×0.75rem + 2rem right-cap to 0.25×1.75rem/0.55rem so
+       the control bar fits chips + select + caption on one line on mobile. */
+    padding: 0.25rem 1.75rem 0.25rem 0.55rem;
+    font-size: 0.8rem;
+    min-height: 28px;
+    cursor: pointer;
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .radius-select select:hover { border-color: var(--accent); }
+  .radius-select select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-color: var(--accent);
+  }
+  /* Firefox shows a dotted inner focus ring on select — suppress it so our
+     :focus-visible outline is the single source of focus indication. */
+  .radius-select select:-moz-focusring {
+    color: transparent;
+    text-shadow: 0 0 0 var(--fg);
   }
   .sort-toggle__label {
     font-size: 0.75rem;
@@ -581,38 +1332,13 @@ const approved = cafes
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
-  .sort-toggle__group {
-    display: inline-flex;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    overflow: hidden;
-  }
-  .sort-toggle__btn {
-    padding: 0.2rem 0.7rem;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-    min-height: 26px;
-    line-height: 1;
-  }
-  .sort-toggle__btn.is-active {
-    background: var(--fg);
-    color: white;
-  }
-  .sort-toggle__btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-  .sort-caption {
+  .cafe-count {
     margin: 0 0 0.6rem;
-    font-size: 0.72rem;
-    color: var(--muted);
-    font-style: italic;
+    font-size: 0.8rem;
+    color: var(--fg);
+    font-weight: 600;
   }
+  .cafe-count:empty { display: none; }
 
   .locator__meta {
     color: var(--muted);
@@ -620,17 +1346,18 @@ const approved = cafes
     margin: 0.25rem 0 0.75rem;
   }
 
-  .cafe-card__pills { margin-top: 0.25rem; }
+  .cafe-card__pills { margin-top: 0.2rem; }
 
   /* Distance badge in the top-right of each card. */
   :global(.cafe-card__dist) {
-    position: absolute;
-    top: 0.7rem;
-    right: 0.85rem;
+    /* Inline with the name on line 1, right-aligned via margin-left:auto in
+     the flex row. No vertical space reserved for a dedicated distance row
+     — the card only ever needs two lines total. */
     font-size: 0.75rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
-    z-index: 2; /* sits above the full-card link overlay */
+    flex: 0 0 auto;
+    align-self: center;
   }
 
   .visually-hidden {
@@ -651,14 +1378,88 @@ const approved = cafes
     margin: 0.25rem 0 0.6rem;
   }
 
-  /* Mobile (default): everything stacks. */
+  /* Mobile (default): everything stacks. Map is edge-to-edge and sticks to
+     the top of the viewport — once the filter chips scroll off, the map
+     stays pinned while the list scrolls underneath. This matches the Google
+     Maps / Yelp mobile pattern: browsing inventory without losing context. */
   .locator__layout { display: flex; flex-direction: column; gap: 0.75rem; }
+  @media (max-width: 899px) {
+    .locator__map.map-wrap {
+      /* Break out of main's horizontal padding (1rem) for full-bleed width. */
+      margin-inline: -1rem;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+      position: sticky;
+      /* Offset below the sticky header (--header-h, ~52px). */
+      top: var(--header-h, 52px);
+      /* z-index:10 so absolutely-positioned elements inside cards (e.g.
+         .cafe-card__dist) can't paint above the map as they scroll under.
+         Header is z:20 so it still wins the overlap. */
+      z-index: 10;
+      /* 2px bg stripe + thin shadow: just enough to separate the map from
+         cards scrolling past without any visible dead space. */
+      border-bottom: 2px solid var(--bg);
+      box-shadow: 0 2px 4px -2px rgba(28, 28, 28, 0.12);
+    }
+    /* Sidebar lives below the sticky map in the flex column; give it an
+       explicit low stacking level so the map always wins. Without this,
+       some browsers happily painted absolute descendants (distance badges)
+       on top of the sticky map. */
+    .locator__sidebar {
+      position: relative;
+      z-index: 1;
+    }
+    /* Controls pinned directly under the header on mobile so category +
+       distance filters are always one tap away, not buried above a long
+       scrolling list. Solid background + tight padding keeps the bar small.
+       align-items: center ensures chips, select, and caption share a
+       baseline regardless of individual heights. */
+    .locator__controls {
+      position: sticky;
+      top: var(--header-h);
+      z-index: 15; /* between map (10) and header (20) */
+      background: var(--bg);
+      margin-inline: -1rem;
+      /* Tight vertical padding — the chip row is ~28px tall; 4px either
+         side gives a 36px bar. Previous 0.5rem = 8px produced a ~45px bar
+         that felt too heavy on tablet. */
+      padding: 4px 1rem;
+      margin-bottom: 0;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+      min-height: 36px;
+    }
+    /* Belt-and-braces against Safari picking up a few pixels of horizontal
+       scroll from a descendant's focus outline overshoot. Scoped to narrow
+       phones only — at mid-width the previous `overflow: clip` inflated the
+       sticky bar's height in some browsers (regression we caught visually). */
+    @media (max-width: 599px) {
+      .locator__controls { overflow: clip; }
+    }
+    /* Map starts below the sticky controls row (36px min-height + 1px
+       border = 37px). */
+    .locator__map.map-wrap {
+      top: calc(var(--header-h) + 37px);
+    }
+    /* When we scroll a card into view (from a pin click or card-to-expand
+       flow), browsers default to landing it at the top edge of the viewport
+       — which on mobile means *under* the sticky header+controls+map.
+       scroll-margin-top tells scrollIntoView how much space to leave. */
+    .cafe-card {
+      scroll-margin-top: calc(var(--header-h) + 37px + 38svh + 1rem);
+    }
+  }
 
   @media (min-width: 640px) {
     .locator__controls {
       flex-direction: row;
-      justify-content: space-between;
+      /* Chips + WITHIN group at left; caption trails at the end. Previously
+         used space-between which pushed WITHIN to the far right edge with
+         dead horizontal space between it and the chips — less scannable. */
+      justify-content: flex-start;
       align-items: center;
+      gap: 0.75rem;
     }
   }
 
@@ -680,25 +1481,67 @@ const approved = cafes
       flex: 1 1 auto;
       min-height: 0;
       display: grid;
-      grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+      /* Both tracks use `minmax(0, Nfr)` so the grid splits strictly by the
+         fr ratio regardless of content's min-content size. Previously the
+         sidebar's `minmax(280px, 1fr)` let wide card content (expanded state:
+         mission + action buttons) grow the track beyond its fr allocation,
+         which made the map shrink — and filtering that expanded card away
+         snapped the grid back, producing a jarring reflow. Strict fr ratios
+         keep the layout stable.
+         At the 900px breakpoint, the sidebar gets roughly (900-gap)/2.6 ≈
+         338px — above the old 280px floor, so nothing looks too thin. */
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
       gap: 1rem;
       align-items: stretch;
     }
     .locator__map.map-wrap {
       height: 100%;
       min-height: 0;
+      max-height: none;
       margin-bottom: 0;
     }
     .locator__sidebar {
       max-height: 100%;
       min-height: 0;
       overflow-y: auto;
-      padding-right: 0.4rem;
+      /* Top padding buffers the select's focus-visible outline (offset 2px)
+         so it isn't clipped by the scroll container's top edge. Bottom
+         padding leaves the last card clear of the sticky fade gradient. */
+      padding: 4px 0.4rem 32px 0;
+      /* Always show a subtle scrollbar on desktop so it's obvious the list
+         continues below. macOS auto-hides scrollbars by default, which left
+         users thinking the 20 visible cards were all there was. */
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .locator__sidebar::-webkit-scrollbar { width: 8px; }
+    .locator__sidebar::-webkit-scrollbar-track { background: transparent; }
+    .locator__sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 8px;
+    }
+    .locator__sidebar::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+    /* Soft bottom fade as a scrollability cue. Using CSS mask-image on the
+       sidebar fades the very last pixels of visible content to transparent
+       — regardless of scroll position — without overlapping cards with an
+       opaque gradient overlay the way a sticky ::after pseudo-element did
+       (that pulled up into card space via negative margin, which was fine
+       when content filled the viewport but painted over mid-card when the
+       list was short). */
+    .locator__sidebar {
+      mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent);
+      -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent);
     }
     .locator__sidebar .cafe-list {
       grid-template-columns: 1fr;
       gap: 0.6rem;
     }
-    .locator__sidebar .cafe-card { padding: 0.85rem; }
+    /* Tighter vertical padding on desktop — cards are narrower (~300px)
+       than the mobile full-bleed version, and extra breathing room on top
+       and bottom ate visible cards off the viewport. */
+    .locator__sidebar .cafe-card { padding: 0; }
+    .locator__sidebar .cafe-card__trigger { padding: 0.6rem 0.9rem; }
+    .locator__sidebar .cafe-card__expando { padding: 0 0.9rem 0.7rem; }
+    .locator__sidebar .cafe-list { gap: 0.4rem; }
   }
 </style>

@@ -1,0 +1,1157 @@
+[
+  {
+    "id": "sunrise-grounds-denver",
+    "name": "Sunrise Grounds",
+    "slug": "sunrise-grounds-denver",
+    "address": "1420 Larimer St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7475,
+    "lng": -104.9995,
+    "website": "https://example.org/sunrise",
+    "mission": "Barista apprenticeships for people transitioning out of homelessness.",
+    "populationsServed": [
+      "Homelessness"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Sunrise%2BGrounds"
+    },
+    "category": "coffeeshop",
+    "featured": true,
+    "status": "Approved",
+    "lastModified": "2026-04-13T12:00:00.000Z"
+  },
+  {
+    "id": "rising-roast-lodo",
+    "name": "Rising Roast LoDo",
+    "slug": "rising-roast-lodo",
+    "address": "1601 Wazee St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7512,
+    "lng": -105.0005,
+    "website": "https://example.org/risingroast",
+    "mission": "Roastery employing formerly incarcerated Coloradans.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Rising%2BRoast%2BLoDo"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-03-11T12:00:00.000Z"
+  },
+  {
+    "id": "second-chance-coffee-rino",
+    "name": "Second Chance Coffee",
+    "slug": "second-chance-coffee-rino",
+    "address": "2950 Larimer St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7623,
+    "lng": -104.983,
+    "website": "https://example.org/secondchance",
+    "mission": "Supported employment for adults in recovery.",
+    "populationsServed": [
+      "Recovery"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Second%2BChance%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-03-08T12:00:00.000Z"
+  },
+  {
+    "id": "open-door-cafe-capitol-hill",
+    "name": "Open Door Cafe",
+    "slug": "open-door-cafe-capitol-hill",
+    "address": "1050 N Grant St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7339,
+    "lng": -104.9835,
+    "website": "https://example.org/opendoor",
+    "mission": "Cafe and day center for unhoused neighbors.",
+    "populationsServed": [
+      "Homelessness"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Open%2BDoor%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-03-05T12:00:00.000Z"
+  },
+  {
+    "id": "bluebird-bakery-berkeley",
+    "name": "Bluebird Bakery",
+    "slug": "bluebird-bakery-berkeley",
+    "address": "4360 Tennyson St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.774,
+    "lng": -105.0435,
+    "website": "https://example.org/bluebird",
+    "mission": "Culinary job training for refugee women.",
+    "populationsServed": [
+      "Refugees",
+      "Women"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/4a7c59/ffffff?text=Bluebird%2BBakery"
+    },
+    "category": "other",
+    "featured": true,
+    "status": "Approved",
+    "lastModified": "2026-04-01T12:00:00.000Z"
+  },
+  {
+    "id": "mile-high-grounds-highland",
+    "name": "Mile High Grounds",
+    "slug": "mile-high-grounds-highland",
+    "address": "3200 Pecos St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7635,
+    "lng": -105.011,
+    "website": "https://example.org/milehigh",
+    "mission": "Coffee shop hiring veterans transitioning to civilian work.",
+    "populationsServed": [
+      "Veterans"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Mile%2BHigh%2BGrounds"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-27T12:00:00.000Z"
+  },
+  {
+    "id": "harvest-hands-wash-park",
+    "name": "Harvest Hands Cafe",
+    "slug": "harvest-hands-wash-park",
+    "address": "1001 S Gaylord St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.6985,
+    "lng": -104.971,
+    "website": "https://example.org/harvest",
+    "mission": "Farm-to-table cafe with roles for neurodivergent adults.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Harvest%2BHands%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-24T12:00:00.000Z"
+  },
+  {
+    "id": "common-thread-cherry-creek",
+    "name": "Common Thread",
+    "slug": "common-thread-cherry-creek",
+    "address": "2700 E 1st Ave",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7185,
+    "lng": -104.9555,
+    "website": "https://example.org/commonthread",
+    "mission": "Coffee and textiles co-op employing survivors of trafficking.",
+    "populationsServed": [
+      "Trafficking survivors"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/4a7c59/ffffff?text=Common%2BThread"
+    },
+    "category": "other",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-21T12:00:00.000Z"
+  },
+  {
+    "id": "fresh-start-five-points",
+    "name": "Fresh Start Cafe",
+    "slug": "fresh-start-five-points",
+    "address": "2560 Welton St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7562,
+    "lng": -104.979,
+    "website": "https://example.org/freshstart",
+    "mission": "Reentry-focused cafe run by Five Points community nonprofit.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Fresh%2BStart%2BCafe"
+    },
+    "category": "cafe",
+    "featured": true,
+    "status": "Approved",
+    "lastModified": "2026-03-20T12:00:00.000Z"
+  },
+  {
+    "id": "north-star-roasters-globeville",
+    "name": "North Star Roasters",
+    "slug": "north-star-roasters-globeville",
+    "address": "4800 Washington St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7905,
+    "lng": -104.9835,
+    "website": "https://example.org/northstar",
+    "mission": "Roastery providing apprenticeships to foster-system alumni.",
+    "populationsServed": [
+      "Youth"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=North%2BStar%2BRoasters"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-15T12:00:00.000Z"
+  },
+  {
+    "id": "kindling-coffee-aurora",
+    "name": "Kindling Coffee",
+    "slug": "kindling-coffee-aurora",
+    "address": "10180 E Colfax Ave",
+    "city": "Aurora",
+    "state": "CO",
+    "lat": 39.74,
+    "lng": -104.8665,
+    "website": "https://example.org/kindling",
+    "mission": "Workforce development for refugee families resettled in Aurora.",
+    "populationsServed": [
+      "Refugees"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Kindling%2BCoffee"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-12T12:00:00.000Z"
+  },
+  {
+    "id": "hope-grounds-aurora-south",
+    "name": "Hope Grounds",
+    "slug": "hope-grounds-aurora-south",
+    "address": "15455 E Iliff Ave",
+    "city": "Aurora",
+    "state": "CO",
+    "lat": 39.677,
+    "lng": -104.807,
+    "website": "https://example.org/hopegrounds",
+    "mission": "Cafe staffed by adults in mental health recovery programs.",
+    "populationsServed": [
+      "Mental health"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Hope%2BGrounds"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-09T12:00:00.000Z"
+  },
+  {
+    "id": "anchor-cafe-stapleton",
+    "name": "Anchor Cafe",
+    "slug": "anchor-cafe-stapleton",
+    "address": "7351 E 29th Ave",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7585,
+    "lng": -104.9085,
+    "website": "https://example.org/anchor",
+    "mission": "Community cafe anchoring reentry employment services.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Anchor%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-06T12:00:00.000Z"
+  },
+  {
+    "id": "pathway-pour-lakewood",
+    "name": "Pathway Pour",
+    "slug": "pathway-pour-lakewood",
+    "address": "7777 W Alameda Ave",
+    "city": "Lakewood",
+    "state": "CO",
+    "lat": 39.7095,
+    "lng": -105.0835,
+    "website": "https://example.org/pathway",
+    "mission": "Transitional employment for young adults aging out of foster care.",
+    "populationsServed": [
+      "Youth"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Pathway%2BPour"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-02-03T12:00:00.000Z"
+  },
+  {
+    "id": "union-bean-belmar",
+    "name": "Union Bean",
+    "slug": "union-bean-belmar",
+    "address": "440 S Teller St",
+    "city": "Lakewood",
+    "state": "CO",
+    "lat": 39.708,
+    "lng": -105.077,
+    "website": "https://example.org/unionbean",
+    "mission": "Worker-owned cafe prioritizing disability inclusion.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Union%2BBean"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-31T12:00:00.000Z"
+  },
+  {
+    "id": "olde-town-roasters-arvada",
+    "name": "Olde Town Roasters",
+    "slug": "olde-town-roasters-arvada",
+    "address": "7500 Grandview Ave",
+    "city": "Arvada",
+    "state": "CO",
+    "lat": 39.8025,
+    "lng": -105.081,
+    "website": "https://example.org/oldetown",
+    "mission": "Training roastery for adults exiting long-term recovery programs.",
+    "populationsServed": [
+      "Recovery"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Olde%2BTown%2BRoasters"
+    },
+    "category": "coffeeshop",
+    "featured": true,
+    "status": "Approved",
+    "lastModified": "2026-02-27T12:00:00.000Z"
+  },
+  {
+    "id": "daybreak-cafe-arvada-west",
+    "name": "Daybreak Cafe",
+    "slug": "daybreak-cafe-arvada-west",
+    "address": "14500 W 64th Ave",
+    "city": "Arvada",
+    "state": "CO",
+    "lat": 39.812,
+    "lng": -105.148,
+    "website": "https://example.org/daybreak",
+    "mission": "Breakfast cafe employing adults with intellectual disabilities.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Daybreak%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-25T12:00:00.000Z"
+  },
+  {
+    "id": "westminster-warmth",
+    "name": "Westminster Warmth",
+    "slug": "westminster-warmth",
+    "address": "9000 Sheridan Blvd",
+    "city": "Westminster",
+    "state": "CO",
+    "lat": 39.84,
+    "lng": -105.053,
+    "website": "https://example.org/warmth",
+    "mission": "Cafe paired with housing navigator services for unhoused neighbors.",
+    "populationsServed": [
+      "Homelessness"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Westminster%2BWarmth"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-22T12:00:00.000Z"
+  },
+  {
+    "id": "good-neighbor-thornton",
+    "name": "Good Neighbor Coffee",
+    "slug": "good-neighbor-thornton",
+    "address": "9568 Washington St",
+    "city": "Thornton",
+    "state": "CO",
+    "lat": 39.876,
+    "lng": -104.9835,
+    "website": "https://example.org/goodneighbor",
+    "mission": "Immigrant-owned roastery with language-access hiring.",
+    "populationsServed": [
+      "Immigrants"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Good%2BNeighbor%2BCoffee"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-19T12:00:00.000Z"
+  },
+  {
+    "id": "boulder-bridge-cafe",
+    "name": "Bridge Cafe Boulder",
+    "slug": "boulder-bridge-cafe",
+    "address": "1310 Pearl St",
+    "city": "Boulder",
+    "state": "CO",
+    "lat": 40.0188,
+    "lng": -105.2775,
+    "website": "https://example.org/bridge",
+    "mission": "Pearl Street cafe with barista jobs for reentry participants.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Bridge%2BCafe%2BBoulder"
+    },
+    "category": "coffeeshop",
+    "featured": true,
+    "status": "Approved",
+    "lastModified": "2026-02-15T12:00:00.000Z"
+  },
+  {
+    "id": "flatiron-grounds-boulder",
+    "name": "Flatiron Grounds",
+    "slug": "flatiron-grounds-boulder",
+    "address": "2900 Baseline Rd",
+    "city": "Boulder",
+    "state": "CO",
+    "lat": 39.9994,
+    "lng": -105.262,
+    "website": "https://example.org/flatiron",
+    "mission": "Campus-adjacent cafe training veterans for service roles.",
+    "populationsServed": [
+      "Veterans"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Flatiron%2BGrounds"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-13T12:00:00.000Z"
+  },
+  {
+    "id": "north-boulder-brew",
+    "name": "North Boulder Brew",
+    "slug": "north-boulder-brew",
+    "address": "4580 Broadway",
+    "city": "Boulder",
+    "state": "CO",
+    "lat": 40.0445,
+    "lng": -105.278,
+    "website": "https://example.org/nobo",
+    "mission": "Community coffee bar donating profits to youth mentoring.",
+    "populationsServed": [
+      "Youth"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=North%2BBoulder%2BBrew"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-10T12:00:00.000Z"
+  },
+  {
+    "id": "broomfield-beacon",
+    "name": "Beacon Cafe",
+    "slug": "broomfield-beacon",
+    "address": "1 W Flatiron Crossing Dr",
+    "city": "Broomfield",
+    "state": "CO",
+    "lat": 39.926,
+    "lng": -105.137,
+    "website": "https://example.org/beacon",
+    "mission": "Mall cafe employing adults on the autism spectrum.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Beacon%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-07T12:00:00.000Z"
+  },
+  {
+    "id": "longmont-lift",
+    "name": "Lift Coffee Longmont",
+    "slug": "longmont-lift",
+    "address": "380 Main St",
+    "city": "Longmont",
+    "state": "CO",
+    "lat": 40.167,
+    "lng": -105.1015,
+    "website": "https://example.org/lift",
+    "mission": "Downtown cafe with apprenticeships for domestic violence survivors.",
+    "populationsServed": [
+      "Women"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Lift%2BCoffee%2BLongmont"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-04T12:00:00.000Z"
+  },
+  {
+    "id": "louisville-lantern",
+    "name": "Lantern Cafe",
+    "slug": "louisville-lantern",
+    "address": "824 Main St",
+    "city": "Louisville",
+    "state": "CO",
+    "lat": 39.978,
+    "lng": -105.132,
+    "website": "https://example.org/lantern",
+    "mission": "Historic-district cafe hiring adults re-entering the workforce.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Lantern%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2026-01-01T12:00:00.000Z"
+  },
+  {
+    "id": "lafayette-little-light",
+    "name": "Little Light Cafe",
+    "slug": "lafayette-little-light",
+    "address": "401 S Public Rd",
+    "city": "Lafayette",
+    "state": "CO",
+    "lat": 39.993,
+    "lng": -105.0905,
+    "website": "https://example.org/littlelight",
+    "mission": "Cafe with shared profits funding recovery scholarships.",
+    "populationsServed": [
+      "Recovery"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Little%2BLight%2BCafe"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-29T12:00:00.000Z"
+  },
+  {
+    "id": "erie-elevate",
+    "name": "Elevate Coffee Co.",
+    "slug": "erie-elevate",
+    "address": "640 Briggs St",
+    "city": "Erie",
+    "state": "CO",
+    "lat": 40.0505,
+    "lng": -105.049,
+    "website": "https://example.org/elevate",
+    "mission": "Small-town roastery hiring neurodivergent young adults.",
+    "populationsServed": [
+      "Disability employment",
+      "Youth"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Elevate%2BCoffee%2BCo."
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-26T12:00:00.000Z"
+  },
+  {
+    "id": "superior-sprout",
+    "name": "Sprout Cafe",
+    "slug": "superior-sprout",
+    "address": "505 S McCaslin Blvd",
+    "city": "Superior",
+    "state": "CO",
+    "lat": 39.9505,
+    "lng": -105.169,
+    "website": "https://example.org/sprout",
+    "mission": "Plant-forward cafe training unhoused teens in kitchen skills.",
+    "populationsServed": [
+      "Homelessness",
+      "Youth"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Sprout%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-23T12:00:00.000Z"
+  },
+  {
+    "id": "englewood-ember",
+    "name": "Ember Coffee",
+    "slug": "englewood-ember",
+    "address": "3501 S Broadway",
+    "city": "Englewood",
+    "state": "CO",
+    "lat": 39.6555,
+    "lng": -104.987,
+    "website": "https://example.org/ember",
+    "mission": "Veteran-owned cafe hiring other veterans at living wage.",
+    "populationsServed": [
+      "Veterans"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Ember%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": true,
+    "status": "Approved",
+    "lastModified": "2026-01-19T12:00:00.000Z"
+  },
+  {
+    "id": "littleton-lantern-loft",
+    "name": "Lantern Loft Cafe",
+    "slug": "littleton-lantern-loft",
+    "address": "2500 W Main St",
+    "city": "Littleton",
+    "state": "CO",
+    "lat": 39.6135,
+    "lng": -105.016,
+    "website": "https://example.org/lanternloft",
+    "mission": "Upstairs cafe with job coaching for adults with disabilities.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Lantern%2BLoft%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-17T12:00:00.000Z"
+  },
+  {
+    "id": "centennial-circle",
+    "name": "Circle Coffee",
+    "slug": "centennial-circle",
+    "address": "6851 S Yosemite St",
+    "city": "Centennial",
+    "state": "CO",
+    "lat": 39.582,
+    "lng": -104.887,
+    "website": "https://example.org/circle",
+    "mission": "Drive-thru hiring adults on the autism spectrum.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Circle%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-14T12:00:00.000Z"
+  },
+  {
+    "id": "highlands-ranch-hearth",
+    "name": "Hearth Cafe",
+    "slug": "highlands-ranch-hearth",
+    "address": "9579 S University Blvd",
+    "city": "Highlands Ranch",
+    "state": "CO",
+    "lat": 39.544,
+    "lng": -104.9625,
+    "website": "https://example.org/hearth",
+    "mission": "Neighborhood cafe with shifts carved out for refugee moms.",
+    "populationsServed": [
+      "Refugees",
+      "Women"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Hearth%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-11T12:00:00.000Z"
+  },
+  {
+    "id": "lone-tree-lift-off",
+    "name": "Lift Off Coffee",
+    "slug": "lone-tree-lift-off",
+    "address": "8463 Park Meadows Center Dr",
+    "city": "Lone Tree",
+    "state": "CO",
+    "lat": 39.5585,
+    "lng": -104.8715,
+    "website": "https://example.org/liftoff",
+    "mission": "Commuter-focused cafe hiring adults exiting halfway houses.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Lift%2BOff%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-08T12:00:00.000Z"
+  },
+  {
+    "id": "parker-peak",
+    "name": "Peak Perk",
+    "slug": "parker-peak",
+    "address": "19751 Mainstreet",
+    "city": "Parker",
+    "state": "CO",
+    "lat": 39.519,
+    "lng": -104.762,
+    "website": "https://example.org/peakperk",
+    "mission": "Family-owned cafe with supported-employment hiring.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Peak%2BPerk"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-05T12:00:00.000Z"
+  },
+  {
+    "id": "castle-rock-cornerstone",
+    "name": "Cornerstone Coffee",
+    "slug": "castle-rock-cornerstone",
+    "address": "315 Wilcox St",
+    "city": "Castle Rock",
+    "state": "CO",
+    "lat": 39.3725,
+    "lng": -104.8565,
+    "website": "https://example.org/cornerstone",
+    "mission": "Historic-square cafe with veteran-hiring commitment.",
+    "populationsServed": [
+      "Veterans"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Cornerstone%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-12-02T12:00:00.000Z"
+  },
+  {
+    "id": "commerce-city-crossroads",
+    "name": "Crossroads Cafe",
+    "slug": "commerce-city-crossroads",
+    "address": "5890 Quebec Pkwy",
+    "city": "Commerce City",
+    "state": "CO",
+    "lat": 39.811,
+    "lng": -104.911,
+    "website": "https://example.org/crossroads",
+    "mission": "Industrial-district cafe employing returning citizens.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Crossroads%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-29T12:00:00.000Z"
+  },
+  {
+    "id": "wheat-ridge-willow",
+    "name": "Willow Cafe",
+    "slug": "wheat-ridge-willow",
+    "address": "7525 W 44th Ave",
+    "city": "Wheat Ridge",
+    "state": "CO",
+    "lat": 39.776,
+    "lng": -105.081,
+    "website": "https://example.org/willow",
+    "mission": "Cafe with job coaching partnership for adults with autism.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Willow%2BCafe"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-26T12:00:00.000Z"
+  },
+  {
+    "id": "golden-ember",
+    "name": "Golden Ember Coffee",
+    "slug": "golden-ember",
+    "address": "1219 Washington Ave",
+    "city": "Golden",
+    "state": "CO",
+    "lat": 39.7555,
+    "lng": -105.2215,
+    "website": "https://example.org/goldenember",
+    "mission": "Downtown Golden cafe hiring adults in recovery.",
+    "populationsServed": [
+      "Recovery"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Golden%2BEmber%2BCoffee"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-23T12:00:00.000Z"
+  },
+  {
+    "id": "northglenn-neighbor",
+    "name": "Neighbor Coffee",
+    "slug": "northglenn-neighbor",
+    "address": "10451 Melody Dr",
+    "city": "Northglenn",
+    "state": "CO",
+    "lat": 39.8925,
+    "lng": -104.9855,
+    "website": "https://example.org/neighbor",
+    "mission": "Suburban cafe training young adults aging out of foster care.",
+    "populationsServed": [
+      "Youth"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Neighbor%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-20T12:00:00.000Z"
+  },
+  {
+    "id": "cherry-creek-compass",
+    "name": "Compass Cafe",
+    "slug": "cherry-creek-compass",
+    "address": "100 Fillmore St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7195,
+    "lng": -104.9515,
+    "website": "https://example.org/compass",
+    "mission": "Cherry Creek cafe with apprenticeships for trafficking survivors.",
+    "populationsServed": [
+      "Trafficking survivors"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Compass%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-17T12:00:00.000Z"
+  },
+  {
+    "id": "sloans-lake-sunbeam",
+    "name": "Sunbeam Coffee",
+    "slug": "sloans-lake-sunbeam",
+    "address": "1700 Sheridan Blvd",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.749,
+    "lng": -105.053,
+    "website": "https://example.org/sunbeam",
+    "mission": "Lakeside cafe employing deaf and hard-of-hearing baristas.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Sunbeam%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-14T12:00:00.000Z"
+  },
+  {
+    "id": "park-hill-perch",
+    "name": "Perch Cafe",
+    "slug": "park-hill-perch",
+    "address": "2200 Kearney St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.75,
+    "lng": -104.9245,
+    "website": "https://example.org/perch",
+    "mission": "Neighborhood cafe donating profits to youth tutoring.",
+    "populationsServed": [
+      "Youth"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Perch%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-11T12:00:00.000Z"
+  },
+  {
+    "id": "southmoor-solstice",
+    "name": "Solstice Cafe",
+    "slug": "southmoor-solstice",
+    "address": "6565 E Hampden Ave",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.6575,
+    "lng": -104.9015,
+    "website": "https://example.org/solstice",
+    "mission": "Transit-adjacent cafe with supported-employment roles.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Solstice%2BCafe"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-08T12:00:00.000Z"
+  },
+  {
+    "id": "baker-brew-works",
+    "name": "Baker Brew Works",
+    "slug": "baker-brew-works",
+    "address": "50 S Broadway",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.724,
+    "lng": -104.9878,
+    "website": "https://example.org/bakerbrew",
+    "mission": "South Broadway cafe with training for unhoused adults.",
+    "populationsServed": [
+      "Homelessness"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Baker%2BBrew%2BWorks"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-05T12:00:00.000Z"
+  },
+  {
+    "id": "rino-renew",
+    "name": "Renew Coffee",
+    "slug": "rino-renew",
+    "address": "3550 Brighton Blvd",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7698,
+    "lng": -104.9755,
+    "website": "https://example.org/renew",
+    "mission": "RiNo roastery employing adults in long-term recovery.",
+    "populationsServed": [
+      "Recovery"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Renew%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-11-02T12:00:00.000Z"
+  },
+  {
+    "id": "montbello-mosaic",
+    "name": "Mosaic Cafe",
+    "slug": "montbello-mosaic",
+    "address": "4685 Peoria St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.777,
+    "lng": -104.841,
+    "website": "https://example.org/mosaic",
+    "mission": "Culturally-rooted cafe hiring refugees and new immigrants.",
+    "populationsServed": [
+      "Refugees",
+      "Immigrants"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Mosaic%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-10-30T12:00:00.000Z"
+  },
+  {
+    "id": "green-valley-grounds",
+    "name": "Green Valley Grounds",
+    "slug": "green-valley-grounds",
+    "address": "4950 Chambers Rd",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.778,
+    "lng": -104.8165,
+    "website": "https://example.org/gvr",
+    "mission": "GVR cafe with job coaching for adults with disabilities.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Green%2BValley%2BGrounds"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-10-27T12:00:00.000Z"
+  },
+  {
+    "id": "city-park-constellation",
+    "name": "Constellation Coffee",
+    "slug": "city-park-constellation",
+    "address": "1700 York St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.743,
+    "lng": -104.958,
+    "website": "https://example.org/constellation",
+    "mission": "Museum-adjacent cafe employing adults with intellectual disabilities.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Constellation%2BCoffee"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-10-24T12:00:00.000Z"
+  },
+  {
+    "id": "uptown-upshift",
+    "name": "Upshift Coffee",
+    "slug": "uptown-upshift",
+    "address": "1750 Humboldt St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.7445,
+    "lng": -104.9665,
+    "website": "https://example.org/upshift",
+    "mission": "Uptown cafe with transitional jobs for reentry participants.",
+    "populationsServed": [
+      "Reentry"
+    ],
+    "hiringModel": "Training program",
+    "photo": {
+      "url": "https://placehold.co/800x500/5d4037/ffffff?text=Upshift%2BCoffee"
+    },
+    "category": "coffeeshop",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-10-21T12:00:00.000Z"
+  },
+  {
+    "id": "platt-park-pine",
+    "name": "Pine Cafe",
+    "slug": "platt-park-pine",
+    "address": "1801 S Pearl St",
+    "city": "Denver",
+    "state": "CO",
+    "lat": 39.683,
+    "lng": -104.981,
+    "website": "https://example.org/pine",
+    "mission": "Quiet cafe hiring adults on the autism spectrum.",
+    "populationsServed": [
+      "Disability employment"
+    ],
+    "hiringModel": "Direct hire",
+    "photo": {
+      "url": "https://placehold.co/800x500/c97551/ffffff?text=Pine%2BCafe"
+    },
+    "category": "cafe",
+    "featured": false,
+    "status": "Approved",
+    "lastModified": "2025-10-18T12:00:00.000Z"
+  }
+]

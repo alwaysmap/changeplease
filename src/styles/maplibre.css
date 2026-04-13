@@ -5,8 +5,12 @@
 /* === Pin (custom DOM marker we attach to MapLibre via Marker({element})) === */
 .cafe-pin {
   position: relative;
-  width: 44px;
-  height: 56px;
+  /* 48x60 (not 44x56) so the white 2.5-wide stroke around the pin body has
+     room inside the SVG rect on every side. See buildPin() — the viewBox
+     is inset by 2px everywhere and the Marker is offset -2 to re-align
+     the visual tip to the lat/lng. Without this, pin edges got clipped. */
+  width: 48px;
+  height: 60px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -20,9 +24,51 @@
   transform: scale(1.08);
   outline: none;
 }
+/* Pins outside the active radius filter render as a small circle (dot) in
+   the category color instead of the full teardrop. Both shapes live in the
+   same SVG — class toggles which is visible. Hover/focus reveal the full
+   pin shape again so the user gets the normal affordance on interaction. */
+.cafe-pin__dot { display: none; }
+.cafe-pin--dim .cafe-pin__full { display: none; }
+.cafe-pin--dim .cafe-pin__dot { display: block; }
+.cafe-pin--dim { opacity: 0.7; }
+.cafe-pin--dim:hover,
+.cafe-pin--dim:focus-visible { opacity: 1; }
+.cafe-pin--dim:hover .cafe-pin__full,
+.cafe-pin--dim:focus-visible .cafe-pin__full { display: block; }
+.cafe-pin--dim:hover .cafe-pin__dot,
+.cafe-pin--dim:focus-visible .cafe-pin__dot { display: none; }
+
+/* Active (selected) pin — the one whose card is currently expanded. Gets
+   a soft gray glow and is raised above its neighbors so it's never obscured
+   by nearby pins. Keeps the standard white stroke — the glow alone is the
+   affordance. */
+.cafe-pin--active {
+  z-index: 2;
+}
+.cafe-pin--active .cafe-pin__svg {
+  /* Glow uses the --active-glow tertiary derived from --accent via hue
+     rotation (+35°), so theme color changes propagate. Double drop-shadow
+     stacks a soft outer halo over a tighter inner highlight. */
+  filter:
+    drop-shadow(0 0 8px var(--active-glow))
+    drop-shadow(0 0 2px var(--active-glow));
+}
 .cafe-pin__svg {
   display: block;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+/* Grayed-out state for MapLibre's built-in geolocate button after the
+   browser rejects permission. We add `.is-location-blocked` in JS when
+   the error fires; the button stays clickable (to show the tooltip) but
+   reads as non-functional. */
+.maplibregl-ctrl-geolocate.is-location-blocked {
+  opacity: 0.35;
+  cursor: help;
+}
+.maplibregl-ctrl-geolocate.is-location-blocked:hover {
+  opacity: 0.5;
 }
 
 /* === "You are here" dot (rendered by us, not by GeolocateControl) === */
@@ -36,12 +82,30 @@
 }
 
 /* === Popup === */
+/* Make the popup "wheel-transparent": pointer-events:none on the popup
+   wrapper AND its content block so mouse-wheel zoom, drags, and clicks
+   initiated over blank text areas pass through to the map beneath.
+   Interactive elements (the name link, dismiss button) re-enable
+   pointer-events so their clicks still work. pointer-events doesn't
+   inherit by default, so the rule needs to hit every non-interactive
+   descendant explicitly — easiest way is to target the content block. */
+/* !important needed because MapLibre's upstream CSS (loaded after this)
+   sets pointer-events: auto on .maplibregl-popup-content at the same
+   specificity. Cascade goes to whichever rule is declared last, so we
+   can't win on specificity alone without this flag. */
+.maplibregl-popup,
+.maplibregl-popup-content,
+.maplibregl-popup-tip { pointer-events: none !important; }
+.maplibregl-popup a,
+.maplibregl-popup button { pointer-events: auto !important; }
+
 .maplibregl-popup-content {
   border-radius: 10px;
-  padding: 0.7rem 0.95rem 0.75rem;
+  padding: 0.7rem 0.95rem 0.75rem 0.95rem;
   font-size: 0.9rem;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   line-height: 1.35;
+  position: relative;
 }
 .popup {
   display: flex;
@@ -64,6 +128,32 @@
   outline: 2px solid #2f6b5e;
   outline-offset: 2px;
 }
+/* Dismiss button: a small circle hanging off the popup's top-right corner.
+   Positioned OUTSIDE the content rect so it doesn't overlap the name or
+   address text. Translates by half its width into negative space so the
+   corner visually "pokes out" of the popup. */
+.popup__close {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  background: #1c1c1c;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  padding: 0;
+}
+.popup__close:hover { background: #2f6b5e; }
+.popup__close:focus-visible {
+  outline: 2px solid #2f6b5e;
+  outline-offset: 2px;
+}
+
 .popup__addr {
   color: #6b7280;
   font-size: 0.8rem;

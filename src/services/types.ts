@@ -18,5 +18,10 @@ export interface Cafe {
   photo: { url: string } | null;
   category: CafeCategory;
   featured: boolean;
+  /** ISO-8601 date string (or null). Source of truth for which "Featured"
+      cafes float to the top — only the 3 most recently-updated featured
+      cafes are treated as featured in the list, the rest fall through to
+      normal distance sort. */
+  lastModified: string | null;
   status: CafeStatus;
 }
