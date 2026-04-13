@@ -197,7 +197,27 @@ function geocode(address) {
   const f = json.features && json.features[0];
   if (!f) return null;
   const center = f.center;
-  return { lat: center[1], lng: center[0], formatted: f.place_name || "" };
+  const placeName = f.place_name || "";
+
+  // Heuristic for coarse matches. MapTiler's place_type says "address" even
+  // when the resolved name is a street centroid — trusting that field alone
+  // hides real precision issues. Instead: if the input had a leading street
+  // number and the resolved name doesn't start with a number, treat the match
+  // as low-precision and prefix the formatted address with a ⚠️ so the admin
+  // sees it in the sheet without having to compare every row by eye.
+  const inputNumMatch = address.match(/^\s*(\d+)/);
+  const resultStartsWithNumber = /^\s*\d/.test(placeName);
+  const looksCoarse = !!inputNumMatch && !resultStartsWithNumber;
+  const formatted = looksCoarse ? "\u26a0\ufe0f LOW PRECISION: " + placeName : placeName;
+
+  if (looksCoarse) {
+    console.warn(
+      "Geocode is coarse — input \"" + address + "\" resolved to \"" +
+      placeName + "\". Admin should paste correct lat/lng from Google Maps."
+    );
+  }
+
+  return { lat: center[1], lng: center[0], formatted: formatted };
 }
 
 function triggerDeploy() {

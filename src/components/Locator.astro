@@ -635,26 +635,36 @@ const approved = cafes
     }
   }
 
-  /* Side-by-side: map + sidebar grid, sidebar scrolls.
-     Heights use calc(svh - chrome) so the whole locator fits one viewport on
-     desktop without forcing the page to scroll. svh = small viewport height,
-     correct on iPad Safari with the URL bar visible. */
+  /* Side-by-side: map + sidebar grid, sidebar scrolls. On wide screens the
+     whole page fills one viewport with NO page-level scroll — the map and
+     sidebar fill whatever's left after header, controls, and footer,
+     regardless of their exact heights. Global flex plumbing is set up in
+     global.css (html/body/main/footer flex).
+     On narrower screens we fall through to the mobile-style stacked layout
+     (defined above), which allows page scroll naturally. */
   @media (min-width: 900px) {
+    .locator {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
     .locator__layout {
+      flex: 1 1 auto;
+      min-height: 0;
       display: grid;
       grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
       gap: 1rem;
-      align-items: start;
+      align-items: stretch;
     }
     .locator__map.map-wrap {
-      height: calc(100svh - 240px);
-      min-height: 420px;
-      max-height: 640px;
+      height: 100%;
+      min-height: 0;
       margin-bottom: 0;
     }
     .locator__sidebar {
-      max-height: calc(100svh - 240px);
-      min-height: 420px;
+      max-height: 100%;
+      min-height: 0;
       overflow-y: auto;
       padding-right: 0.4rem;
     }

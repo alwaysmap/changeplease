@@ -19,12 +19,11 @@
 
 * { box-sizing: border-box; }
 
-html {
-  /* Reserve a stable scrollbar gutter so its appearance doesn't shift layout,
-     and avoid macOS "Always show scrollbars" looking like ragged right padding. */
-  scrollbar-gutter: stable;
-}
-
+/* scrollbar-gutter: stable was previously here, but it reserves gutter space
+   even when no scroll is needed — which on macOS Safari with "Always show
+   scrollbars" renders as a visible disabled-scrollbar strip. Better to
+   ensure the content fits the viewport and let the scrollbar appear only
+   when actually needed (see the locator layout caps below). */
 html, body {
   margin: 0;
   padding: 0;
@@ -36,6 +35,26 @@ html, body {
   font-weight: 400;
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;       /* belt-and-braces against any horizontal overflow */
+}
+
+/* On wide screens, the page is exactly one viewport tall: header + main +
+   footer in a flex column. The locator inside main absorbs whatever height
+   is left over. No calc() constants drifting when chrome changes.
+   On narrow screens (<900px) this doesn't engage, and the page scrolls
+   naturally as content exceeds the viewport. */
+@media (min-width: 900px) {
+  html, body { height: 100%; }
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+  header.site, footer.site { flex: 0 0 auto; }
+  main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
 }
 
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
