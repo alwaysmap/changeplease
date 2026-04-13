@@ -11,8 +11,10 @@ interface Props {
 const { cafes, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } = Astro.props;
 
 // Server-side payload for the client. Only the fields the locator needs.
+// Approved + Soon both appear on the map. Hidden cafes keep their detail
+// page (for URL stability) but aren't in the locator.
 const approved = cafes
-  .filter((c) => c.status === 'Approved')
+  .filter((c) => c.status === 'Approved' || c.status === 'Soon')
   .map((c) => ({
     slug: c.slug,
     name: c.name,
@@ -24,9 +26,10 @@ const approved = cafes
     state: c.state,
     populationsServed: c.populationsServed,
     featured: c.featured,
+    soon: c.status === 'Soon',
   }));
 ---
-<section class="locator" aria-label="Café locator">
+<section class="locator" aria-label="Cafe locator">
   <div class="locator__controls">
     <fieldset class="filter-chips" aria-label="Filter by type">
       <legend class="visually-hidden">Filter by type</legend>
@@ -38,7 +41,7 @@ const approved = cafes
       <label class="chip" data-cat="cafe">
         <input type="checkbox" value="cafe" checked />
         <span class="chip__dot" style="background:#c97551;"></span>
-        Café
+        Cafe
       </label>
       <label class="chip" data-cat="other">
         <input type="checkbox" value="other" checked />
@@ -59,19 +62,19 @@ const approved = cafes
     ></div>
 
     <section class="locator__sidebar" aria-labelledby="sidebar-heading">
-      <h2 id="sidebar-heading" class="visually-hidden">Cafés in view</h2>
+      <h2 id="sidebar-heading" class="visually-hidden">Cafes in view</h2>
 
       {approved.length === 0 ? (
         <div class="empty-state">
-          <h3>No cafés on the map yet</h3>
+          <h3>No cafes on the map yet</h3>
           <p>Be the first to put a coffee shop with a mission here.</p>
-          <a class="btn btn--primary" href="/suggest">Suggest a café</a>
+          <a class="btn btn--primary" href="/suggest">Suggest a cafe</a>
         </div>
       ) : (
         <>
           <div class="sort-toggle">
             <span class="sort-toggle__label">Sort</span>
-            <div class="sort-toggle__group" role="group" aria-label="Sort cafés">
+            <div class="sort-toggle__group" role="group" aria-label="Sort cafes">
               <button type="button" class="sort-toggle__btn is-active" data-sort="distance" aria-pressed="true">Distance</button>
               <button type="button" class="sort-toggle__btn" data-sort="name" aria-pressed="false">Name</button>
             </div>
@@ -275,8 +278,8 @@ const approved = cafes
   let sortBy: 'distance' | 'name' = 'distance';
 
   // Expand the map's bounds by HALO_FRACTION on each side before filtering,
-  // so cafés just outside what's strictly visible still appear in the list.
-  // Avoids the "the café I just panned past disappeared" effect.
+  // so cafes just outside what's strictly visible still appear in the list.
+  // Avoids the "the cafe I just panned past disappeared" effect.
   const HALO_FRACTION = 0.3;
   function paddedBounds(): maplibregl.LngLatBounds {
     const b = map.getBounds();
@@ -334,7 +337,7 @@ const approved = cafes
       listEl.appendChild(card);
     }
 
-    // Toggle the filter empty state when there are cafés in the dataset but
+    // Toggle the filter empty state when there are cafes in the dataset but
     // none currently visible (filtered out by category or panned-off-map).
     if (emptyFilter) emptyFilter.hidden = visible.length > 0;
   }

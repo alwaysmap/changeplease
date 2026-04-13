@@ -1,4 +1,4 @@
-# Coffee + Impact Cafés — Requirements
+# Coffee + Impact Cafes — Requirements
 
 **Status:** Approved
 **Date:** 2026-04-12
@@ -6,15 +6,15 @@
 
 ## Context
 
-A non-profit (the Change Please / DIRT Coffee Bar / Convict Coffee Company circle in Denver) wants a low-maintenance "app" highlighting cafés and coffee shops with a social-impact mission — shops that train and employ people in recovery or reentering the workforce.
+A non-profit (the Change Please / DIRT Coffee Bar / Convict Coffee Company circle in Denver) wants a low-maintenance "app" highlighting cafes and coffee shops with a social-impact mission — shops that train and employ people in recovery or reentering the workforce.
 
 Today they have a Google My Map with branded pins. That's fine for display but doesn't support: structured admin, public submissions with moderation, custom impact metadata, or rich per-location social share cards.
 
-The trigger: a LinkedIn post from Andy Magel asking which Denver coffee shops are "awesome coffee + impact cafés," and David Shapiro (CU Anschutz) wanting to help direct people in recovery toward shops that provide job training. The site needs to be the obvious answer to "what's the list?" — and shareable enough that one cafe page in someone's iMessage actually previews properly.
+The trigger: a LinkedIn post from Andy Magel asking which Denver coffee shops are "awesome coffee + impact cafes," and David Shapiro (CU Anschutz) wanting to help direct people in recovery toward shops that provide job training. The site needs to be the obvious answer to "what's the list?" — and shareable enough that one cafe page in someone's iMessage actually previews properly.
 
 ## Goals
 
-- Public map of impact cafés, branded
+- Public map of impact cafes, branded
 - Per-location pages with real OG share previews (LinkedIn, iMessage, Slack, etc.)
 - Admin can manage locations
 - Public can suggest locations → admin approves
@@ -23,8 +23,8 @@ The trigger: a LinkedIn post from Andy Magel asking which Denver coffee shops ar
 - **Near-zero maintenance** — no monthly babysitting, no framework-upgrade breakage
 - Free or near-free hosting
 - Avoid Google geocode-retention ToS issues (store lat/lng from a provider whose ToS allows it)
-- **Mobile-first.** The primary use case is someone walking around with a phone trying to find a nearby impact café. Layout, tap targets, and map controls must work flawlessly at ~360px wide before any larger-viewport enhancements are considered.
-- **Map aesthetic:** warm pastel "Google Maps Lite" backdrop (matching the look of the existing Google My Map), not a stark locator-map style. Site chrome stays neutral so each café's brand color is the focal point on the map.
+- **Mobile-first.** The primary use case is someone walking around with a phone trying to find a nearby impact cafe. Layout, tap targets, and map controls must work flawlessly at ~360px wide before any larger-viewport enhancements are considered.
+- **Map aesthetic:** warm pastel "Google Maps Lite" backdrop (matching the look of the existing Google My Map), not a stark locator-map style. Site chrome stays neutral so each cafe's brand color is the focal point on the map.
 
 ## Non-goals (v1)
 
@@ -49,18 +49,18 @@ The trigger: a LinkedIn post from Andy Magel asking which Denver coffee shops ar
 - Filter by `populations_served` (Recovery, Reentry, Disability employment, Youth, Veterans).
 - Tap pin → bottom-sheet preview → cafe page.
 - Cafe page: photo, mission, training partner, **Directions** (deep-links to Apple/Google Maps), **Call**, **Website**, **Share**.
-- Footer CTA on every page: *"Know a café we're missing? Suggest one →"*.
+- Footer CTA on every page: *"Know a cafe we're missing? Suggest one →"*.
 
 ### Administrator (the non-profit operator)
 - All work happens inside Airtable. No custom admin UI.
 - Email digest from Airtable when submissions arrive.
 - Open Pending view → review row → set Status to `Approved` → automation geocodes + triggers Cloudflare deploy → live in ~30s.
-- Closed cafe → set Status to `Hidden` (not delete) so the URL keeps resolving with a "this café has closed" notice instead of 404.
-- Optional `featured` checkbox surfaces a "Café of the Month" rail on `/`.
+- Closed cafe → set Status to `Hidden` (not delete) so the URL keeps resolving with a "this cafe has closed" notice instead of 404.
+- Optional `featured` checkbox surfaces a "Cafe of the Month" rail on `/`.
 
 ### Coffee shop owner (often *not* the admin)
 - 3a. Already listed and wants to edit: footer link on `/cafe/[slug]` opens a pre-filled Airtable form. Lands in moderation queue.
-- 3b. Wants to add their café: same `/suggest` flow as the public, with an "I'm the owner" checkbox.
+- 3b. Wants to add their cafe: same `/suggest` flow as the public, with an "I'm the owner" checkbox.
 - No accounts, no logins, no password resets — admin is the trust gate.
 
 ## Data model (Airtable, single base)

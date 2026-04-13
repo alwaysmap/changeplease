@@ -1,13 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import Locator from '../components/Locator.astro';
-import { fetchCafes } from '../services/airtable';
+import { fetchCafes } from '../services/sheets';
 
 const cafes = await fetchCafes();
 ---
 <Base
-  title="Impact Cafés"
-  description="Cafés and coffee shops with a mission — training and employment for people in recovery, reentry, and other under-served communities."
+  title="Impact Cafes"
+  description="Cafes and coffee shops with a mission — training and employment for people in recovery, reentry, and other under-served communities."
 >
   <Locator cafes={cafes} />
 </Base>

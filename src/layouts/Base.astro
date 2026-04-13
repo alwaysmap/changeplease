@@ -11,7 +11,13 @@ interface Props {
 const { title, description, ogImage, canonical } = Astro.props;
 const siteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://impact-cafes.pages.dev';
 const url = canonical ?? new URL(Astro.url.pathname, siteUrl).toString();
-const image = ogImage ?? `${siteUrl}/og-default.png`;
+// Default OG image. Social crawlers (LinkedIn, Facebook, Twitter) require
+// raster formats — SVG is rejected by most. Using placehold.co's free PNG
+// endpoint as a temporary default. Replace with a real branded 1200x630
+// PNG by dropping it at public/og-default.png and changing this URL to
+// `${siteUrl}/og-default.png`.
+const image = ogImage ??
+  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=Impact+Cafes%0ACafes+with+a+mission';
 ---
 <!doctype html>
 <html lang="en">
@@ -39,10 +45,10 @@ const image = ogImage ?? `${siteUrl}/og-default.png`;
   </head>
   <body>
     <header class="site">
-      <h1><a href="/" style="text-decoration:none;color:inherit;">Impact Cafés</a></h1>
+      <h1><a href="/" style="text-decoration:none;color:inherit;">Impact Cafes</a></h1>
       <nav>
         <a href="/">Map</a>
-        <a href="/suggest">Suggest a café</a>
+        <a href="/suggest">Suggest a cafe</a>
         <a href="/about">About</a>
       </nav>
     </header>
@@ -50,7 +56,7 @@ const image = ogImage ?? `${siteUrl}/og-default.png`;
       <slot />
     </main>
     <footer class="site">
-      <p>Cafés and coffee shops with a mission. <a href="/suggest">Know one we're missing?</a></p>
+      <p>Cafes and coffee shops with a mission. <a href="/suggest">Know one we're missing?</a></p>
     </footer>
   </body>
 </html>

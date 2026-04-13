@@ -1,7 +1,8 @@
-export type CafeStatus = 'Pending' | 'Approved' | 'Hidden';
+export type CafeStatus = 'Pending' | 'Approved' | 'Soon' | 'Hidden';
 export type CafeCategory = 'coffeeshop' | 'cafe' | 'other';
 
 export interface Cafe {
+  /** Stable identifier. Currently the slug (derived from Name by sheet formula). */
   id: string;
   name: string;
   slug: string;
@@ -11,13 +12,11 @@ export interface Cafe {
   lat: number;
   lng: number;
   website: string | null;
-  missionSummary: string;
-  trainingPartner: string | null;
+  mission: string;
   populationsServed: string[];
   hiringModel: string | null;
-  photo: { url: string; width: number; height: number } | null;
+  photo: { url: string } | null;
   category: CafeCategory;
-  brand: string | null;
   featured: boolean;
   status: CafeStatus;
 }

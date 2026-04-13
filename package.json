@@ -5,16 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "dev:fast": "USE_FIXTURES=1 astro dev",
     "build": "astro build",
+    "build:fast": "USE_FIXTURES=1 astro build",
     "preview": "astro preview",
     "check": "astro check",
     "a11y": "pa11y-ci --sitemap http://localhost:4321/sitemap-index.xml",
     "a11y:built": "pa11y-ci dist/index.html dist/suggest/index.html dist/cafe/*/index.html",
-    "backup": "node scripts/backup-airtable.mjs",
-    "restore": "node scripts/restore-airtable.mjs",
-    "geocode": "node scripts/geocode-row.mjs",
-    "geocode:pending": "node scripts/geocode-pending.mjs",
-    "setup:cloudflare": "node scripts/setup-cloudflare.mjs"
+    "setup:cloudflare": "node scripts/setup-cloudflare.mjs",
+    "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {
     "astro": "^5.0.0",

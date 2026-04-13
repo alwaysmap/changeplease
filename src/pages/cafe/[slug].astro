@@ -1,11 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
 import MiniMap from '../../components/MiniMap.astro';
-import { fetchCafes } from '../../services/airtable';
+import { fetchCafes } from '../../services/sheets';
 
 export async function getStaticPaths() {
   const cafes = await fetchCafes();
-  // Render Approved AND Hidden — keeps shared links working after a café closes.
+  // Render Approved AND Hidden — keeps shared links working after a cafe closes.
   return cafes.map((cafe) => ({
     params: { slug: cafe.slug },
     props: { cafe },
@@ -19,8 +19,8 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
 )}`;
 ---
 <Base
-  title={`${cafe.name} — Impact Cafés`}
-  description={cafe.missionSummary}
+  title={`${cafe.name} — Impact Cafes`}
+  description={cafe.mission}
   ogImage={cafe.photo?.url ?? null}
 >
   <article class="cafe-page">
@@ -28,14 +28,13 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
 
     {cafe.status === 'Hidden' && (
       <div class="closed-banner">
-        <strong>This café is no longer operating.</strong> We're keeping this page so older links still work.
+        <strong>This cafe is no longer operating.</strong> We're keeping this page so older links still work.
       </div>
     )}
 
     <h1>{cafe.name}</h1>
     <div class="meta">
       {cafe.city}, {cafe.state}
-      {cafe.brand && <> · <em>{cafe.brand}</em></>}
     </div>
 
     {cafe.status === 'Approved' && (
@@ -49,11 +48,8 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
       <img src={cafe.photo.url} alt={cafe.name} style="max-width:100%;border-radius:8px;" />
     )}
 
-    <p class="mission">{cafe.missionSummary}</p>
+    <p class="mission">{cafe.mission}</p>
 
-    {cafe.trainingPartner && (
-      <p><strong>Training partner:</strong> {cafe.trainingPartner}</p>
-    )}
     {cafe.hiringModel && (
       <p><strong>Hiring model:</strong> {cafe.hiringModel}</p>
     )}
@@ -72,7 +68,7 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
 
     {cafe.status === 'Approved' && (
       <p class="edit-cta">
-        Something out of date? <a href={`/suggest?edit=${cafe.id}`}>Suggest an edit</a>.
+        Something out of date? <a href="/suggest">Suggest an edit</a>.
       </p>
     )}
   </article>
