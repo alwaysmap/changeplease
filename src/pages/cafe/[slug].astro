@@ -45,7 +45,12 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
     )}
 
     {cafe.photo && (
-      <img src={cafe.photo.url} alt={cafe.name} style="max-width:100%;border-radius:8px;" />
+      <img
+        src={cafe.photo.url}
+        alt={cafe.name}
+        class="cafe-photo"
+        loading="lazy"
+      />
     )}
 
     <p class="mission">{cafe.mission}</p>

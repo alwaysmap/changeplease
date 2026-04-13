@@ -55,6 +55,18 @@ Both serve on http://localhost:4321. `build` and `build:fast` follow the same pa
 
 For setup of the data backend, see [SETUP.md](./docs/SETUP.md). For ongoing operations, see [MAINTENANCE.md](./docs/MAINTENANCE.md).
 
+## Quality pass before pushing
+
+Single command:
+```bash
+npm run verify
+```
+Runs type-check, a fixture-backed build, and WCAG a11y on the built HTML. No network calls, no secrets needed. Takes ~30 seconds.
+
+Also useful:
+- `npm run doctor` — infra health check (sheet sharing, MapTiler key, Cloudflare project, deploy hook, PUBLIC_SITE_URL drift). Needs `.env` populated.
+- `npm run build` — same as verify's build step but against the live Google Sheet. Catches "renamed a header" type bugs that fixtures miss.
+
 ## Repo layout
 
 ```

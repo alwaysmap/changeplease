@@ -10,6 +10,7 @@
     "build:fast": "USE_FIXTURES=1 astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "verify": "npm run check && npm run build:fast && npm run a11y:built",
     "a11y": "pa11y-ci --sitemap http://localhost:4321/sitemap-index.xml",
     "a11y:built": "pa11y-ci dist/index.html dist/suggest/index.html dist/cafe/*/index.html",
     "setup:cloudflare": "node scripts/setup-cloudflare.mjs",

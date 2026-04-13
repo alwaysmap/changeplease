@@ -83,15 +83,17 @@ const approved = cafes
           <ul class="cafe-list" id="cafe-list">
             {approved.map((c) => (
               <li
-                class="cafe-card"
+                class:list={['cafe-card', { 'cafe-card--featured': c.featured }]}
                 data-slug={c.slug}
                 data-cat={c.category}
                 data-lat={c.lat}
                 data-lng={c.lng}
                 data-name={c.name}
+                data-featured={c.featured ? '1' : '0'}
               >
                 <span class="cafe-card__dist" data-dist></span>
                 <h3><a href={`/cafe/${c.slug}`}>{c.name}</a></h3>
+                {c.featured && <span class="visually-hidden">(Featured)</span>}
                 <div class="city">{c.address}</div>
                 <div class="cafe-card__pills">
                   {c.populationsServed.slice(0, 3).map((p) => <span class="pill">{p}</span>)}
@@ -165,7 +167,9 @@ const approved = cafes
   map.addControl(geolocate, 'top-right');
 
   let userMarker: maplibregl.Marker | null = null;
+  let userLocation: { lat: number; lng: number } | null = null;
   function setUserDot(lat: number, lng: number) {
+    userLocation = { lat, lng };
     if (userMarker) userMarker.remove();
     const dot = document.createElement('div');
     dot.className = 'user-dot';
@@ -173,6 +177,8 @@ const approved = cafes
     userMarker = new maplibregl.Marker({ element: dot, anchor: 'center' })
       .setLngLat([lng, lat])
       .addTo(map);
+    // Distance caption now reflects the anchor (see updateSortCaption below)
+    updateSortCaption();
   }
 
   geolocate.on('geolocate', (e: GeolocationPosition) => {
@@ -237,7 +243,10 @@ const approved = cafes
       maxWidth: '260px',
     }).setHTML(
       `<div class="popup">` +
-        `<a class="popup__name" href="/cafe/${encodeURIComponent(c.slug)}">${escapeHtml(c.name)}</a>` +
+        `<a class="popup__name" href="/cafe/${encodeURIComponent(c.slug)}">` +
+          (c.featured ? '<span class="featured-star" aria-label="Featured">\u2605</span> ' : '') +
+          `${escapeHtml(c.name)}` +
+        `</a>` +
         `<div class="popup__addr">${escapeHtml(c.address)}</div>` +
       `</div>`
     );
@@ -300,9 +309,21 @@ const approved = cafes
     );
   }
 
+  function updateSortCaption() {
+    const el = document.querySelector<HTMLElement>('.sort-caption');
+    if (!el) return;
+    el.textContent = userLocation
+      ? 'Distances are from your location.'
+      : 'Distances are from the center of the map. Click Find my location on the map to measure from you.';
+  }
+
   function render() {
     const center = map.getCenter();
-    const centerObj = { lat: center.lat, lng: center.lng };
+    // Distance reference: the user's geolocated position if we have one,
+    // otherwise the current map center. Anchoring to user location means
+    // distances stop changing when the admin pans the map — which is what
+    // people expect when they've tapped Find my location.
+    const reference = userLocation ?? { lat: center.lat, lng: center.lng };
 
     // Marker visibility is driven by category filter regardless of whether
     // a list exists (e.g., zero-data state still renders the map).
@@ -314,13 +335,19 @@ const approved = cafes
 
     const visible = visibleCafes().map((c) => ({
       cafe: c,
-      meters: haversineMeters(c, centerObj),
+      meters: haversineMeters(c, reference),
     }));
-    if (sortBy === 'name') {
-      visible.sort((a, b) => a.cafe.name.localeCompare(b.cafe.name));
-    } else {
-      visible.sort((a, b) => a.meters - b.meters);
-    }
+    // Featured cafes always appear first regardless of sort mode. Within
+    // the featured group and within the non-featured group, the chosen
+    // sort (distance or name) still applies.
+    type SortEntry = { cafe: Cafe; meters: number };
+    const secondary: (a: SortEntry, b: SortEntry) => number = sortBy === 'name'
+      ? (a, b) => a.cafe.name.localeCompare(b.cafe.name)
+      : (a, b) => a.meters - b.meters;
+    visible.sort((a, b) => {
+      if (a.cafe.featured !== b.cafe.featured) return a.cafe.featured ? -1 : 1;
+      return secondary(a, b);
+    });
 
     const visibleSlugs = new Set(visible.map((v) => v.cafe.slug));
     const allCards = Array.from(listEl.children) as HTMLLIElement[];
