@@ -152,10 +152,12 @@ npm run setup:cloudflare
 This:
 - Pushes `SHEET_ID`, `PUBLIC_FORM_URL`, `PUBLIC_SITE_URL`, `NODE_ENV=production` to Production + Preview scopes
 - Sets `npm run build` / `dist` as the build config
-- Creates the `airtable-on-approve` deploy hook (idempotent; won't duplicate)
+- Creates the `sheet-on-approve` deploy hook (idempotent; won't duplicate)
 - Prints the deploy hook URL — you'll paste it into Apps Script in section 6
 
 Re-run the script any time `.env` values change. Full sync, idempotent.
+
+> ⚠️ **The deploy hook URL is not synced automatically to Apps Script.** If the hook is ever deleted and recreated (e.g. cleanup, or a different automation) the URL changes. Apps Script stores its copy in a Script Property — and will silently POST to the old, now-404'd URL until you update it. Whenever `setup:cloudflare` prints a hook URL that's different from what's in Apps Script, update the Script Property (section 6.2). **This is the single most common "edits stopped deploying" trap.**
 
 ### 5.3 (Optional) Custom domain
 
