@@ -1,40 +1,42 @@
 # Impact Cafes
 
+**Live site:** [changeplease-6hw.pages.dev](https://changeplease-6hw.pages.dev)
+
 A static site that displays a map of **cafes and coffee shops with a social-impact mission** — places that train and employ people in recovery, reentry, and other under-served communities. Initial pilot covers the Denver area.
 
 ## Goals
 
-- Map view of impact cafes with each shop's own brand color/icon as a pin.
-- Per-cafe page at a stable URL, with a real social-share preview (OG tags rendered into HTML at build time).
-- Cafe metadata beyond what a Google Business listing provides: training partner, populations served, hiring model.
-- Public submission form. New cafes enter as `Pending` and require admin approval before appearing.
-- Cafe owners can submit edits to their own listing through the same form (no account required).
-- Admin manages all data inside Airtable. No custom admin UI.
-- Near-zero maintenance: no server to patch, no framework with a churning dependency tree, no monthly upgrade ritual.
-- Free or near-free hosting at the project's expected scale.
+- Map view of impact cafes, pinned by category (coffee shop / cafe / other), featured ones surfaced first.
+- Per-cafe page at a stable URL, with social-share preview tags baked into the HTML at build time.
+- Metadata beyond what a Google Business listing provides: populations served, hiring model, mission.
+- Public submissions through an embedded Google Form; admin approves before publishing. *(The `/suggest` route is temporarily hidden in the UI while the form flow is rebuilt — route still exists in `src/pages/suggest.astro`.)*
+- Admin manages everything inside a single Google Sheet — no custom admin UI.
+- Near-zero maintenance: no server to patch, no churning dependency tree, no monthly upgrade ritual.
+- Free end-to-end at the project's expected scale.
 - Geocoded coordinates stored once and reused (license-clean via MapTiler).
 
 ## Non-goals
 
 - User accounts, login, favorites, or reviews.
 - Native mobile apps.
-- Real-time data (hours, wait times, etc.) — link out to the cafe's own site or Google for that.
-- Brand-level pages for multi-location operators. The `Brand` field exists; UI for it is deferred.
+- Real-time data (hours, wait times, live availability) — link out to the cafe's own site or Google for that.
+- Brand-level pages for multi-location operators.
 - Analytics beyond Cloudflare's built-in cookieless metrics.
-- An embeddable map widget. Easy to add later if requested.
-- Approval thank-you emails. Easy to add later if requested.
+- An embeddable map widget.
+- Approval thank-you emails.
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
-| CMS / admin | Airtable |
-| Public submission | Airtable form |
-| Site generator | Astro (static) |
+| CMS / admin | Google Sheet |
+| Automation | Google Apps Script bound to the sheet |
+| Public submission | Google Form (appends to the sheet) |
+| Site generator | Astro (static output) |
 | Map tiles | MapLibre GL JS + OpenFreeMap (free, no API key) |
-| Geocoding | MapTiler (license permits storing results) |
+| Geocoding | MapTiler (license permits storing the returned coordinates) |
 | Hosting | Cloudflare Pages |
-| Rebuild trigger | Airtable webhook → Cloudflare deploy hook |
+| Rebuild trigger | Apps Script `onEdit` / `onFormSubmit` → Cloudflare deploy hook |
 
 ## Running locally
 
@@ -51,9 +53,9 @@ npm run dev
 npm run dev:fast
 ```
 
-Both serve on http://localhost:4321. `build` and `build:fast` follow the same pattern. Production deploys on Cloudflare always use the live sheet; `:fast` is local-only.
+Both serve on http://localhost:4321. `build` and `build:fast` follow the same pattern. Cloudflare production always uses the live sheet; `:fast` is local-only.
 
-For setup of the data backend, see [SETUP.md](./docs/SETUP.md). For ongoing operations, see [MAINTENANCE.md](./docs/MAINTENANCE.md).
+For setup of the data backend, see [docs/SETUP.md](./docs/SETUP.md). For ongoing operations (watching the pipeline, debugging failures, admin workflow), see [docs/MAINTENANCE.md](./docs/MAINTENANCE.md).
 
 ## Quality pass before pushing
 
@@ -61,11 +63,11 @@ Single command:
 ```bash
 npm run verify
 ```
-Runs type-check, a fixture-backed build, and WCAG a11y on the built HTML. No network calls, no secrets needed. Takes ~30 seconds.
+Type-check + fixture-backed build + WCAG a11y on the built HTML. No network calls, no secrets. ~30 seconds.
 
 Also useful:
-- `npm run doctor` — infra health check (sheet sharing, MapTiler key, Cloudflare project, deploy hook, PUBLIC_SITE_URL drift). Needs `.env` populated.
-- `npm run build` — same as verify's build step but against the live Google Sheet. Catches "renamed a header" type bugs that fixtures miss.
+- `npm run doctor` — infra health check: sheet sharing, MapTiler key, Cloudflare project, deploy hook, `PUBLIC_SITE_URL` drift. Needs `.env`.
+- `npm run build` — same as verify's build step but against the live Google Sheet. Catches "renamed a column header" bugs that fixtures can't.
 
 ## Repo layout
 
@@ -76,7 +78,7 @@ docs/MAINTENANCE.md    day-to-day: watching the pipeline, failures, admin workfl
 docs/brainstorms/      the WHAT and WHY
 docs/plans/            the HOW
 src/                   the Astro site
-scripts/               Apps Script source, setup & doctor CLIs
+scripts/               Apps Script source, setup + doctor CLIs
 public/fixtures/       sample data so the site builds without secrets
 ```
 
