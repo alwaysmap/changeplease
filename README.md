@@ -6,7 +6,7 @@ A static site that displays a map of **cafes and coffee shops with a social-impa
 
 ## Goals
 
-- Map view of impact cafes, pinned by category (coffee shop / cafe / other), featured ones surfaced first.
+- Map view of impact cafes, pinned by category (coffee shop / cafe / other); featured cafes get a gold star without jumping the distance-sorted list.
 - Per-cafe page at a stable URL, with social-share preview tags baked into the HTML at build time.
 - Metadata beyond what a Google Business listing provides: populations served, hiring model, mission.
 - Public submissions through an embedded Google Form; admin approves before publishing. *(The `/suggest` route is temporarily hidden in the UI while the form flow is rebuilt — route still exists in `src/pages/suggest.astro`.)*

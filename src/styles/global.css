@@ -611,6 +611,12 @@ footer.site {
      .cafe-card__trigger so the trigger button fills the card. The previous
      1.25rem here was legacy from the old full-card-link design and was
      adding ~40px of wasted vertical space per card on tablet. */
+
+  /* Multi-column flow: let an expanded card span two grid rows so two
+     collapsed neighbors can sit beside it instead of leaving a dead
+     column. Desktop (≥900px) swings back to a single column in the
+     sidebar, so this rule only kicks in on tablet/narrow-desktop. */
+  .cafe-card.is-expanded { grid-row: span 2; }
 }
 
 /* === Reduced motion: respect the user's OS preference === */
