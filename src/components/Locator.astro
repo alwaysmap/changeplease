@@ -1314,7 +1314,8 @@ const approved = cafes
     min-height: 40px;
   }
   .locator__controls::-webkit-scrollbar { display: none; }
-  .filter-chips { flex: 0 0 auto; }
+  /* Category chips hidden at every breakpoint — see the primary rule
+     below. Flex slot reservation stays removed. */
   .radius-select { flex: 0 0 auto; }
   /* Anchor toggle — small pill button that flips the distance-reference
      between "you" (aria-pressed=true, accent tint) and "map center"
@@ -1421,13 +1422,12 @@ const approved = cafes
     border: 0;
   }
 
+  /* Category chips exist in the DOM (reducer still wires them up so the
+     default "all three categories on" state stays correct), but are hidden
+     at every breakpoint — the toggles saw too little use to justify space.
+     Delete this rule to bring them back. */
   .filter-chips {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
+    display: none;
   }
   .chip {
     display: inline-flex;
