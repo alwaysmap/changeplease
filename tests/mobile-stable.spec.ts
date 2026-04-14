@@ -113,6 +113,43 @@ test('mobile: popped-to-top card lands with a visible gap below the map', async 
   })).toBeGreaterThanOrEqual(8);
 });
 
+test('mobile: gap above first card is identical on fresh load and after a click', async ({ page }, testInfo) => {
+  mobileOnly(testInfo);
+  await page.goto('/');
+  await waitForMapReady(page);
+
+  const measureGap = () => page.evaluate(() => {
+    const card = document.querySelector('.cafe-list > .cafe-card:not([style*="display: none"])') as HTMLElement | null;
+    const map = document.querySelector('.locator__map') as HTMLElement | null;
+    if (!card || !map) return null;
+    return Math.round(card.getBoundingClientRect().top - map.getBoundingClientRect().bottom);
+  });
+
+  const fresh = await measureGap();
+  expect(fresh).not.toBeNull();
+
+  // Pick a mid-list card and tap it.
+  const targetSlug = await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.cafe-card'))
+      .filter((c) => c.style.display !== 'none');
+    return cards[3]?.dataset.slug ?? null;
+  });
+  await page.locator(`.cafe-card[data-slug="${targetSlug}"] .cafe-card__trigger`).click();
+  await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(1);
+  await expect.poll(async () => page.evaluate(() => {
+    const first = document.querySelector('.cafe-list > .cafe-card:not([style*="display: none"])') as HTMLElement | null;
+    return first?.dataset.slug ?? null;
+  })).toBe(targetSlug);
+  const afterClick = await measureGap();
+
+  // The gap users see above the first card must be the same shape whether
+  // the list is fresh-loaded or has just scrolled a newly-active card to
+  // the top. Earlier, the UA-default 1em ul margin-block lived inside the
+  // sidebar's scroll container, so fresh load had margin+padding but any
+  // scroll ate the margin and snapped the gap smaller.
+  expect(Math.abs(afterClick! - fresh!)).toBeLessThanOrEqual(1);
+});
+
 test('mobile: site header is visible from first paint on refresh', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
   // Fail fast on anything that would render-block the page (render-blocking

@@ -316,6 +316,13 @@ footer.site {
 .cafe-list {
   list-style: none;
   padding: 0;
+  /* Zero the UA default `margin-block: 1em` on <ul>. That margin lives inside
+     the sidebar's scroll container, so on fresh load it added 16px on top of
+     sidebar padding-top — the first card sat 24px below the map. As soon as
+     the user popped any card to the top, the scroll offset ate the ul margin
+     and the gap snapped to 8px. Zeroing it keeps fresh-load and
+     after-scroll identical. */
+  margin: 0;
   display: grid;
   gap: 0.75rem;
   grid-template-columns: 1fr;
