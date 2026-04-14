@@ -158,13 +158,15 @@ test('radius scrim renders a shaded region when a radius is selected', async ({ 
   // Switch to 3 mi. Corner should get darker (scrim covers everything
   // outside the ~3mi circle, and 30,30 is far from center).
   await page.locator('#radius-select').selectOption('3');
-  await page.waitForTimeout(300);
-  const nearCornerAfter = await sample(30, 30);
-  expect(nearCornerAfter).not.toBeNull();
-  // Brightness heuristic: corner should be darker after.
+  // Poll until the scrim has actually darkened the corner, rather than
+  // sleeping a fixed 300ms. Faster on the happy path, more tolerant on slow
+  // CI; fails fast with a clear assertion message if it never darkens.
   const brightnessBefore = nearCornerBefore!.r + nearCornerBefore!.g + nearCornerBefore!.b;
-  const brightnessAfter = nearCornerAfter!.r + nearCornerAfter!.g + nearCornerAfter!.b;
-  expect(brightnessAfter).toBeLessThan(brightnessBefore);
+  await expect.poll(async () => {
+    const s = await sample(30, 30);
+    if (!s) return brightnessBefore;
+    return s.r + s.g + s.b;
+  }, { timeout: 2000 }).toBeLessThan(brightnessBefore);
 });
 
 test('pins outside radius render as a small circle (not a full pin)', async ({ page }) => {
@@ -255,12 +257,11 @@ test('expanded card stays at the top of the list when the map pans', async ({ pa
     el.dispatchEvent(new MouseEvent('mousemove', { ...opts, clientX: r.x + 100, clientY: r.y + 100, button: 0 }));
     el.dispatchEvent(new MouseEvent('mouseup',   { ...opts, clientX: r.x + 100, clientY: r.y + 100, button: 0 }));
   });
-  await page.waitForTimeout(500);
-  const firstAfter = await page.evaluate(() => {
-    const first = document.querySelector('.cafe-list > .cafe-card:not([style*="display: none"])');
-    return first ? (first as HTMLElement).dataset.slug : null;
-  });
-  expect(firstAfter).toBe(expandedSlug);
+  // Poll the first visible card's slug — we expect the expanded card to
+  // remain pinned at the top after the pan-triggered re-sort. Polling
+  // replaces a fixed 500ms sleep: we don't know exactly when moveend →
+  // render settles, so let Playwright keep checking.
+  await expect.poll(firstVisible).toBe(expandedSlug);
 });
 
 test('expanding a card marks its matching pin as active', async ({ page }) => {
