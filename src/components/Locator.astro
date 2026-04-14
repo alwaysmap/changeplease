@@ -1553,77 +1553,82 @@ const approved = cafes
   /* Sidebar list: scrolls inside its column on desktop. */
   .locator__sidebar { min-width: 0; }
 
-  /* Mobile (default): everything stacks. Map is edge-to-edge and sticks to
-     the top of the viewport — once the filter chips scroll off, the map
-     stays pinned while the list scrolls underneath. This matches the Google
-     Maps / Yelp mobile pattern: browsing inventory without losing context. */
-  .locator__layout { display: flex; flex-direction: column; gap: 0.75rem; }
+  /* Mobile/tablet: app-like layout. The whole locator fits in one viewport;
+     only the card list is a scroll container. Header, controls, and map
+     live OUTSIDE that scroller, so no card interaction can move them.
+     This is the partitioning the "rock-solid outer chrome" contract relies
+     on — if a user ever sees a browser scrollbar in the locator page, it
+     belongs to .locator__sidebar, never the document. */
+  .locator { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .locator__layout {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+    /* No layout gap on mobile — the single small gap between map and first
+       card is owned entirely by .locator__sidebar's padding-top. Stacking
+       layout-gap + map margin-bottom + sidebar padding-top previously left
+       ~44px of dead space between the map and the first card. Desktop
+       overrides back to 1rem below. */
+    gap: 0;
+  }
   @media (max-width: 899px) {
-    .locator__map.map-wrap {
-      /* Break out of main's horizontal padding (1rem) for full-bleed width. */
-      margin-inline: -1rem;
-      border-radius: 0;
-      border-left: 0;
-      border-right: 0;
-      position: sticky;
-      /* Offset below the sticky header (--header-h, ~52px). */
-      top: var(--header-h, 52px);
-      /* z-index:10 so absolutely-positioned elements inside cards (e.g.
-         .cafe-card__dist) can't paint above the map as they scroll under.
-         Header is z:20 so it still wins the overlap. */
-      z-index: 10;
-      /* 2px bg stripe + thin shadow: just enough to separate the map from
-         cards scrolling past without any visible dead space. */
-      border-bottom: 2px solid var(--bg);
-      box-shadow: 0 2px 4px -2px rgba(28, 28, 28, 0.12);
-    }
-    /* Sidebar lives below the sticky map in the flex column; give it an
-       explicit low stacking level so the map always wins. Without this,
-       some browsers happily painted absolute descendants (distance badges)
-       on top of the sticky map. */
-    .locator__sidebar {
-      position: relative;
-      z-index: 1;
-    }
-    /* Controls pinned directly under the header on mobile so category +
-       distance filters are always one tap away, not buried above a long
-       scrolling list. Solid background + tight padding keeps the bar small.
-       align-items: center ensures chips, select, and caption share a
-       baseline regardless of individual heights. */
     .locator__controls {
-      position: sticky;
-      top: var(--header-h);
-      z-index: 15; /* between map (10) and header (20) */
       background: var(--bg);
       margin-inline: -1rem;
-      /* Tight vertical padding — the chip row is ~28px tall; 4px either
-         side gives a 36px bar. Previous 0.5rem = 8px produced a ~45px bar
-         that felt too heavy on tablet. */
       padding: 4px 1rem;
       margin-bottom: 0;
       border-bottom: 1px solid var(--border);
       align-items: center;
       min-height: 36px;
+      flex: 0 0 auto;
+      /* Extract from the VT root so card-click crossfades don't sweep the
+         controls bar along with them. Paired with view-transition-name on
+         header.site and .locator__map below. */
+      view-transition-name: locator-controls;
     }
     /* Belt-and-braces against Safari picking up a few pixels of horizontal
        scroll from a descendant's focus outline overshoot. Scoped to narrow
        phones only — at mid-width the previous `overflow: clip` inflated the
-       sticky bar's height in some browsers (regression we caught visually). */
+       bar's height in some browsers (regression we caught visually). */
     @media (max-width: 599px) {
       .locator__controls { overflow: clip; }
     }
-    /* Map starts below the sticky controls row (36px min-height + 1px
-       border = 37px). */
     .locator__map.map-wrap {
-      top: calc(var(--header-h) + 37px);
+      /* Break out of main's horizontal padding (1rem) for full-bleed width. */
+      margin-inline: -1rem;
+      /* Zero the inherited 1rem margin-bottom from .map-wrap — the sidebar's
+         padding-top owns the single gap between map and first card. */
+      margin-bottom: 0;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+      flex: 0 0 auto;
+      border-bottom: 2px solid var(--bg);
+      box-shadow: 0 2px 4px -2px rgba(28, 28, 28, 0.12);
+      /* Paired VT name — see comment on .locator__controls above. */
+      view-transition-name: locator-map;
     }
-    /* When we scroll a card into view (from a pin click or card-to-expand
-       flow), browsers default to landing it at the top edge of the viewport
-       — which on mobile means *under* the sticky header+controls+map.
-       scroll-margin-top tells scrollIntoView how much space to leave. */
-    .cafe-card {
-      scroll-margin-top: calc(var(--header-h) + 37px + 38svh + 1rem);
+    /* The list is the only scroll container on the locator page at narrow
+       widths. flex: 1 takes the remaining space below header + controls +
+       map; min-height: 0 lets it shrink inside the flex parent so
+       overflow-y: auto can actually engage. */
+    .locator__sidebar {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      /* Single owner for the gap between the map's bottom edge and the
+         first card: a small padding-top inside the scroll container. Shows
+         on fresh load AND is preserved by scrollCardToTop (which lands
+         cards at scrollPadding below the scroller top). Previous stack of
+         map.margin-bottom + layout.gap + sidebar.padding-top left ~44px
+         of dead space. 8px is enough to read as "separation" without
+         wasting the vertical the list badly wants. */
+      padding-top: 0.5rem;
+      scroll-padding-top: 0.5rem;
     }
+    /* The card's scroll-margin-top used to compensate for the whole sticky
+       stack when the page itself was the scroller. Now the sidebar is the
+       scroller and the stack lives outside it — zero margin is correct. */
+    .cafe-card { scroll-margin-top: 0; }
   }
 
   @media (min-width: 640px) {
@@ -1679,10 +1684,12 @@ const approved = cafes
       max-height: 100%;
       min-height: 0;
       overflow-y: auto;
-      /* Top padding buffers the select's focus-visible outline (offset 2px)
-         so it isn't clipped by the scroll container's top edge. Bottom
-         padding leaves the last card clear of the sticky fade gradient. */
-      padding: 4px 0.4rem 32px 0;
+      /* Zero top padding so the first card's top aligns exactly with the
+         map canvas top across the grid row. (Earlier 4px buffered the
+         select's focus-visible outline from the scroller's top edge, but
+         the select isn't inside this scroll container anymore — and the
+         misalignment with the map was more visible than any focus clip.) */
+      padding: 0 0.4rem 32px 0;
       /* Always show a subtle scrollbar on desktop so it's obvious the list
          continues below. macOS auto-hides scrollbars by default, which left
          users thinking the 20 visible cards were all there was. */

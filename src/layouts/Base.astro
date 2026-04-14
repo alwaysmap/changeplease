@@ -41,7 +41,25 @@ const image = ogImage ??
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
+    {/* Load the Google Fonts stylesheet non-render-blocking. The previous
+        `<link rel="stylesheet">` held first paint until fonts.googleapis.com
+        responded, which on a cold mobile connection meant the sticky site
+        header (and the rest of the page) rendered blank until the fetch
+        completed — the "header disappears then reappears on refresh" bug.
+        The `media="print"` + `onload` swap pattern lets the browser paint
+        immediately with the system fallback fonts, then upgrades to
+        Source Sans Pro once the stylesheet arrives (font-display: swap
+        handles the font face swap itself). A <noscript> tag keeps the
+        stylesheet load intact for clients without JS. */}
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap" />
+    </noscript>
   </head>
   <body>
     <header class="site">

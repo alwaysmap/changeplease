@@ -39,13 +39,14 @@
 
 /* Scroll-padding-top on the scroll root so any scrollIntoView call (anchor
    jumps, card expansion, etc.) leaves room above the target equal to the
-   sticky header — and on mobile, the sticky controls + map too. We add
-   ~14px extra below the sticky stack: 4px for the map's bottom-border
-   spacer + ~10px breathing room so the first card doesn't butt against
-   the map's visual edge when scrolled-to. */
+   sticky header — and on mobile, the sticky controls + map too. The final
+   1rem mirrors .map-wrap's `margin-bottom: 1rem` — the gap the design
+   intentionally leaves between the map's bottom edge and the first card.
+   Without it, pop-to-top lands the card flush against the map, collapsing
+   the gap that's visible on fresh page load. */
 html { scroll-padding-top: calc(var(--header-h) + 6px); }
 @media (max-width: 899px) {
-  html { scroll-padding-top: calc(var(--header-h) + 37px + 38svh + 6px); }
+  html { scroll-padding-top: calc(var(--header-h) + 37px + 38svh + 1rem); }
 }
 
 * { box-sizing: border-box; }
@@ -72,39 +73,37 @@ html, body {
   overflow-x: clip;
 }
 
-/* On wide screens, the locator page (index) fits exactly one viewport:
-   header + main + footer in a flex column, locator absorbs the remainder.
-   Content-heavy pages (about, cafe detail) have content taller than a
-   viewport — for those, min-height (not height) lets body grow naturally
-   and the footer sits below content.
-   On narrow screens (<900px) this doesn't engage, and the page scrolls
-   naturally as content exceeds the viewport. */
-@media (min-width: 900px) {
-  html, body { min-height: 100vh; }
-  body {
-    display: flex;
-    flex-direction: column;
-  }
-  header.site, footer.site { flex: 0 0 auto; }
-  main {
-    /* flex: 1 1 auto (not 1 0 auto) so main can shrink inside its viewport
-       flex parent. With shrink:0, 50+ list cards pushed main past 100vh and
-       the whole single-viewport contract collapsed — the map grew to ~5000px
-       tall. min-height: 0 below the grow:1 lets the inner grid + sidebar
-       scroll containers actually constrain. */
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* On the locator page specifically, cap the whole document to one viewport
-     so the inner grid has a constrained container to divvy up. Content-heavy
-     pages (about, cafe detail) don't match :has(.locator) and keep their
-     natural grow-past-viewport behavior. */
-  html:has(.locator), body:has(.locator) { height: 100vh; min-height: 0; }
-  body:has(.locator) { overflow: hidden; }
+/* Locator page (index) fits exactly one viewport at every breakpoint:
+   header + main + footer in a flex column, locator absorbs the remainder,
+   the inner card list is the only scroll container. This is the contract
+   behind the partitioning: the browser scrollbar the user sees on the
+   locator page is ALWAYS the sidebar/list's scrollbar, never the page's.
+   No card interaction can shift the header, controls, or map — they live
+   outside the scroll container entirely.
+   Content-heavy pages (about, cafe detail) don't match :has(.locator) and
+   keep their natural grow-past-viewport behavior (body scrolls normally).
+   Uses 100svh instead of 100vh so mobile browser chrome (URL bar) doesn't
+   eat into the layout when it shows. */
+html, body { min-height: 100vh; }
+body {
+  display: flex;
+  flex-direction: column;
 }
+header.site, footer.site { flex: 0 0 auto; }
+main {
+  /* flex: 1 1 auto (not 1 0 auto) so main can shrink inside its viewport
+     flex parent. With shrink:0, 50+ list cards pushed main past 100vh and
+     the whole single-viewport contract collapsed — the map grew to ~5000px
+     tall. min-height: 0 below the grow:1 lets the inner grid + sidebar
+     scroll containers actually constrain. */
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+html:has(.locator), body:has(.locator) { height: 100svh; min-height: 0; }
+body:has(.locator) { overflow: hidden; }
 
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
 h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
@@ -131,6 +130,16 @@ header.site {
   position: sticky;
   top: 0;
   z-index: 20;
+  /* Extract the site header from the document's view-transition root so
+     any VT triggered elsewhere on the page (card expand/collapse reorder,
+     filter changes) animates around a stable header instead of including
+     it in the root snapshot. Without this, a root-level crossfade during
+     a document-height change paints the whole page (header included) at
+     two different sizes through the animation, which reads as the header
+     flickering offscreen and back. view-transition-name turns the header
+     into its own named group whose old/new snapshots sit at identical
+     positions — so the browser renders no visible transition for it. */
+  view-transition-name: site-header;
 }
 header.site h1 {
   margin: 0;
