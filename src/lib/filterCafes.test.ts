@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterCafes, selectFeaturedSlugs, resolveReference } from './filterCafes';
+import { filterCafes, selectFeaturedSlugs, resolveReference, scrollTargetTop, anchorLabel } from './filterCafes';
 import type { CafeCategory } from '../services/types';
 
 // Small fixture — 5 cafes in a predictable grid around Denver, so assertions
@@ -61,6 +61,52 @@ describe('filterCafes', () => {
     const result = filterCafes({ cafes, categories: allCats, radius: 1, reference: origin });
     const a = result.find((r) => r.cafe.slug === 'a');
     expect(a?.meters).toBeCloseTo(0, 1);
+  });
+});
+
+describe('scrollTargetTop', () => {
+  it('returns 0 when card is at scroller top', () => {
+    expect(scrollTargetTop({
+      cardViewportTop: 100, scrollerViewportTop: 100,
+      currentScrollTop: 0, scrollPaddingTop: 0,
+    })).toBe(0);
+  });
+
+  it('accounts for current scroll offset', () => {
+    // Card is 50px below scroller top in viewport, scroller scrolled 200px.
+    // Card's actual position relative to scroller = 200 + 50 = 250.
+    expect(scrollTargetTop({
+      cardViewportTop: 150, scrollerViewportTop: 100,
+      currentScrollTop: 200, scrollPaddingTop: 0,
+    })).toBe(250);
+  });
+
+  it('subtracts scroll-padding-top', () => {
+    expect(scrollTargetTop({
+      cardViewportTop: 400, scrollerViewportTop: 100,
+      currentScrollTop: 0, scrollPaddingTop: 60,
+    })).toBe(240); // 300 - 60
+  });
+
+  it('clamps to 0 when target would be negative', () => {
+    // Padding bigger than card position — can't scroll past the top.
+    expect(scrollTargetTop({
+      cardViewportTop: 120, scrollerViewportTop: 100,
+      currentScrollTop: 0, scrollPaddingTop: 100,
+    })).toBe(0);
+  });
+});
+
+describe('anchorLabel', () => {
+  const loc = { lat: 0, lng: 0 };
+  it('returns "you" when anchored to user and location is known', () => {
+    expect(anchorLabel({ anchorToUser: true, userLocation: loc })).toBe('you');
+  });
+  it('returns "map center" when not anchored to user', () => {
+    expect(anchorLabel({ anchorToUser: false, userLocation: loc })).toBe('map center');
+  });
+  it('returns "map center" when anchored but no user location', () => {
+    expect(anchorLabel({ anchorToUser: true, userLocation: null })).toBe('map center');
   });
 });
 

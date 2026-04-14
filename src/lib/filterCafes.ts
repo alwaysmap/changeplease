@@ -18,6 +18,30 @@ export interface FilteredCafe<C> {
 
 const METERS_PER_MILE = 1609.344;
 
+/** Pure: given a card's position relative to a scroll container, the
+ *  container's current scroll position, and a top-padding, return the
+ *  scrollTop value that puts the card at the padded top of the container.
+ *  Used by both the page-scroll and sidebar-scroll paths in the Locator. */
+export function scrollTargetTop(input: {
+  cardViewportTop: number;
+  scrollerViewportTop: number;
+  currentScrollTop: number;
+  scrollPaddingTop: number;
+}): number {
+  const relative = input.cardViewportTop - input.scrollerViewportTop + input.currentScrollTop;
+  return Math.max(0, relative - input.scrollPaddingTop);
+}
+
+/** Pure: label for the anchor control given the current state. Keeps the
+ *  caption ("within N mi of X") and toggle-button label consistent without
+ *  duplicating the condition. */
+export function anchorLabel(state: {
+  anchorToUser: boolean;
+  userLocation: LatLng | null;
+}): 'you' | 'map center' {
+  return state.anchorToUser && state.userLocation ? 'you' : 'map center';
+}
+
 /** Pure state→reference resolver. The Locator component used to duplicate
  *  this logic in three separate places (list sort, radius scrim, fit-on-
  *  radius), and an anchor-toggle-respecting fix to one didn't reach the

@@ -252,7 +252,16 @@ const approved = cafes
   import { haversineMeters, formatDistance } from '../lib/distance';
   import type { CafeCategory } from '../services/types';
   import { searchCafes } from '../lib/search';
-  import { resolveReference } from '../lib/filterCafes';
+  import {
+    filterCafes,
+    resolveReference,
+    scrollTargetTop,
+    anchorLabel,
+  } from '../lib/filterCafes';
+  import * as mapEffects from '../locator/map-effects';
+  import { radiusScrimFeature } from '../locator/scrim';
+  import { animate, lerpLatLng, type AnimateHandle } from '../locator/animate';
+  import { readFocusFromUrl, writeFocusToUrl } from '../locator/url-sync';
   import '../styles/maplibre.css';
 
   type Cafe = {
@@ -395,14 +404,7 @@ const approved = cafes
       // Auto-locate + ?focus=: don't yank the view from the focused cafe.
       // MapLibre's control already tried to fit to user position; fly back.
       const focused = entries.find((en) => en.cafe.slug === focusSlug);
-      if (focused) {
-        map.flyTo({
-          center: [focused.cafe.lng, focused.cafe.lat],
-          zoom: 15,
-          duration: 500,
-          essential: true,
-        });
-      }
+      if (focused) mapEffects.focusCafe(map, focused.cafe);
     }
     userRequestedLocate = false;
     revealMap();
@@ -468,38 +470,13 @@ const approved = cafes
 
   // Build a polygon with one outer ring (world-sized) and one inner ring
   // (circle around `center` at `radiusMeters`). MapLibre fills the outer
-  // minus the inner — i.e., everything EXCEPT the radius.
-  function radiusScrimFeature(center: { lat: number; lng: number }, radiusMeters: number) {
-    const STEPS = 64;
-    const ring: [number, number][] = [];
-    const latRad = (center.lat * Math.PI) / 180;
-    const dLatPerM = 1 / 111320;
-    const dLngPerM = 1 / (111320 * Math.cos(latRad));
-    for (let i = 0; i <= STEPS; i++) {
-      const a = (i / STEPS) * 2 * Math.PI;
-      ring.push([
-        center.lng + Math.sin(a) * radiusMeters * dLngPerM,
-        center.lat + Math.cos(a) * radiusMeters * dLatPerM,
-      ]);
-    }
-    // Outer ring: the visible world, slightly inset from ±180/±90 to avoid
-    // edge-case antimeridian rendering.
-    const outer: [number, number][] = [
-      [-179.9, -85], [179.9, -85], [179.9, 85], [-179.9, 85], [-179.9, -85],
-    ];
-    return {
-      type: 'Feature' as const,
-      properties: {},
-      geometry: { type: 'Polygon' as const, coordinates: [outer, ring] },
-    };
-  }
-
-  // Animated scrim: when the reference center changes (pan, radius change,
-  // card click), interpolate the circle's center from its last position to
-  // the new target over ~300ms with ease-out. Keeps the visual anchored to
-  // the map without a hard jump.
+  // Animated scrim: when the reference center changes, interpolate the
+  // circle from its last position to the new target so it glides rather
+  // than jumping. Pure geometry in ../locator/scrim.ts; generic tween in
+  // ../locator/animate.ts.
   let scrimCurrent: { lat: number; lng: number } | null = null;
-  let scrimAnim: number | null = null;
+  let scrimHandle: AnimateHandle | null = null;
+  const SCRIM_MS = 300;
 
   function setScrimData(center: { lat: number; lng: number } | null) {
     const src = map.getSource('radius-scrim') as maplibregl.GeoJSONSource | undefined;
@@ -517,42 +494,25 @@ const approved = cafes
   function renderRadiusScrim() {
     if (radius === 'any') {
       scrimCurrent = null;
-      if (scrimAnim !== null) { cancelAnimationFrame(scrimAnim); scrimAnim = null; }
+      scrimHandle?.cancel();
+      scrimHandle = null;
       setScrimData(null);
       return;
     }
     const target = referenceCenter();
     if (!scrimCurrent) {
-      // First render with a radius: no animation, just place.
       scrimCurrent = { ...target };
       setScrimData(scrimCurrent);
       return;
     }
-    animateScrim(scrimCurrent, target);
-  }
-
-  function animateScrim(from: { lat: number; lng: number }, to: { lat: number; lng: number }) {
-    if (scrimAnim !== null) cancelAnimationFrame(scrimAnim);
-    const start = performance.now();
-    const duration = 300;
-    // Ease-out cubic: fast start, gentle landing. Matches MapLibre's default.
-    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const k = ease(t);
-      const current = {
-        lat: from.lat + (to.lat - from.lat) * k,
-        lng: from.lng + (to.lng - from.lng) * k,
-      };
-      scrimCurrent = current;
-      setScrimData(current);
-      if (t < 1) {
-        scrimAnim = requestAnimationFrame(step);
-      } else {
-        scrimAnim = null;
-      }
-    };
-    scrimAnim = requestAnimationFrame(step);
+    scrimHandle?.cancel();
+    scrimHandle = animate({
+      from: scrimCurrent,
+      to: target,
+      ms: SCRIM_MS,
+      lerp: lerpLatLng,
+      onTick: (c) => { scrimCurrent = c; setScrimData(c); },
+    });
   }
 
   function escapeHtml(s: string): string {
@@ -692,10 +652,6 @@ const approved = cafes
   let radius: Radius = 'any';
   const METERS_PER_MILE = 1609.344;
 
-  function withinRadius(meters: number): boolean {
-    return radius === 'any' || meters <= (radius as number) * METERS_PER_MILE;
-  }
-
   // Caption only rendered when a radius is active. Format: "within N mi of
   // you" when geolocation is granted, "within N mi of map center" otherwise.
   // When radius is 'any', caption is empty (hidden via :empty { display:none }).
@@ -705,9 +661,7 @@ const approved = cafes
       captionEl.textContent = '';
       return;
     }
-    const usingUser = userLocation !== null && anchorToUser;
-    const anchor = usingUser ? 'you' : 'map center';
-    captionEl.textContent = `within ${radius} mi of ${anchor}`;
+    captionEl.textContent = `within ${radius} mi of ${anchorLabel({ anchorToUser, userLocation })}`;
   }
 
   // When the map is animating (programmatic pan from expandCard), sort the
@@ -758,17 +712,15 @@ const approved = cafes
 
     if (!listEl) return;
 
-    // Distance-first filtering: compute distances, then keep cafes that pass
-    // both the category filter and the radius filter.
-    const visible = cafes
-      .filter((c) => activeCats.has(c.category))
-      .map((c) => ({ cafe: c, meters: haversineMeters(c, reference) }))
-      .filter(({ meters }) => withinRadius(meters));
-    // Featured cafes float to the top; everyone else sorted by distance
-    // Sort by distance only. Featured status is visual (gold star), not
-    // a sort priority — a featured cafe 10 mi away shouldn't outrank a
-    // non-featured one 0.3 mi away.
-    visible.sort((a, b) => a.meters - b.meters);
+    // Category + radius filter + distance sort, via the pure library
+    // function (unit-tested). Sort is strict distance-ascending; featured
+    // status is a visual-only treatment and does not affect order.
+    const visible = filterCafes({
+      cafes,
+      categories: activeCats,
+      radius,
+      reference,
+    });
 
     const visibleSlugs = new Set(visible.map((v) => v.cafe.slug));
     const allCards = Array.from(listEl.children) as HTMLLIElement[];
@@ -941,21 +893,11 @@ const approved = cafes
   refreshExpandedCardHeight();
   window.addEventListener('resize', refreshExpandedCardHeight);
 
-  // Reflect selected-cafe in the URL's ?focus= param so links to the page
-  // always mirror the current selection (shareable, browser-back friendly).
-  // Uses replaceState so every click doesn't clutter history.
-  function syncFocusParam(slug: string | null) {
-    const url = new URL(window.location.href);
-    if (slug) url.searchParams.set('focus', slug);
-    else url.searchParams.delete('focus');
-    window.history.replaceState(null, '', url.toString());
-  }
-
   function collapseCard(card: HTMLLIElement | null) {
     if (!card) return;
     card.classList.remove('is-expanded');
     card.style.viewTransitionName = '';
-    syncFocusParam(null);
+    writeFocusToUrl(null);
     const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
     const expando = card.querySelector<HTMLElement>('.cafe-card__expando');
     trigger?.setAttribute('aria-expanded', 'false');
@@ -971,7 +913,7 @@ const approved = cafes
   function expandCard(card: HTMLLIElement, entry: MarkerEntry, opts: { scroll?: boolean; skipPan?: boolean } = {}) {
     if (expandedCard && expandedCard !== card) collapseCard(expandedCard);
     card.classList.add('is-expanded');
-    syncFocusParam(entry.cafe.slug);
+    writeFocusToUrl(entry.cafe.slug);
     // Only the selected card gets a view-transition-name — it's the only
     // element we want to animate between positions. Other cards just
     // reposition via layout and fade their content back in after.
@@ -995,7 +937,7 @@ const approved = cafes
     // at which point map.getCenter() will return the same coords anyway.
     pendingReference = { lat: entry.cafe.lat, lng: entry.cafe.lng };
     if (!opts.skipPan) {
-      map.panTo([entry.cafe.lng, entry.cafe.lat], { duration: 600, essential: true });
+      mapEffects.panToCafe(map, entry.cafe);
     }
     map.once('moveend', () => { pendingReference = null; });
     openPopup(entry, false);
@@ -1026,22 +968,24 @@ const approved = cafes
     // rather than relying on instanceof (a previous version of this code
     // mistakenly used the sidebar branch for documentElement, scrolling
     // by the wrong amount on tablet/mobile).
+    // Same math applies whether the scroller is the page or a sidebar —
+    // scrollTargetTop (pure, tested) handles both uniformly.
+    const cardRect = card.getBoundingClientRect();
     const isPageScroll = container === document.documentElement || container === document.scrollingElement;
+    const scrollerTop = isPageScroll ? 0 : container.getBoundingClientRect().top;
+    const currentScrollTop = isPageScroll ? window.scrollY : container.scrollTop;
+    const padSource = isPageScroll ? document.documentElement : container;
+    const pad = parseFloat(getComputedStyle(padSource).scrollPaddingTop) || 0;
+    const target = scrollTargetTop({
+      cardViewportTop: cardRect.top,
+      scrollerViewportTop: scrollerTop,
+      currentScrollTop,
+      scrollPaddingTop: pad,
+    });
     if (isPageScroll) {
-      // Page scroll: getBoundingClientRect + current scroll + scroll-padding.
-      const rect = card.getBoundingClientRect();
-      const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-      const target = window.scrollY + rect.top - pad;
       window.scrollTo({ top: target, behavior: 'auto' });
-    } else if (container instanceof HTMLElement) {
-      // Sidebar (or other inner-scroller) case: offsetTop isn't reliable
-      // because offsetParent may differ — compute card's top relative to
-      // the container via bounding rects.
-      const cardRect = card.getBoundingClientRect();
-      const containerRect = container.getBoundingClientRect();
-      const relativeTop = cardRect.top - containerRect.top + container.scrollTop;
-      const pad = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
-      container.scrollTo({ top: relativeTop - pad, behavior: 'auto' });
+    } else {
+      container.scrollTo({ top: target, behavior: 'auto' });
     }
   }
 
@@ -1072,12 +1016,7 @@ const approved = cafes
       const zoomBtn = card.querySelector<HTMLButtonElement>('[data-card-zoom]');
       zoomBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        map.flyTo({
-          center: [entry.cafe.lng, entry.cafe.lat],
-          zoom: 15,
-          duration: 700,
-          essential: true,
-        });
+        mapEffects.focusCafe(map, entry.cafe);
       });
 
       // No hover-opens popup — only explicit click on a pin or card does.
@@ -1266,81 +1205,23 @@ const approved = cafes
   // Does NOT update refCenter — the reference point doesn't change when
   // we zoom to a radius around it; only the visual framing does.
   function fitMapToRadius(miles: number) {
-    const ref = referenceCenter();
-    const meters = miles * METERS_PER_MILE * 1.15;
-    const dLat = meters / 111320;
-    const dLng = meters / (111320 * Math.cos((ref.lat * Math.PI) / 180));
-    const bounds = new maplibregl.LngLatBounds(
-      [ref.lng - dLng, ref.lat - dLat],
-      [ref.lng + dLng, ref.lat + dLat],
-    );
-    map.fitBounds(bounds, {
-      padding: { top: 90, bottom: 60, left: 60, right: 90 },
-      duration: 600,
-    });
+    mapEffects.frameRadius(map, maplibregl, referenceCenter(), miles, METERS_PER_MILE);
   }
 
-  // ---- Geolocation framing ----
-  // The "you are here" dot is rendered by maplibregl.GeolocateControl
-  // automatically — we no longer manage our own user marker.
   function frameUserAndNearest(lat: number, lng: number, n = 3, animate = true) {
-    if (cafes.length === 0) {
-      map.flyTo({ center: [lng, lat], zoom: 13, duration: 600 });
-      return;
-    }
+    // Cheap squared-degree sort for "near" — fine for picking top-N from a
+    // small list; we don't need haversine accuracy here.
     const sorted = [...cafes].sort((a, b) => {
       const da = (a.lat - lat) ** 2 + (a.lng - lng) ** 2;
       const db = (b.lat - lat) ** 2 + (b.lng - lng) ** 2;
       return da - db;
     });
     const nearest = sorted.slice(0, Math.min(n, sorted.length));
-    // Only fit the cafes (not the user dot). Including the user pulls the
-    // frame off-balance when user is far from any cafe, and — at small n —
-    // the nearest pin landed flush against the viewport edge and got visually
-    // clipped. padding keeps pins comfortably clear of map edges + the
-    // navigation + geolocate controls in the top-right.
-    const bounds = new maplibregl.LngLatBounds(
-      [nearest[0].lng, nearest[0].lat],
-      [nearest[0].lng, nearest[0].lat],
-    );
-    for (const c of nearest) bounds.extend([c.lng, c.lat]);
-    bounds.extend([lng, lat]);
-    map.fitBounds(bounds, {
-      padding: { top: 110, bottom: 80, left: 80, right: 110 },
-      maxZoom: 13,
-      // animate:false = instant jump (no 700ms flyTo). Used on initial load
-      // when we've already hidden the map until geolocation resolves, so
-      // the first paint the user sees is already the correct frame.
-      duration: animate ? 700 : 0,
-      animate,
-    });
+    mapEffects.frameUserAndNearest(map, maplibregl, lat, lng, nearest, animate);
   }
 
-  // Fallback when geolocation is unavailable/denied: show the whole dataset
-  // so a first-time visitor sees everything we have at a glance. If there's
-  // only one cafe, center on it at a reasonable zoom.
   function frameAllCafes(animate = true) {
-    if (cafes.length === 0) return;
-    if (cafes.length === 1) {
-      map.flyTo({
-        center: [cafes[0].lng, cafes[0].lat],
-        zoom: 12,
-        duration: animate ? 700 : 0,
-        animate,
-      });
-      return;
-    }
-    const bounds = new maplibregl.LngLatBounds(
-      [cafes[0].lng, cafes[0].lat],
-      [cafes[0].lng, cafes[0].lat],
-    );
-    for (const c of cafes) bounds.extend([c.lng, c.lat]);
-    map.fitBounds(bounds, {
-      padding: { top: 90, bottom: 60, left: 60, right: 90 },
-      maxZoom: 12,
-      duration: animate ? 700 : 0,
-      animate,
-    });
+    mapEffects.frameAll(map, maplibregl, cafes, animate);
   }
 
   // Trigger the GeolocateControl programmatically. Works the same as the
@@ -1358,9 +1239,7 @@ const approved = cafes
   function focusOnSlug(slug: string): boolean {
     const entry = entries.find((e) => e.cafe.slug === slug);
     if (!entry) return false;
-    // Match the zoom-button behavior on the selected card: fly to zoom 15
-    // centered on the cafe over 700ms. Same feel as clicking the zoom icon.
-    map.flyTo({ center: [entry.cafe.lng, entry.cafe.lat], zoom: 15, duration: 700, essential: true });
+    mapEffects.focusCafe(map, entry.cafe);
     // Mirror what a click does: expand the matching card, activate the pin,
     // scroll the list to put it at the top. Fall back to popup-only if the
     // card isn't in the list (e.g. category filter excludes it).
@@ -1386,7 +1265,7 @@ const approved = cafes
   // The .map-wrap--loading class is applied SSR (in the markup above) so
   // the map is never visible before it's been framed correctly. Every
   // initial-positioning path below MUST call revealMap() once it's done.
-  const focusSlug = new URLSearchParams(window.location.search).get('focus');
+  const focusSlug = readFocusFromUrl();
   if (focusSlug && focusOnSlug(focusSlug)) {
     // flyTo is animated; wait for the moveend to reveal so the user doesn't
     // see the pre-focus state flash.
@@ -1596,7 +1475,7 @@ const approved = cafes
     margin: 0 0 0.5rem;
     align-items: center;
   }
-  .sort-toggle, .radius-select {
+  .radius-select {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -1654,14 +1533,6 @@ const approved = cafes
   }
   .cafe-count:empty { display: none; }
 
-  .locator__meta {
-    color: var(--muted);
-    font-size: 0.85rem;
-    margin: 0.25rem 0 0.75rem;
-  }
-
-  .cafe-card__pills { margin-top: 0.2rem; }
-
   /* Distance badge in the top-right of each card. */
   :global(.cafe-card__dist) {
     /* Inline with the name on line 1, right-aligned via margin-left:auto in
@@ -1686,11 +1557,6 @@ const approved = cafes
 
   /* Sidebar list: scrolls inside its column on desktop. */
   .locator__sidebar { min-width: 0; }
-  .locator__meta {
-    color: var(--muted);
-    font-size: 0.85rem;
-    margin: 0.25rem 0 0.6rem;
-  }
 
   /* Mobile (default): everything stacks. Map is edge-to-edge and sticks to
      the top of the viewport — once the filter chips scroll off, the map

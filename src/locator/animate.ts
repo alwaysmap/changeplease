@@ -1,0 +1,41 @@
+/** Generic rAF-driven tween. Returns a handle so callers can cancel a
+ *  running animation before starting a new one. `onTick` receives the
+ *  interpolated value per frame; `onDone` fires after the final tick. */
+export interface AnimateHandle {
+  cancel(): void;
+}
+
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+export function animate<T>(opts: {
+  from: T;
+  to: T;
+  ms: number;
+  lerp: (from: T, to: T, k: number) => T;
+  onTick: (value: T) => void;
+  ease?: (t: number) => number;
+}): AnimateHandle {
+  const ease = opts.ease ?? easeOutCubic;
+  const start = performance.now();
+  let raf = 0;
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / opts.ms);
+    const value = opts.lerp(opts.from, opts.to, ease(t));
+    opts.onTick(value);
+    if (t < 1) raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+  return { cancel: () => cancelAnimationFrame(raf) };
+}
+
+/** LatLng lerp helper — the common case for map-related animations. */
+export function lerpLatLng(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+  k: number,
+): { lat: number; lng: number } {
+  return {
+    lat: a.lat + (b.lat - a.lat) * k,
+    lng: a.lng + (b.lng - a.lng) * k,
+  };
+}
