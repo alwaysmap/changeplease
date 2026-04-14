@@ -18,6 +18,20 @@ export interface FilteredCafe<C> {
 
 const METERS_PER_MILE = 1609.344;
 
+/** Pure state→reference resolver. The Locator component used to duplicate
+ *  this logic in three separate places (list sort, radius scrim, fit-on-
+ *  radius), and an anchor-toggle-respecting fix to one didn't reach the
+ *  others — a classic shared-state inconsistency bug. Single source here,
+ *  used by all call sites, unit-testable without a browser. */
+export function resolveReference(state: {
+  anchorToUser: boolean;
+  userLocation: LatLng | null;
+  mapCenter: LatLng;
+}): LatLng {
+  if (state.anchorToUser && state.userLocation) return state.userLocation;
+  return state.mapCenter;
+}
+
 /** Pure function: filter by category + radius, sort featured-first then by
  *  ascending distance from `reference`. No DOM, no map — easy to unit-test. */
 export function filterCafes<C extends { category: CafeCategory; lat: number; lng: number; featured?: boolean }>(

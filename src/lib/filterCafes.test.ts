@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterCafes, selectFeaturedSlugs } from './filterCafes';
+import { filterCafes, selectFeaturedSlugs, resolveReference } from './filterCafes';
 import type { CafeCategory } from '../services/types';
 
 // Small fixture — 5 cafes in a predictable grid around Denver, so assertions
@@ -61,6 +61,27 @@ describe('filterCafes', () => {
     const result = filterCafes({ cafes, categories: allCats, radius: 1, reference: origin });
     const a = result.find((r) => r.cafe.slug === 'a');
     expect(a?.meters).toBeCloseTo(0, 1);
+  });
+});
+
+describe('resolveReference', () => {
+  const user = { lat: 39.75, lng: -104.99 };
+  const map = { lat: 40.0, lng: -105.1 };
+
+  it('returns user location when anchored and available', () => {
+    expect(resolveReference({ anchorToUser: true, userLocation: user, mapCenter: map })).toEqual(user);
+  });
+
+  it('returns map center when not anchored to user, even if user location is known', () => {
+    expect(resolveReference({ anchorToUser: false, userLocation: user, mapCenter: map })).toEqual(map);
+  });
+
+  it('falls back to map center when anchored to user but no user location yet', () => {
+    expect(resolveReference({ anchorToUser: true, userLocation: null, mapCenter: map })).toEqual(map);
+  });
+
+  it('returns map center when neither anchored nor located', () => {
+    expect(resolveReference({ anchorToUser: false, userLocation: null, mapCenter: map })).toEqual(map);
   });
 });
 

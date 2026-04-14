@@ -71,6 +71,26 @@ const approved = cafes
         <option value="any" selected>Any</option>
       </select>
     </label>
+    <button
+      type="button"
+      id="anchor-toggle"
+      class="anchor-toggle"
+      data-testid="anchor-toggle"
+      aria-pressed="true"
+      title="Measure distances from your location (click to toggle to map center)"
+      hidden
+    >
+      <svg class="anchor-toggle__icon anchor-toggle__icon--you" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="8" cy="5.5" r="2.5"/>
+        <path d="M3 13.5a5 5 0 0 1 10 0"/>
+      </svg>
+      <svg class="anchor-toggle__icon anchor-toggle__icon--map" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+        <path d="M8 1.5c-2.5 0-4.5 2-4.5 4.5 0 3.5 4.5 8.5 4.5 8.5s4.5-5 4.5-8.5c0-2.5-2-4.5-4.5-4.5z"/>
+        <circle cx="8" cy="6" r="1.5"/>
+      </svg>
+      <span class="anchor-toggle__label" data-label="you">of you</span>
+      <span class="anchor-toggle__label" data-label="map" hidden>of map center</span>
+    </button>
     <div class="cafe-search" role="search">
       <input
         id="cafe-search-input"
@@ -232,6 +252,7 @@ const approved = cafes
   import { haversineMeters, formatDistance } from '../lib/distance';
   import type { CafeCategory } from '../services/types';
   import { searchCafes } from '../lib/search';
+  import { resolveReference } from '../lib/filterCafes';
   import '../styles/maplibre.css';
 
   type Cafe = {
@@ -311,6 +332,24 @@ const approved = cafes
 
   let userMarker: maplibregl.Marker | null = null;
   let userLocation: { lat: number; lng: number } | null = null;
+  // When true, distances are measured from the user's location (if available).
+  // When false, map center is used regardless. Toggle surfaces only after
+  // geolocation succeeds — without a location, there's no choice to make.
+  let anchorToUser = true;
+
+  // Wraps the pure `resolveReference` from src/lib/filterCafes.ts with the
+  // live map-center read. All three call sites (list sort, radius scrim,
+  // fit-on-radius) go through this — previously they each had a local
+  // `userLocation ?? mapCenter` and missed the anchor toggle, leaving
+  // filter + scrim out of sync. Unit-tested.
+  function referenceCenter(): { lat: number; lng: number } {
+    const c = map.getCenter();
+    return resolveReference({
+      anchorToUser,
+      userLocation,
+      mapCenter: { lat: c.lat, lng: c.lng },
+    });
+  }
   function setUserDot(lat: number, lng: number) {
     userLocation = { lat, lng };
     if (userMarker) userMarker.remove();
@@ -345,6 +384,10 @@ const approved = cafes
 
   geolocate.on('geolocate', (e: GeolocationPosition) => {
     setUserDot(e.coords.latitude, e.coords.longitude);
+    // Reveal the anchor toggle now that the user has a location to toggle
+    // with. Default state: anchored TO user (pressed).
+    const toggleBtn = document.getElementById('anchor-toggle') as HTMLButtonElement | null;
+    if (toggleBtn) toggleBtn.hidden = false;
     const keepFocused = focusSlug && !userRequestedLocate;
     if (!keepFocused) {
       frameUserAndNearest(e.coords.latitude, e.coords.longitude, 3, initialFramed);
@@ -478,8 +521,7 @@ const approved = cafes
       setScrimData(null);
       return;
     }
-    const c = map.getCenter();
-    const target = userLocation ?? { lat: c.lat, lng: c.lng };
+    const target = referenceCenter();
     if (!scrimCurrent) {
       // First render with a radius: no animation, just place.
       scrimCurrent = { ...target };
@@ -663,7 +705,8 @@ const approved = cafes
       captionEl.textContent = '';
       return;
     }
-    const anchor = userLocation ? 'you' : 'map center';
+    const usingUser = userLocation !== null && anchorToUser;
+    const anchor = usingUser ? 'you' : 'map center';
     captionEl.textContent = `within ${radius} mi of ${anchor}`;
   }
 
@@ -699,10 +742,7 @@ const approved = cafes
     // Distance reference: user's geolocated position if set, else the map's
     // current center. Read fresh each render so pan/zoom/programmatic
     // moves all reflect accurately — MapLibre keeps getCenter() current.
-    const reference = userLocation ?? pendingReference ?? (() => {
-      const c = map.getCenter();
-      return { lat: c.lat, lng: c.lng };
-    })();
+    const reference = pendingReference ?? referenceCenter();
 
     // Marker visibility: category filter hides the marker entirely.
     // Radius filter DIMS markers outside the circle rather than hiding them —
@@ -1070,6 +1110,28 @@ const approved = cafes
     render();
   });
 
+  // ---- Anchor toggle ----
+  // Flips the distance anchor between "you" and "map center". Only visible
+  // after geolocate success (nothing to toggle without a user location).
+  const anchorBtn = document.getElementById('anchor-toggle') as HTMLButtonElement | null;
+  anchorBtn?.addEventListener('click', () => {
+    anchorToUser = !anchorToUser;
+    anchorBtn.setAttribute('aria-pressed', anchorToUser ? 'true' : 'false');
+    anchorBtn.title = anchorToUser
+      ? 'Measure distances from your location (click to toggle to map center)'
+      : 'Measure distances from map center (click to toggle to your location)';
+    const youLabel = anchorBtn.querySelector<HTMLElement>('[data-label="you"]');
+    const mapLabel = anchorBtn.querySelector<HTMLElement>('[data-label="map"]');
+    const youIcon = anchorBtn.querySelector<HTMLElement>('.anchor-toggle__icon--you');
+    const mapIcon = anchorBtn.querySelector<HTMLElement>('.anchor-toggle__icon--map');
+    if (youLabel) youLabel.hidden = !anchorToUser;
+    if (mapLabel) mapLabel.hidden = anchorToUser;
+    if (youIcon) youIcon.style.display = anchorToUser ? '' : 'none';
+    if (mapIcon) mapIcon.style.display = anchorToUser ? 'none' : '';
+    updateCaption();
+    render();
+  });
+
   // ---- Search ----
   const searchInput = document.getElementById('cafe-search-input') as HTMLInputElement | null;
   const searchResults = document.getElementById('cafe-search-results') as HTMLUListElement | null;
@@ -1204,8 +1266,7 @@ const approved = cafes
   // Does NOT update refCenter — the reference point doesn't change when
   // we zoom to a radius around it; only the visual framing does.
   function fitMapToRadius(miles: number) {
-    const mapCenter = map.getCenter();
-    const ref = userLocation ?? { lat: mapCenter.lat, lng: mapCenter.lng };
+    const ref = referenceCenter();
     const meters = miles * METERS_PER_MILE * 1.15;
     const dLat = meters / 111320;
     const dLng = meters / (111320 * Math.cos((ref.lat * Math.PI) / 180));
@@ -1381,6 +1442,37 @@ const approved = cafes
   .locator__controls::-webkit-scrollbar { display: none; }
   .filter-chips { flex: 0 0 auto; }
   .radius-select { flex: 0 0 auto; }
+  /* Anchor toggle — small pill button that flips the distance-reference
+     between "you" (aria-pressed=true, accent tint) and "map center"
+     (neutral). Same visual weight as the radius select + chips. Hidden by
+     default; revealed only once a user location is acquired. */
+  .anchor-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.55rem;
+    font: inherit;
+    font-size: 0.78rem;
+    min-height: 28px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg);
+    cursor: pointer;
+    line-height: 1;
+  }
+  .anchor-toggle[hidden] { display: none; }
+  .anchor-toggle[aria-pressed="true"] {
+    background: hsl(var(--accent-h) var(--accent-s) 92%);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .anchor-toggle:hover { border-color: var(--accent); }
+  .anchor-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   /* Search input + dropdown. Positioned relatively inside the controls bar
      so the absolutely-positioned result list anchors below the input. */
   .cafe-search {

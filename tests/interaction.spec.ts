@@ -330,6 +330,36 @@ test('clicking a pin outside the active radius lifts radius to Any', async ({ pa
   await expect(page.locator('#radius-select')).toHaveValue('any');
 });
 
+test('anchor toggle hidden when geolocation not granted', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-testid="anchor-toggle"]')).toBeHidden();
+});
+
+test('anchor toggle appears after geolocation succeeds', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 39.75, longitude: -104.99 });
+  await page.goto('/');
+  await waitForMapReady(page);
+  // Click the map's built-in geolocate button to acquire position.
+  await page.locator('.maplibregl-ctrl-geolocate').click();
+  await expect(page.locator('[data-testid="anchor-toggle"]')).toBeVisible();
+});
+
+test('anchor toggle switches caption between you and map center', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 39.75, longitude: -104.99 });
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('.maplibregl-ctrl-geolocate').click();
+  await page.locator('#radius-select').selectOption('3');
+  // Initially anchored to user.
+  await expect(page.locator('#sort-caption')).toContainText(/of you/i);
+  await page.locator('[data-testid="anchor-toggle"]').click();
+  await expect(page.locator('#sort-caption')).toContainText(/map center/i);
+});
+
+
 test('typing in search shows matching results', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
