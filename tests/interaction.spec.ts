@@ -360,6 +360,59 @@ test('anchor toggle switches caption between you and map center', async ({ page,
   await expect(page.locator('#sort-caption')).toContainText(/map center/i);
 });
 
+// Asymmetric reframe contract:
+// - Toggling anchor → you reframes the map like a fresh geolocate so
+//   the user sees their location pinned in context.
+// - Toggling anchor → map center leaves the viewport untouched; only
+//   the distance sort recomputes.
+test('anchor toggle → you reframes the map; → map center leaves it put', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 39.75, longitude: -104.99 });
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('.maplibregl-ctrl-geolocate').click();
+  await expect(page.locator('[data-testid="anchor-toggle"]')).toBeVisible();
+  await page.locator('#radius-select').selectOption('3');
+
+  const getCenter = () => page.evaluate(() => {
+    const m = (window as unknown as { __locatorMap?: { getCenter: () => { lat: number; lng: number } } }).__locatorMap;
+    if (!m) return null;
+    const c = m.getCenter();
+    return { lat: c.lat, lng: c.lng };
+  });
+
+  // Pan the map via its public API to a center clearly offset from the
+  // user's geolocation, then flip the anchor to map-center so the next
+  // user-anchor toggle is the reframe we want to test.
+  await page.evaluate(() => {
+    const m = (window as unknown as { __locatorMap?: { jumpTo: (opts: { center: [number, number] }) => void } }).__locatorMap;
+    m?.jumpTo({ center: [-105.5, 40.2] });
+  });
+  await page.locator('[data-testid="anchor-toggle"]').click();
+  await expect(page.locator('#sort-caption')).toContainText(/map center/i);
+  const offsetCenter = await getCenter();
+  expect(offsetCenter).not.toBeNull();
+
+  // map center → you: map must move back toward user (39.75, -104.99).
+  await page.locator('[data-testid="anchor-toggle"]').click();
+  await expect(page.locator('#sort-caption')).toContainText(/of you/i);
+  await expect.poll(async () => {
+    const c = await getCenter();
+    if (!c) return 0;
+    return Math.hypot(c.lat - 39.75, c.lng - (-104.99));
+  }, { timeout: 2000 }).toBeLessThan(0.1);
+
+  // you → map center: snapshot now, assert no movement after the click.
+  const beforeBack = await getCenter();
+  await page.locator('[data-testid="anchor-toggle"]').click();
+  await expect(page.locator('#sort-caption')).toContainText(/map center/i);
+  await page.waitForTimeout(400);
+  const afterBack = await getCenter();
+  // Movements of < ~1e-5 degrees (~1m) count as "didn't move".
+  expect(Math.abs(afterBack!.lat - beforeBack!.lat)).toBeLessThan(1e-5);
+  expect(Math.abs(afterBack!.lng - beforeBack!.lng)).toBeLessThan(1e-5);
+});
+
 
 test('typing in search shows matching results', async ({ page }) => {
   await page.goto('/');

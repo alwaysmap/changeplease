@@ -41,6 +41,11 @@ const image = ogImage ??
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    {/* Open up DNS + TLS to the tile server early so the first vector
+        tile (~300ms cold) starts transferring as soon as the map JS has
+        parsed. Without this the handshake happens serially after the
+        maplibre bundle loads. */}
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     {/* Load the Google Fonts stylesheet non-render-blocking. The previous
         `<link rel="stylesheet">` held first paint until fonts.googleapis.com
         responded, which on a cold mobile connection meant the sticky site

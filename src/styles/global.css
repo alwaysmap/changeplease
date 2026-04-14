@@ -177,7 +177,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 1rem 1rem 2rem; }
    `header.height`, and the first scroll appears to shove the bar 16-24px
    up "behind" the header. Zero top padding keeps the stuck position === the
    in-flow position, so no jump. */
-main:has(.locator) { padding-top: 0; }
+main:has(.locator) { padding-top: 0; padding-bottom: 0; }
 
 /* Locator page is map-centric — give it more horizontal room than the
    content pages (about, cafe detail) so the map isn't cramped on wide
@@ -197,6 +197,27 @@ footer.site {
   color: var(--muted);
   font-size: 0.85rem;
   margin-top: 3rem;
+}
+/* On the locator page the footer is a fixed-size flex child — its
+   margin-top would otherwise push main (and the scrollable card list)
+   upward, leaving a huge dead band between the list and the footer.
+   Tighter padding too so the locator's scrollable area gets every
+   pixel it can. Content-heavy pages keep the generous spacing. */
+body:has(.locator) footer.site {
+  margin-top: 0;
+  padding: 0.5rem 1rem;
+}
+/* On mobile/tablet, shrink the locator-page footer to a minimal strip —
+   just enough to keep a visual page boundary without eating clickable
+   list space. Smaller font, zero vertical padding, tight line-height.
+   Adds ~18px of chrome instead of ~50px. */
+@media (max-width: 899px) {
+  body:has(.locator) footer.site {
+    padding: 2px 1rem;
+    font-size: 0.7rem;
+    line-height: 1.3;
+  }
+  body:has(.locator) footer.site p { margin: 0; }
 }
 
 /* === Buttons: meet 44px minimum tap height on mobile === */

@@ -4,7 +4,13 @@
 
 /* === Pin (custom DOM marker we attach to MapLibre via Marker({element})) === */
 .cafe-pin {
-  position: relative;
+  /* Deliberately NOT `position: relative`. MapLibre sets `position:
+     absolute` on marker elements — the library positions them via
+     inline `transform: translate(Xpx, Ypx)` on an absolutely-positioned
+     node. Override it to `relative` and every marker takes flow space
+     instead, pushing .maplibregl-canvas-container from ~600px to ~3000px
+     tall and stacking pins vertically in normal flow (visible as a
+     column that doesn't match the map's geographic projection). */
   /* 48x60 (not 44x56) so the white 2.5-wide stroke around the pin body has
      room inside the SVG rect on every side. See buildPin() — the viewBox
      is inset by 2px everywhere and the Marker is offset -2 to re-align

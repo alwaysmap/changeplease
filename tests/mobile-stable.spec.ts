@@ -150,6 +150,125 @@ test('mobile: gap above first card is identical on fresh load and after a click'
   expect(Math.abs(afterClick! - fresh!)).toBeLessThanOrEqual(1);
 });
 
+test('landscape phone: first card is clickable even with a short viewport', async ({ page, browser }, testInfo) => {
+  mobileOnly(testInfo);
+  // Landscape phone (844 × 390) is the tightest real-device case. The
+  // user contract: we can't guarantee the first card is fully visible,
+  // but we must guarantee at least a 44×44 tap target is visible so the
+  // user can open it. Earlier, header + controls + map + footer left
+  // under a full card's worth of room for the list.
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await waitForMapReady(p);
+  const m = await p.evaluate(() => {
+    const first = document.querySelector('.cafe-list > .cafe-card:not([style*="display: none"])') as HTMLElement | null;
+    if (!first) return null;
+    const r = first.getBoundingClientRect();
+    return {
+      top: r.top,
+      height: r.height,
+      visibleHeight: Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0)),
+    };
+  });
+  await ctx.close();
+  expect(m).not.toBeNull();
+  // WCAG 2.5.5 tap target minimum: 44px square.
+  expect(m!.visibleHeight).toBeGreaterThanOrEqual(44);
+});
+
+test('mobile: card list fills all available space between map and footer', async ({ page }, testInfo) => {
+  mobileOnly(testInfo);
+  await page.goto('/');
+  await waitForMapReady(page);
+  // The list is the scroll container; the footer is compact (see
+  // global.css: padding: 2px on mobile) but visible. The sidebar's bottom
+  // must sit right against the footer's top — no dead band. Earlier,
+  // footer.margin-top (3rem) + main.padding-bottom (2rem) stole ~80px
+  // and cut off the bottom of any card sitting at the scrollport end.
+  const m = await page.evaluate(() => {
+    const sidebar = document.querySelector('.locator__sidebar') as HTMLElement | null;
+    const footer = document.querySelector('footer.site') as HTMLElement | null;
+    if (!sidebar || !footer) return null;
+    return {
+      sidebarBottom: sidebar.getBoundingClientRect().bottom,
+      footerTop: footer.getBoundingClientRect().top,
+    };
+  });
+  expect(m).not.toBeNull();
+  // At most 2px of sub-pixel rounding between list bottom and footer top.
+  expect(Math.abs(m!.footerTop - m!.sidebarBottom)).toBeLessThanOrEqual(2);
+});
+
+test('mobile: cafe-search dropdown results are visible below the input', async ({ page }, testInfo) => {
+  mobileOnly(testInfo);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('#cafe-search-input').fill('coffee');
+  await expect(page.locator('.cafe-search__result').first()).toBeAttached();
+  // Stronger contract than just "laid out in-viewport": the dropdown must
+  // actually paint on top — not be hidden behind the sibling map. A prior
+  // `view-transition-name` on .locator__controls created a stacking
+  // context that trapped the absolutely-positioned dropdown inside
+  // controls' paint layer, and the sibling .locator__map (coming after
+  // controls in document order) painted on top. User typed "coff" and
+  // saw an empty search. elementFromPoint is the ground-truth check.
+  const m = await page.evaluate(() => {
+    const r = document.querySelector('.cafe-search__result') as HTMLElement | null;
+    if (!r) return null;
+    const rect = r.getBoundingClientRect();
+    const cx = Math.floor(rect.left + rect.width / 2);
+    const cy = Math.floor(rect.top + rect.height / 2);
+    const hit = document.elementFromPoint(cx, cy);
+    return {
+      width: rect.width, height: rect.height,
+      inViewport: rect.bottom > 0 && rect.top < window.innerHeight
+        && rect.right > 0 && rect.left < window.innerWidth,
+      hitIsResult: !!hit && (hit === r || r.contains(hit) || hit.closest('.cafe-search__result') === r),
+      hitTag: hit?.tagName.toLowerCase(),
+      hitClass: hit?.className,
+    };
+  });
+  expect(m).not.toBeNull();
+  expect(m!.height).toBeGreaterThanOrEqual(20);
+  expect(m!.inViewport).toBe(true);
+  expect(m!.hitIsResult).toBe(true);
+});
+
+test('map pins render at distinct positions, not stacked vertically in flow', async ({ page }) => {
+  // Regression guard: `.cafe-pin` used to declare `position: relative`,
+  // which beat MapLibre's `.maplibregl-marker { position: absolute }` in
+  // the cascade once maplibre-gl.css moved into our bundle (before the
+  // move, the external <link> was declared after our CSS and won). With
+  // the override in place, markers took flow space instead of being
+  // positioned by their inline `transform: translate(Xpx, Ypx)`, so the
+  // canvas container grew to ~3000px tall and every pin stacked into a
+  // single column below the map. This test rejects either failure mode.
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.waitForTimeout(500);
+  const m = await page.evaluate(() => {
+    const cc = document.querySelector('.maplibregl-canvas-container') as HTMLElement | null;
+    const markers = Array.from(document.querySelectorAll<HTMLElement>('.maplibregl-marker'));
+    const positions = new Set(markers.map((el) => getComputedStyle(el).position));
+    const xs = new Set(markers.slice(0, 20).map((el) => Math.round(el.getBoundingClientRect().x)));
+    return {
+      containerHeight: cc?.getBoundingClientRect().height ?? 0,
+      markerCount: markers.length,
+      positionValues: Array.from(positions),
+      uniqueX: xs.size,
+    };
+  });
+  expect(m.markerCount).toBeGreaterThan(5);
+  // All markers must be absolutely positioned (the contract MapLibre relies
+  // on). If a single one is relative the whole canvas container collapses.
+  expect(m.positionValues).toEqual(['absolute']);
+  // Markers are geographically diverse enough that at least half the
+  // sampled ones sit at distinct x-coordinates. If they all stacked
+  // vertically we'd see uniqueX === 1.
+  expect(m.uniqueX).toBeGreaterThan(5);
+});
+
 test('mobile: site header is visible from first paint on refresh', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
   // Fail fast on anything that would render-block the page (render-blocking

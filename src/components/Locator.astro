@@ -77,7 +77,8 @@ const approved = cafes
       class="anchor-toggle"
       data-testid="anchor-toggle"
       aria-pressed="true"
-      title="Measure distances from your location (click to toggle to map center)"
+      aria-label="Measuring distances from your location. Click to measure from map center."
+      title="Measuring distances from your location. Click to measure from map center."
       hidden
     >
       <svg class="anchor-toggle__icon anchor-toggle__icon--you" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -88,8 +89,6 @@ const approved = cafes
         <path d="M8 1.5c-2.5 0-4.5 2-4.5 4.5 0 3.5 4.5 8.5 4.5 8.5s4.5-5 4.5-8.5c0-2.5-2-4.5-4.5-4.5z"/>
         <circle cx="8" cy="6" r="1.5"/>
       </svg>
-      <span class="anchor-toggle__label" data-label="you">of you</span>
-      <span class="anchor-toggle__label" data-label="map" hidden>of map center</span>
     </button>
     <div class="cafe-search" role="search">
       <input
@@ -244,10 +243,14 @@ const approved = cafes
 
 <script type="application/json" id="locator-data" is:inline set:html={JSON.stringify(approved)} />
 
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-
 <script>
   import maplibregl from 'maplibre-gl';
+  // Self-host the maplibre-gl stylesheet instead of loading from unpkg.
+  // The external CDN fetch was ~123ms of render-blocking critical-path
+  // latency (DNS + TLS + transfer) and introduced a third-party uptime
+  // dependency. Importing through the npm package lets Vite fingerprint
+  // and serve it from the same origin as the app.
+  import 'maplibre-gl/dist/maplibre-gl.css';
   import { CATEGORY_STYLES } from '../lib/categories';
   import { haversineMeters, formatDistance } from '../lib/distance';
   import type { CafeCategory } from '../services/types';
@@ -310,6 +313,12 @@ const approved = cafes
     attributionControl: { compact: true },
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), 'top-right');
+  // Expose the map instance on window for test hooks. Lets e2e tests
+  // read the live center/zoom after a user interaction without having
+  // to infer movement from DOM marker positions (which were giving
+  // false negatives under reducedMotion where fitBounds completes
+  // before a timer tick). Safe to expose — it's a public MapLibre API.
+  (window as unknown as { __locatorMap?: maplibregl.Map }).__locatorMap = map;
 
   // MapLibre sizes its canvas to the container once, on init. If the
   // container resizes afterwards (responsive breakpoint, fonts loading,
@@ -1055,17 +1064,35 @@ const approved = cafes
     filtersStore.dispatch({ type: 'toggle-anchor' });
     const anchorToUser = filters().anchorToUser;
     anchorBtn.setAttribute('aria-pressed', anchorToUser ? 'true' : 'false');
-    anchorBtn.title = anchorToUser
-      ? 'Measure distances from your location (click to toggle to map center)'
-      : 'Measure distances from map center (click to toggle to your location)';
-    const youLabel = anchorBtn.querySelector<HTMLElement>('[data-label="you"]');
-    const mapLabel = anchorBtn.querySelector<HTMLElement>('[data-label="map"]');
+    // Icon-only button: keep aria-label + title descriptive for screen
+    // readers and sighted users on hover/long-press, since the visible
+    // text labels were removed to compact the bar.
+    const msg = anchorToUser
+      ? 'Measuring distances from your location. Click to measure from map center.'
+      : 'Measuring distances from map center. Click to measure from your location.';
+    anchorBtn.setAttribute('aria-label', msg);
+    anchorBtn.title = msg;
     const youIcon = anchorBtn.querySelector<HTMLElement>('.anchor-toggle__icon--you');
     const mapIcon = anchorBtn.querySelector<HTMLElement>('.anchor-toggle__icon--map');
-    if (youLabel) youLabel.hidden = !anchorToUser;
-    if (mapLabel) mapLabel.hidden = anchorToUser;
     if (youIcon) youIcon.style.display = anchorToUser ? '' : 'none';
     if (mapIcon) mapIcon.style.display = anchorToUser ? 'none' : '';
+    // Asymmetric reframe:
+    //   → you:   treat the toggle like a fresh geolocate — reframe around
+    //            the user's position (within radius if one's set, else
+    //            user + a few nearest cafes). Mirrors the geolocate event
+    //            handler above so the two entry points feel identical.
+    //   → map:   leave the current map view alone. The distance sort
+    //            recomputes automatically via the filtersStore subscription;
+    //            moving the viewport would be surprising when the user
+    //            just wanted a different measurement anchor.
+    if (anchorToUser && userLocation) {
+      const r = filters().radius;
+      if (r === 'any') {
+        frameUserAndNearest(userLocation.lat, userLocation.lng, 3, true);
+      } else {
+        fitMapToRadius(r);
+      }
+    }
   });
 
   // ---- Search ----
@@ -1321,28 +1348,34 @@ const approved = cafes
      between "you" (aria-pressed=true, accent tint) and "map center"
      (neutral). Same visual weight as the radius select + chips. Hidden by
      default; revealed only once a user location is acquired. */
+  /* Icon-only pill. Visible text labels were removed to keep the controls
+     bar compact; aria-label and title carry the same information for screen
+     readers and hover tooltips. Colors tuned to the warm neutral palette
+     rather than the teal accent — "which anchor is active" reads via fill
+     contrast, not hue, so the button doesn't shout next to the filter
+     chips. */
   .anchor-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.25rem 0.55rem;
+    justify-content: center;
+    padding: 0.25rem;
+    width: 28px;
+    height: 28px;
     font: inherit;
-    font-size: 0.78rem;
-    min-height: 28px;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--surface);
-    color: var(--fg);
+    color: var(--muted);
     cursor: pointer;
     line-height: 1;
   }
   .anchor-toggle[hidden] { display: none; }
   .anchor-toggle[aria-pressed="true"] {
-    background: hsl(var(--accent-h) var(--accent-s) 92%);
-    border-color: var(--accent);
-    color: var(--accent);
+    background: var(--pill-bg);
+    border-color: var(--border);
+    color: var(--fg);
   }
-  .anchor-toggle:hover { border-color: var(--accent); }
+  .anchor-toggle:hover { border-color: var(--muted); color: var(--fg); }
   .anchor-toggle:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -1354,6 +1387,14 @@ const approved = cafes
     position: relative;
     flex: 0 1 14rem;
     min-width: 0;
+  }
+  /* On mobile/tablet the controls bar has limited room and a narrow search
+     (~140px) made the dropdown easy to miss — users typed "coff", saw the
+     tiny input, and didn't notice the 6-row result list anchored below it.
+     Let search grow into whatever space the other controls don't claim so
+     the dropdown spans a readable width. */
+  @media (max-width: 899px) {
+    .cafe-search { flex: 1 1 auto; }
   }
   .cafe-search__input {
     width: 100%;
@@ -1580,17 +1621,26 @@ const approved = cafes
       align-items: center;
       min-height: 36px;
       flex: 0 0 auto;
-      /* Extract from the VT root so card-click crossfades don't sweep the
-         controls bar along with them. Paired with view-transition-name on
-         header.site and .locator__map below. */
-      view-transition-name: locator-controls;
+      /* NOTE: intentionally no `view-transition-name` here. Giving the
+         controls bar its own VT name creates a stacking context on it,
+         which traps the absolutely-positioned .cafe-search__results
+         dropdown inside controls' paint layer — the sibling map then
+         paints on top of the dropdown and the user sees an empty search
+         even though results exist. The app-like mobile layout fixes the
+         body at 100svh with overflow:hidden, so the VT root's size never
+         changes across a card expand, so controls doesn't visibly move
+         in the root crossfade regardless. */
     }
     /* Belt-and-braces against Safari picking up a few pixels of horizontal
        scroll from a descendant's focus outline overshoot. Scoped to narrow
        phones only — at mid-width the previous `overflow: clip` inflated the
-       bar's height in some browsers (regression we caught visually). */
+       bar's height in some browsers (regression we caught visually).
+       Clip horizontally only: the cafe-search dropdown is an absolutely
+       positioned sibling anchored below the input, and a full `overflow:
+       clip` on the controls bar hides it inside the bar's border box —
+       the user sees an empty dropdown even when results exist. */
     @media (max-width: 599px) {
-      .locator__controls { overflow: clip; }
+      .locator__controls { overflow-x: clip; overflow-y: visible; }
     }
     .locator__map.map-wrap {
       /* Break out of main's horizontal padding (1rem) for full-bleed width. */
