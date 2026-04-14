@@ -399,6 +399,52 @@ test('Escape clears and closes the search dropdown', async ({ page }) => {
   await expect(input).toHaveValue('');
 });
 
+// Mobile/tablet only: the page itself scrolls, and the sticky site header is
+// visible at the top. Before the fix, clicking a card re-ordered the expanded
+// entry to DOM position 0 of the list AND called window.scrollTo to put that
+// card under the sticky map — flinging the page scroll upward by hundreds of
+// px. On iOS Safari that big programmatic scroll triggers the URL bar to
+// animate in, which visually shoves the sticky header offscreen and pulls it
+// back, producing the reported flicker and content jump. We assert the
+// page-level scroll stays stable on a card click, which is the underlying
+// mechanism the phone bug depends on.
+test('tapping a visible card on mobile does not fling the page scroll', async ({ page }, testInfo) => {
+  const vw = testInfo.project.use.viewport?.width ?? 9999;
+  test.skip(vw >= 900, 'mobile/tablet only — desktop scrolls the sidebar, not the page');
+  await page.goto('/');
+  await waitForMapReady(page);
+  // Scroll partway into the list so there's plenty of room to fling upward.
+  await page.evaluate(() => window.scrollTo(0, 600));
+  const before = await page.evaluate(() => window.scrollY);
+  // Pick a card whose trigger button is currently in the viewport.
+  const targetSlug = await page.evaluate(() => {
+    const vh = window.innerHeight;
+    for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('.cafe-card__trigger'))) {
+      const r = btn.getBoundingClientRect();
+      if (r.top >= 0 && r.bottom <= vh) {
+        return (btn.closest('.cafe-card') as HTMLElement).dataset.slug ?? null;
+      }
+    }
+    return null;
+  });
+  expect(targetSlug).not.toBeNull();
+  // Dispatch via JS so Playwright's auto-scroll-into-view-before-click
+  // doesn't move the page — we're measuring the app's own scroll behavior,
+  // not the harness's.
+  await page.evaluate((slug) => {
+    const btn = document.querySelector(`.cafe-card[data-slug="${slug}"] .cafe-card__trigger`) as HTMLButtonElement;
+    btn.click();
+  }, targetSlug);
+  await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(1);
+  // Give any pan/moveend → render a beat to settle — pre-fix, some of the
+  // scroll happened on that async path, not just synchronously on click.
+  await page.waitForTimeout(600);
+  const after = await page.evaluate(() => window.scrollY);
+  // 120px covers the natural "expand reveals below-viewport content, grow
+  // page by expando height" settling. 500+ is the bug.
+  expect(Math.abs(after - before)).toBeLessThan(120);
+});
+
 test('count header text reflects total visible cafes', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);

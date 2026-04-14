@@ -734,14 +734,25 @@ const approved = cafes
     // Pin the expanded card to the top of the list. When the map pans or
     // zooms, surrounding cards re-sort by new distance but the selected
     // card stays put — no more "crazy scrolling" of the active entry.
+    // Desktop only: the sidebar has its own scroll container and the sticky
+    // site header sits outside it, so pinning is free. On mobile/tablet the
+    // whole page scrolls, and pinning the active card to DOM position 0 of
+    // the list teleports it above the current scroll position, forcing a
+    // compensating `window.scrollTo` (see scrollCardToTop below). That big
+    // programmatic page scroll triggers iOS Safari's URL bar to animate,
+    // which visually shoves the sticky site header offscreen and back —
+    // the user-reported "header disappears then reappears, content jumps
+    // up then down" bug. Leaving the expanded card in its natural distance-
+    // sorted position avoids the page scroll entirely.
+    const pinExpandedToTop = window.matchMedia('(min-width: 900px)').matches;
     const expandedSlug = expandedCard?.dataset.slug ?? null;
     const ordered: typeof visible = [];
-    if (expandedSlug) {
+    if (expandedSlug && pinExpandedToTop) {
       const match = visible.find((v) => v.cafe.slug === expandedSlug);
       if (match) ordered.push(match);
     }
     for (const v of visible) {
-      if (v.cafe.slug !== expandedSlug) ordered.push(v);
+      if (!pinExpandedToTop || v.cafe.slug !== expandedSlug) ordered.push(v);
     }
     for (const { cafe, meters } of ordered) {
       const card = cardBySlug.get(cafe.slug);
@@ -780,7 +791,10 @@ const approved = cafes
     // may still point to wherever the user was before the click. Reset it
     // so the now-top card is actually visible. Only adjusts when something
     // is expanded — otherwise leaves the scroll alone.
-    if (expandedCard && expandedCard.style.display !== 'none') {
+    // Gated on the same pin-to-top condition: on mobile we don't reorder
+    // the card to the top, so we also don't need (and must not cause) a
+    // window.scrollTo that would fling the page scroll.
+    if (pinExpandedToTop && expandedCard && expandedCard.style.display !== 'none') {
       scrollCardToTop(expandedCard);
     }
   }
@@ -936,8 +950,21 @@ const approved = cafes
     // so the list sorts relative to where we're panning to (not the old
     // center). We clear this override when the pan animation completes,
     // at which point map.getCenter() will return the same coords anyway.
-    pendingReference = { lat: entry.cafe.lat, lng: entry.cafe.lng };
-    if (!opts.skipPan) {
+    // On mobile we keep the expanded card in its existing list position (see
+    // pinExpandedToTop in renderImpl). Re-anchoring the distance reference to
+    // the cafe would still resort the list — making the card jump to DOM
+    // position 0 naturally (distance 0 from itself) and disappear above the
+    // current scroll. Keep the existing reference on narrow viewports so the
+    // list order stays stable while the card is expanded.
+    const keepListOrder = !window.matchMedia('(min-width: 900px)').matches;
+    if (!keepListOrder) {
+      pendingReference = { lat: entry.cafe.lat, lng: entry.cafe.lng };
+    }
+    // Panning on mobile would fire a moveend → render that resorts by the
+    // cafe's coords (map.getCenter() after pan = the cafe), also jumping the
+    // card out of place. The active-pin styling alone is enough to show which
+    // card is selected on a small map.
+    if (!opts.skipPan && !keepListOrder) {
       mapEffects.panToCafe(map, entry.cafe);
     }
     map.once('moveend', () => { pendingReference = null; });
@@ -948,6 +975,16 @@ const approved = cafes
     // for the pan's ~600ms animation. render() also handles scroll-to-top
     // once the DOM is settled.
     render();
+    // On mobile we deliberately skipped the big "scroll card to top" inside
+    // render — it flung the page scroll hundreds of pixels and triggered
+    // iOS Safari's URL-bar animation (the reported header-flicker bug).
+    // A gentle scrollIntoView({ block: 'nearest' }) still fixes the one
+    // case we do care about — expanding a card near the viewport bottom
+    // leaves the newly revealed expando hanging below the fold — without
+    // scrolling at all when the card is already comfortably in view.
+    if (keepListOrder) {
+      card.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function scrollCardToTop(card: HTMLLIElement) {
