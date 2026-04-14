@@ -71,6 +71,25 @@ const approved = cafes
         <option value="any" selected>Any</option>
       </select>
     </label>
+    <div class="cafe-search" role="search">
+      <input
+        id="cafe-search-input"
+        type="search"
+        class="cafe-search__input"
+        placeholder="Search by name…"
+        aria-label="Search cafes by name"
+        aria-autocomplete="list"
+        aria-controls="cafe-search-results"
+        autocomplete="off"
+      />
+      <ul
+        id="cafe-search-results"
+        class="cafe-search__results"
+        role="listbox"
+        aria-label="Search results"
+        hidden
+      ></ul>
+    </div>
     <p class="cafe-count" id="cafe-count" aria-live="polite" aria-atomic="true"></p>
     <p class="sort-caption" id="sort-caption"></p>
   </div>
@@ -212,6 +231,7 @@ const approved = cafes
   import { CATEGORY_STYLES } from '../lib/categories';
   import { haversineMeters, formatDistance } from '../lib/distance';
   import type { CafeCategory } from '../services/types';
+  import { searchCafes } from '../lib/search';
   import '../styles/maplibre.css';
 
   type Cafe = {
@@ -309,15 +329,28 @@ const approved = cafes
   // the user sees is the correct frame — not a default center that jumps.
   let initialFramed = false;
 
+  // Track whether the user explicitly clicked the geolocate button (vs. the
+  // automatic trigger on load). Explicit click → always reframe to user,
+  // even if ?focus= was in the URL. Automatic trigger + ?focus= → keep the
+  // map on the focused cafe and just set the user dot.
+  let userRequestedLocate = false;
+  document.addEventListener(
+    'click',
+    (e) => {
+      const btn = (e.target as HTMLElement)?.closest?.('.maplibregl-ctrl-geolocate');
+      if (btn) userRequestedLocate = true;
+    },
+    true, // capture so we see the click before MapLibre handles it
+  );
+
   geolocate.on('geolocate', (e: GeolocationPosition) => {
     setUserDot(e.coords.latitude, e.coords.longitude);
-    if (!focusSlug) {
+    const keepFocused = focusSlug && !userRequestedLocate;
+    if (!keepFocused) {
       frameUserAndNearest(e.coords.latitude, e.coords.longitude, 3, initialFramed);
     } else {
-      // MapLibre's GeolocateControl fits bounds to user position BEFORE
-      // firing this event — it yanks the view away from the focused cafe.
-      // Fly back to where ?focus= asked us to be. setUserDot still runs so
-      // distances anchor to "you".
+      // Auto-locate + ?focus=: don't yank the view from the focused cafe.
+      // MapLibre's control already tried to fit to user position; fly back.
       const focused = entries.find((en) => en.cafe.slug === focusSlug);
       if (focused) {
         map.flyTo({
@@ -328,6 +361,7 @@ const approved = cafes
         });
       }
     }
+    userRequestedLocate = false;
     revealMap();
   });
 
@@ -1036,6 +1070,134 @@ const approved = cafes
     render();
   });
 
+  // ---- Search ----
+  const searchInput = document.getElementById('cafe-search-input') as HTMLInputElement | null;
+  const searchResults = document.getElementById('cafe-search-results') as HTMLUListElement | null;
+  let activeHitIndex = -1;
+  let currentHitSlugs: string[] = [];
+
+  function renderSearchResults() {
+    if (!searchInput || !searchResults) return;
+    const q = searchInput.value;
+    const hits = searchCafes(cafes, q, 6);
+    currentHitSlugs = hits.map((h) => h.cafe.slug);
+    activeHitIndex = -1;
+    searchInput.removeAttribute('aria-activedescendant');
+    if (hits.length === 0) {
+      searchResults.hidden = true;
+      searchResults.replaceChildren();
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    hits.forEach((h, i) => {
+      const li = document.createElement('li');
+      // Stable ID per row so aria-activedescendant on the input can point
+      // at the currently-highlighted option — screen readers announce it.
+      li.id = `cafe-search-option-${i}`;
+      li.className = 'cafe-search__result';
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', 'false');
+      li.setAttribute('data-slug', h.cafe.slug);
+      const name = document.createElement('span');
+      name.className = 'cafe-search__name';
+      name.textContent = h.cafe.name;
+      const city = document.createElement('span');
+      city.className = 'cafe-search__city';
+      city.textContent = h.cafe.city;
+      li.append(name, city);
+      frag.appendChild(li);
+    });
+    searchResults.replaceChildren(frag);
+    searchResults.hidden = false;
+  }
+
+  function setActiveHit(index: number) {
+    if (!searchInput || !searchResults) return;
+    const items = searchResults.querySelectorAll<HTMLLIElement>('.cafe-search__result');
+    items.forEach((el, i) => {
+      const active = i === index;
+      el.classList.toggle('is-active', active);
+      el.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    activeHitIndex = index;
+    const activeEl = items[index];
+    if (activeEl) {
+      searchInput.setAttribute('aria-activedescendant', activeEl.id);
+      activeEl.scrollIntoView({ block: 'nearest' });
+    } else {
+      searchInput.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function selectHit(slug: string) {
+    if (!searchInput || !searchResults) return;
+    const entry = entries.find((e) => e.cafe.slug === slug);
+    if (!entry) return;
+    const card = cardForSlug(slug);
+    // Same flow as a card/pin click — expand + pan + mark active. If the
+    // card is filtered out (category off or outside radius), we can still
+    // find it via the entries map; lift the radius so it becomes visible.
+    if (!card && radius !== 'any') {
+      radius = 'any';
+      if (radiusSel) radiusSel.value = 'any';
+      updateCaption();
+      render();
+    }
+    const reResolved = cardForSlug(slug);
+    if (reResolved) expandCard(reResolved, entry, { scroll: true });
+    // Clear + close dropdown.
+    searchInput.value = '';
+    searchResults.hidden = true;
+    searchResults.replaceChildren();
+    currentHitSlugs = [];
+  }
+
+  searchInput?.addEventListener('input', renderSearchResults);
+  searchInput?.addEventListener('focus', renderSearchResults);
+  searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveHit(Math.min(activeHitIndex + 1, currentHitSlugs.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveHit(Math.max(activeHitIndex - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      // Enter selects the highlighted hit, or the first one if none highlighted.
+      const idx = activeHitIndex >= 0 ? activeHitIndex : 0;
+      const slug = currentHitSlugs[idx];
+      if (slug) selectHit(slug);
+    } else if (e.key === 'Escape') {
+      searchInput.value = '';
+      if (searchResults) {
+        searchResults.hidden = true;
+        searchResults.replaceChildren();
+      }
+      currentHitSlugs = [];
+    }
+  });
+
+  searchResults?.addEventListener('mousedown', (e) => {
+    // mousedown (not click) so the input doesn't blur and hide the list
+    // before the click fires.
+    const li = (e.target as HTMLElement).closest<HTMLLIElement>('.cafe-search__result');
+    if (li?.dataset.slug) {
+      e.preventDefault();
+      selectHit(li.dataset.slug);
+    }
+  });
+
+  // Close dropdown on outside click.
+  document.addEventListener('click', (e) => {
+    if (!searchInput || !searchResults) return;
+    if (searchResults.hidden) return;
+    if (e.target instanceof Node
+        && !searchInput.contains(e.target)
+        && !searchResults.contains(e.target)) {
+      searchResults.hidden = true;
+    }
+  });
+
   // Fit the map to a circle of `miles` around the current reference point
   // (user location if we have it, else map center). A 15% buffer keeps the
   // furthest-allowed pins clear of the viewport edges and the map controls.
@@ -1219,6 +1381,66 @@ const approved = cafes
   .locator__controls::-webkit-scrollbar { display: none; }
   .filter-chips { flex: 0 0 auto; }
   .radius-select { flex: 0 0 auto; }
+  /* Search input + dropdown. Positioned relatively inside the controls bar
+     so the absolutely-positioned result list anchors below the input. */
+  .cafe-search {
+    position: relative;
+    flex: 0 1 14rem;
+    min-width: 0;
+  }
+  .cafe-search__input {
+    width: 100%;
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--fg);
+  }
+  .cafe-search__input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-color: var(--accent);
+  }
+  .cafe-search__results {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    z-index: 25; /* above sticky header (20) + map (10) */
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  /* :global() because the <li> children are created at runtime in JS —
+     Astro's scoped-CSS data-attributes are only added to template-rendered
+     elements, so the un-globalled selectors wouldn't match. */
+  :global(.cafe-search__result) {
+    display: flex;
+    flex-direction: column;
+    padding: 0.4rem 0.6rem;
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    line-height: 1.2;
+    border-left: 3px solid transparent;
+  }
+  :global(.cafe-search__result:hover) {
+    background: var(--pill-bg);
+  }
+  :global(.cafe-search__result.is-active) {
+    background: hsl(var(--accent-h) var(--accent-s) 92%);
+    border-left-color: var(--accent);
+  }
+  :global(.cafe-search__name) { font-weight: 600; font-size: 0.88rem; color: var(--fg); }
+  :global(.cafe-search__city) { font-size: 0.75rem; color: var(--muted); margin-top: 0.1rem; }
+
   /* Caption + count hidden across all widths. The filter controls are the
      only UI in the bar now. JS still updates these elements' textContent for
      screen readers via the live-region (see aria-live="polite" in markup),

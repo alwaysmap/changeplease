@@ -330,6 +330,44 @@ test('clicking a pin outside the active radius lifts radius to Any', async ({ pa
   await expect(page.locator('#radius-select')).toHaveValue('any');
 });
 
+test('typing in search shows matching results', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('#cafe-search-input').fill('grounds');
+  await expect(page.locator('.cafe-search__result').first()).toBeVisible();
+  const first = await page.locator('.cafe-search__result').first().textContent();
+  expect(first?.toLowerCase()).toContain('grounds');
+});
+
+test('selecting a search result expands the matching card', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('#cafe-search-input').fill('sunrise');
+  const first = page.locator('.cafe-search__result').first();
+  const slug = await first.getAttribute('data-slug');
+  await first.click();
+  await expect(page.locator(`.cafe-card[data-slug="${slug}"].is-expanded`)).toHaveCount(1);
+});
+
+test('Enter key selects the first search result', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('#cafe-search-input').fill('coffee');
+  await page.locator('#cafe-search-input').press('Enter');
+  await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(1);
+});
+
+test('Escape clears and closes the search dropdown', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const input = page.locator('#cafe-search-input');
+  await input.fill('coffee');
+  await expect(page.locator('.cafe-search__result').first()).toBeVisible();
+  await input.press('Escape');
+  await expect(page.locator('#cafe-search-results')).toBeHidden();
+  await expect(input).toHaveValue('');
+});
+
 test('count header text reflects total visible cafes', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
