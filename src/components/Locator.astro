@@ -940,6 +940,11 @@ for (const l of approved) {
       if (!card && (types.size === 0 || types.has(entry.location.type)) && radius !== 'any') {
         filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
         if (radiusSel) radiusSel.value = 'any';
+        // Synchronous flush — same pattern as selectHit. The subscriber's
+        // render() may go through startViewTransition which defers
+        // renderImpl, leaving the card's display:none stale for the
+        // re-lookup below.
+        render({ animate: false });
         card = cardForSlug(entry.location.slug);
       }
       if (card) {

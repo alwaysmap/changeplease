@@ -128,10 +128,14 @@ test('pins outside the selected radius are visually dimmed', async ({ page }) =>
   // alone is worthless if the CSS rule doesn't win the cascade — earlier
   // version applied the class but MapLibre's upstream stylesheet overrode
   // with opacity: 1.
-  const opacity = await page.locator('.cafe-pin--dim').first().evaluate(
-    (el) => parseFloat(getComputedStyle(el).opacity),
-  );
-  expect(opacity).toBeLessThan(1);
+  // Poll for it: MapLibre's `.maplibregl-marker { transition: opacity .2s }`
+  // makes the change async, so a single read right after the class toggle
+  // may still catch 1.0.
+  await expect.poll(() =>
+    page.locator('.cafe-pin--dim').first().evaluate(
+      (el) => parseFloat(getComputedStyle(el).opacity),
+    ),
+  ).toBeLessThan(1);
 });
 
 test('radius scrim renders a shaded region when a radius is selected', async ({ page }) => {
@@ -320,6 +324,13 @@ test('clicking a pin outside the active radius lifts radius to Any', async ({ pa
   await page.goto('/');
   await waitForMapReady(page);
   await page.locator('#radius-select').selectOption('1');
+  // Wait for the radius change → render → fitMapToRadius pipeline to
+  // settle. The subscriber runs renderImpl synchronously (reducedMotion),
+  // but fitMapToRadius triggers a debounced follow-up render (200ms) that
+  // re-sorts the list against the newly-panned map center. Without this
+  // dwell, the evaluate below can sample the list between the two renders
+  // and pick a slug that the second render would have un-hidden.
+  await page.waitForTimeout(500);
   const hiddenSlug = await page.evaluate(() => {
     for (const li of document.querySelectorAll<HTMLLIElement>('.cafe-card')) {
       if (li.style.display === 'none') return li.dataset.slug ?? null;

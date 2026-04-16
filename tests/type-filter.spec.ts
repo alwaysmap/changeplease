@@ -19,8 +19,8 @@ test('tapping the trigger opens the picker with one row per type', async ({ page
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
   await expect(page.locator('[data-type-filter-picker]')).toBeVisible();
-  // 4 types in the fixtures: coffee-shop, cafe, bakery, other.
-  await expect(page.locator('.type-filter__option')).toHaveCount(4);
+  // 8 types in the fixtures (public/fixtures/types.json).
+  await expect(page.locator('.type-filter__option')).toHaveCount(8);
 });
 
 test('selecting a type adds a pill and narrows the list', async ({ page }) => {

@@ -42,9 +42,13 @@
 .cafe-pin__dot { display: none; }
 .cafe-pin--dim .cafe-pin__full { display: none; }
 .cafe-pin--dim .cafe-pin__dot { display: block; }
-.cafe-pin--dim { opacity: 0.7; }
+/* !important is load-bearing: MapLibre's Marker writes an inline
+   `style.opacity = this._opacity` on the element, which beats any
+   class-level CSS rule. Without it the dim class applies but the pin
+   stays at full opacity. */
+.cafe-pin--dim { opacity: 0.7 !important; }
 .cafe-pin--dim:hover,
-.cafe-pin--dim:focus-visible { opacity: 1; }
+.cafe-pin--dim:focus-visible { opacity: 1 !important; }
 .cafe-pin--dim:hover .cafe-pin__full,
 .cafe-pin--dim:focus-visible .cafe-pin__full { display: block; }
 .cafe-pin--dim:hover .cafe-pin__dot,
