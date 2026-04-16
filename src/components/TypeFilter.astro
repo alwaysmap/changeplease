@@ -29,10 +29,17 @@
 //   Each pill's × is a <button> reachable by Tab.
 //
 // Note on Astro + runtime DOM: we render the shell at build time from the
-// `types` prop, and attach behavior in the inline <script>. The shell holds
-// two "empty" slots — `.type-filter__pills` and `.type-filter__options` —
-// that the runtime fills from JS on each state change. This avoids
-// duplicating the render logic between Astro and client.
+// `types` prop, and attach behavior in the inline client script below.
+// The shell holds two "empty" slots — `.type-filter__pills` and
+// `.type-filter__options` — that the runtime fills from JS on each state
+// change. This avoids duplicating the render logic between Astro and
+// client.
+// (Earlier revisions of this comment mentioned the word s-c-r-i-p-t
+// inside angle brackets. Astro's tokenizer pulled that phantom opening
+// tag out as a real script chunk, corrupting the extracted module id=0
+// and failing the build with a dangling ". The shell holds" literal at
+// line 1. Keep the two-letter-hyphens trick or just describe the tag
+// by name in prose.)
 
 import type { LocationType } from '../services/types';
 
