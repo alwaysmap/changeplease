@@ -1859,9 +1859,18 @@ for (const l of approved) {
     .locator__controls {
       align-items: center;
     }
+    /* All pill-shaped / input-shaped controls in the bar share the same
+       32px height so their top/bottom edges line up. Without this the
+       TypeFilter trigger (28px) and pills (28px) sit 2px shorter than
+       the select/toggle/search (32px) — technically centered, visually
+       staggered. `:global()` is required because TypeFilter is a
+       separate component with Astro-scoped styles; the .type-filter*
+       class names would otherwise not match from inside this scope. */
     .locator__controls .anchor-toggle,
     .locator__controls .radius-select select,
-    .locator__controls .cafe-search__input {
+    .locator__controls .cafe-search__input,
+    .locator__controls :global(.type-filter__trigger),
+    .locator__controls :global(.type-filter__pill) {
       height: 32px;
       min-height: 32px;
       box-sizing: border-box;
