@@ -192,6 +192,24 @@ export function parseTypesFromCsv(csv: string, sheetTab: string = 'Types'): Loca
   if (rows.length === 0) return [];
 
   const headers = rows[0].map((h) => h.trim());
+
+  // Google's gviz CSV endpoint silently falls back to the FIRST sheet when
+  // the named tab doesn't exist. Without this check we'd then fail with a
+  // misleading "Required column header 'key' not found" error against what
+  // are actually the Locations tab's headers. If none of the Types-tab
+  // headers are present but the Locations signature is, point the user at
+  // the real problem: the Types tab doesn't exist yet.
+  const foundAnyTypesHeader = TYPES_REQUIRED_HEADERS.some((h) => headers.includes(h));
+  const looksLikeLocationsTab = headers.includes('Name') && headers.includes('Address');
+  if (!foundAnyTypesHeader && looksLikeLocationsTab) {
+    throw new Error(
+      `[sheets] No tab named "${sheetTab}" found in the spreadsheet ` +
+      `(gviz fell back to the Locations tab). ` +
+      `Create a tab named "${sheetTab}" with columns: ${TYPES_REQUIRED_HEADERS.join(', ')}. ` +
+      `See docs/SETUP.md § "Create the Types tab" for the seed rows.`
+    );
+  }
+
   const indexOf = (name: string) => {
     const i = headers.indexOf(name);
     if (i < 0) {

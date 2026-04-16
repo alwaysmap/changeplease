@@ -79,4 +79,18 @@ describe('parseTypesFromCsv', () => {
     const types = parseTypesFromCsv('');
     expect(types).toEqual([]);
   });
+
+  it('throws a helpful error when gviz fell back to the Locations tab', () => {
+    // Google's gviz CSV endpoint silently serves the first sheet when the
+    // named tab doesn't exist, and the first sheet is always Locations.
+    // Detection signature: no Types headers present AND the two always-
+    // present Locations headers (Name, Address) are both in the row.
+    const csv = [
+      'Name,Status,Address,City,State,Website,Mission,Photo URL,Populations Served,Hiring Model,Category,Featured,Notes,Slug,Geocoded Address,Lat,Lng,Last Modified',
+      'Anchor Cafe,Approved,123 Main St,Denver,CO,,,,,,cafe,,,anchor-cafe,,,,',
+    ].join('\n');
+    expect(() => parseTypesFromCsv(csv)).toThrowError(
+      /No tab named "Types" found.*Create a tab named "Types"/s
+    );
+  });
 });
