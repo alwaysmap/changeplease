@@ -1,6 +1,10 @@
 [
-  { "key": "coffee-shop", "label": "Coffee Shop", "color": "#5d4037", "icon": "coffee" },
+  { "key": "coffee-shop", "label": "Coffee shop", "color": "#5d4037", "icon": "coffee" },
   { "key": "cafe", "label": "Cafe", "color": "#c97551", "icon": "restaurant" },
   { "key": "bakery", "label": "Bakery", "color": "#8d6e63", "icon": "bakery" },
-  { "key": "other", "label": "Other", "color": "#4a7c59", "icon": "heart" }
+  { "key": "retail-shop", "label": "Retail shop", "color": "#2f6b5e", "icon": "shop" },
+  { "key": "bookstore", "label": "Bookstore", "color": "#4a6fa5", "icon": "book" },
+  { "key": "thrift", "label": "Thrift store", "color": "#7a5c3a", "icon": "bag" },
+  { "key": "nonprofit", "label": "Nonprofit", "color": "#a63d40", "icon": "heart" },
+  { "key": "community-space", "label": "Community space", "color": "#4a7c59", "icon": "hands" }
 ]
