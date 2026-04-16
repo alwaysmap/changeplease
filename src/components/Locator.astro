@@ -261,6 +261,7 @@ for (const l of approved) {
   import * as mapEffects from '../locator/map-effects';
   import { radiusScrimFeature } from '../locator/scrim';
   import { animate, lerpLatLng, type AnimateHandle } from '../locator/animate';
+  import { planFilterLiftForSearchHit } from '../locator/search-select';
   import {
     readFocusFromUrl,
     writeFocusToUrl,
@@ -1315,21 +1316,18 @@ for (const l of approved) {
     if (!searchInput || !searchResults) return;
     const entry = entries.find((e) => e.location.slug === slug);
     if (!entry) return;
-    // Same flow as a card/pin click — expand + pan + mark active. A search
-    // hit is an explicit "show me THIS one" signal from the user, so lift
-    // every filter that would hide the target: the radius (if not 'any')
-    // AND the type filter (if the target's type isn't currently selected).
-    // Without this, picking a filtered-out result silently does nothing.
+    // A search hit is an explicit "show me THIS one" signal, so if the
+    // target's card is hidden we lift every filter that could be the
+    // cause. planFilterLiftForSearchHit (pure, unit-tested in
+    // search-select.test.ts) decides which.
     const card = cardForSlug(slug);
     if (!card) {
-      const { radius, types } = filters();
-      if (radius !== 'any') {
+      const plan = planFilterLiftForSearchHit(entry.location.type, filters());
+      if (plan.liftRadius) {
         filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
         if (radiusSel) radiusSel.value = 'any';
       }
-      if (types.size > 0 && !types.has(entry.location.type)) {
-        // Clear the type filter entirely — the user just asked for a
-        // specific location by name; they don't want it to be filtered.
+      if (plan.clearTypes) {
         filtersStore.dispatch({ type: 'clear-types' });
       }
     }
