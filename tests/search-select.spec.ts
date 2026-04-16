@@ -226,6 +226,38 @@ test('Enter: type filter hides the top match → filter lifts, match expands', a
   expect(await selectedPillKeys(page)).toEqual([]);
 });
 
+// ---------- VT-on regression guard ----------
+//
+// The rest of the spec runs under the playwright.config default
+// `reducedMotion: 'reduce'`, which disables `document.startViewTransition`
+// inside `render()` — so the deferred-renderImpl path is never exercised.
+// This describe opts out so the filter-lift + immediate cardForSlug
+// re-lookup flow runs through the real VT pipeline on engines that have
+// it (Chromium 111+, Safari 18+). Without the `render({animate:false})`
+// flush in selectHit, the first click after a filter-lift loses the
+// expand because renderImpl is deferred to the next tick.
+
+test.describe('VT-on: filter-lift + search-hit must not lose the expand', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test('click: type filter hides target, VT-deferred render does not swallow the expand', async ({ page }) => {
+    await waitReady(page);
+    await filterByType(page, 'bookstore', 'Bookstore');
+    await expect(page.locator(`.cafe-card[data-slug="${BAKERY_SLUG}"]`)).toBeHidden();
+
+    await searchFor(page, BAKERY_QUERY);
+    await clickResultForSlug(page, BAKERY_SLUG);
+
+    // Both must land on the FIRST search-pick (not after a second try).
+    // The assertion uses Playwright's auto-wait, so if the expand happens
+    // on a follow-up tick we'd still pass — but we also check the pills
+    // are cleared, which only holds if the lift actually completed AND
+    // the expand landed in the same user gesture.
+    await expectExpanded(page, BAKERY_SLUG);
+    expect(await selectedPillKeys(page)).toEqual([]);
+  });
+});
+
 test('ArrowDown + Enter: navigate then commit the second result', async ({ page }) => {
   await waitReady(page);
   // Query that returns multiple hits so we can navigate past the first.

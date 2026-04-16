@@ -1330,6 +1330,17 @@ for (const l of approved) {
       if (plan.clearTypes) {
         filtersStore.dispatch({ type: 'clear-types' });
       }
+      // Force a synchronous render before re-looking up the card.
+      // The filter-store subscriber's render() goes through
+      // `document.startViewTransition` on engines that support it
+      // (Safari 18+, Chrome 111+), which defers `renderImpl` to the
+      // next tick. Without this call, `cardForSlug(slug)` below still
+      // sees `display: none` on the card and returns null — the user
+      // observes the filter pill disappear but their selection never
+      // materializes. The VT-wrapped render queued by the subscriber
+      // still fires later; by then the DOM is already in the target
+      // state, so it's effectively a no-op.
+      render({ animate: false });
     }
     const reResolved = cardForSlug(slug);
     if (reResolved) expandCard(reResolved, entry, { scroll: true });
