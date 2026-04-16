@@ -1,13 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
 import Locator from '../components/Locator.astro';
-import { fetchLocations } from '../services/sheets';
+import { fetchLocations, fetchTypes } from '../services/sheets';
 
-const locations = await fetchLocations();
+// Run the two sheet reads in parallel — they're independent and network-bound.
+const [locations, types] = await Promise.all([fetchLocations(), fetchTypes()]);
 ---
 <Base
   title="Impact Cafes"
   description="Cafes and coffee shops with a mission — training and employment for people in recovery, reentry, and other under-served communities."
 >
-  <Locator locations={locations} />
+  <Locator locations={locations} types={types} />
 </Base>

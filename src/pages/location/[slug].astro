@@ -1,18 +1,23 @@
 ---
 import Base from '../../layouts/Base.astro';
 import MiniMap from '../../components/MiniMap.astro';
-import { fetchLocations } from '../../services/sheets';
+import { fetchLocations, fetchTypes } from '../../services/sheets';
 
 export async function getStaticPaths() {
-  const locations = await fetchLocations();
+  const [locations, types] = await Promise.all([fetchLocations(), fetchTypes()]);
   // Render Approved AND Hidden — keeps shared links working after a location closes.
   return locations.map((location) => ({
     params: { slug: location.slug },
-    props: { location },
+    // Pass the full types array so MiniMap can resolve this location's
+    // pin color + icon. Alternatives considered: pre-resolve the single
+    // LocationType at build and pass only that. Rejected because MiniMap
+    // already uses the array shape and the extra data is a few hundred
+    // bytes per page.
+    props: { location, types },
   }));
 }
 
-const { location } = Astro.props;
+const { location, types } = Astro.props;
 
 const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
   `${location.address}, ${location.city}, ${location.state}`
@@ -68,7 +73,7 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
     )}
 
     {location.status === 'Approved' && location.lat != null && location.lng != null && (
-      <MiniMap location={location} />
+      <MiniMap location={location} types={types} />
     )}
 
     {/* TODO: restore "Suggest an edit" link once the /suggest form flow works.

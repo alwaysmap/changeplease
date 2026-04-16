@@ -1,15 +1,16 @@
 ---
-import type { Location } from '../services/types';
+import type { Location, LocationType } from '../services/types';
 import { selectFeaturedSlugs } from '../lib/filterLocations';
 
 interface Props {
   locations: Location[];
+  types: LocationType[];
   defaultLat?: number;
   defaultLng?: number;
   defaultZoom?: number;
 }
 
-const { locations, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } = Astro.props;
+const { locations, types, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } = Astro.props;
 
 // Server-side payload for the client. Only the fields the locator needs.
 // Approved + Soon both appear on the map. Hidden locations keep their detail
@@ -223,7 +224,7 @@ const approved = locations
                       target="_blank"
                       rel="noopener"
                     >Directions</a>
-                    <a class="cafe-card__action cafe-card__action--primary" href={`/cafe/${c.slug}`}>Details →</a>
+                    <a class="cafe-card__action cafe-card__action--primary" href={`/location/${c.slug}`}>Details →</a>
                   </div>
                 </div>
               </li>
@@ -239,6 +240,7 @@ const approved = locations
 </section>
 
 <script type="application/json" id="locator-data" is:inline set:html={JSON.stringify(approved)} />
+<script type="application/json" id="locator-types" is:inline set:html={JSON.stringify(types)} />
 
 <script>
   import maplibregl from 'maplibre-gl';
@@ -248,7 +250,8 @@ const approved = locations
   // dependency. Importing through the npm package lets Vite fingerprint
   // and serve it from the same origin as the app.
   import 'maplibre-gl/dist/maplibre-gl.css';
-  import { CATEGORY_STYLES } from '../lib/categories';
+  import { resolveTypeStyle } from '../lib/type-styles';
+  import type { LocationType } from '../services/types';
   import { haversineMeters, formatDistance } from '../lib/distance';
   import { searchLocations } from '../lib/search';
   import {
@@ -279,6 +282,7 @@ const approved = locations
   };
 
   const dataEl = document.getElementById('locator-data') as HTMLScriptElement;
+  const typesEl = document.getElementById('locator-types') as HTMLScriptElement | null;
   const mapEl = document.getElementById('map') as HTMLDivElement;
   const listEl = document.getElementById('cafe-list') as HTMLUListElement | null;
   const countEl = document.getElementById('cafe-count') as HTMLElement | null;
@@ -286,6 +290,7 @@ const approved = locations
   const captionEl = document.getElementById('sort-caption') as HTMLElement | null;
 
   const locations: LocatorLocation[] = JSON.parse(dataEl.textContent || '[]');
+  const locationTypes: LocationType[] = JSON.parse(typesEl?.textContent || '[]');
 
   // ---- Popup state ----
   // Popup only opens on explicit click now (no hover-opens), so we only
@@ -536,17 +541,14 @@ const approved = locations
   }
 
   function buildPin(c: LocatorLocation): HTMLElement {
-    // Map the location type to legacy CATEGORY_STYLES for pin rendering.
-    // Unit 6 will replace this with runtime type-driven styling.
-    const typeToCategory: Record<string, keyof typeof CATEGORY_STYLES> = {
-      'coffee-shop': 'coffeeshop', 'cafe': 'cafe', 'other': 'other',
-    };
-    const catKey = typeToCategory[c.type] ?? 'other';
-    const cat = CATEGORY_STYLES[catKey];
+    // Pin color + icon are driven by the Types data emitted at build time.
+    // resolveTypeStyle falls back to a neutral grey + heart if the location's
+    // type key isn't found in the types array (data-drift safety).
+    const style = resolveTypeStyle(c.type, locationTypes);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cafe-pin';
-    btn.setAttribute('aria-label', `${cat.label}: show details for ${c.name}`);
+    btn.setAttribute('aria-label', `${style.label}: show details for ${c.name}`);
     // data-slug lets tests (and future a11y wiring) target pins by cafe.
     // MapLibre wraps the marker element and overrides aria-label with its
     // own generic "Map marker", so the aria-label above isn't stable for
@@ -564,11 +566,11 @@ const approved = locations
       <svg class="cafe-pin__svg" width="48" height="60" viewBox="-2 -2 48 60" aria-hidden="true">
         <g class="cafe-pin__full">
           <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
-                fill="${cat.color}" stroke="white" stroke-width="2.5"/>
-          <g transform="translate(13 13) scale(0.75)" fill="white">${cat.icon}</g>
+                fill="${style.color}" stroke="white" stroke-width="2.5"/>
+          <g transform="translate(13 13) scale(0.75)" fill="white"><path d="${style.svgPath}"/></g>
         </g>
         <g class="cafe-pin__dot">
-          <circle cx="22" cy="50" r="6" fill="${cat.color}" stroke="white" stroke-width="2"/>
+          <circle cx="22" cy="50" r="6" fill="${style.color}" stroke="white" stroke-width="2"/>
         </g>
       </svg>
     `;
@@ -602,7 +604,7 @@ const approved = locations
       maxWidth: '260px',
     }).setHTML(
       `<div class="popup">` +
-        `<a class="popup__name" href="/cafe/${encodeURIComponent(c.slug)}">` +
+        `<a class="popup__name" href="/location/${encodeURIComponent(c.slug)}">` +
           (c.featured ? '<span class="featured-star" aria-label="Featured">\u2605</span> ' : '') +
           `${escapeHtml(c.name)}` +
         `</a>` +
