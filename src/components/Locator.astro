@@ -748,11 +748,22 @@ for (const l of approved) {
     // they're still clickable, and their faded state makes it obvious where
     // the current radius cuts off.
     const radiusMeters = radius === 'any' ? Infinity : radius * METERS_PER_MILE;
-    for (const { location, marker } of entries) {
+    for (const entry of entries) {
+      const { location, marker } = entry;
       const el = marker.getElement();
-      el.style.display = (types.size === 0 || types.has(location.type)) ? '' : 'none';
+      const visible = types.size === 0 || types.has(location.type);
+      el.style.display = visible ? '' : 'none';
       const outside = haversineMeters(location, reference) > radiusMeters;
       el.classList.toggle('cafe-pin--dim', outside);
+      // When a filter hides a marker, tear down any attached popup/card
+      // selection so the label doesn't linger over empty map with no pin
+      // to anchor it. Without this, deselecting the current location's
+      // type leaves a ghost popup floating where the pin used to be.
+      if (!visible) {
+        if (entry.popup.isOpen()) entry.popup.remove();
+        if (activeEntry === entry) activeEntry = null;
+        if (expandedCard?.dataset.slug === location.slug) collapseCard(expandedCard);
+      }
     }
 
     if (!listEl) return;
