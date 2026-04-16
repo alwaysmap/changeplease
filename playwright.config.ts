@@ -30,7 +30,7 @@ export default defineConfig({
     // (no on-demand bundling), and serves the real production HTML so tests
     // exercise what users will actually see. Playwright builds before each
     // run — dev loop uses `npm run test:unit` for fast feedback.
-    command: 'npm run build:bigdata && USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro preview --host --port 4322',
+    command: 'npm run build:bigdata && USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro preview --host --port 4322',
     url: 'http://localhost:4322',
     reuseExistingServer: !process.env.CI,
     timeout: 90_000,

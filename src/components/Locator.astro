@@ -261,7 +261,12 @@ for (const l of approved) {
   import * as mapEffects from '../locator/map-effects';
   import { radiusScrimFeature } from '../locator/scrim';
   import { animate, lerpLatLng, type AnimateHandle } from '../locator/animate';
-  import { readFocusFromUrl, writeFocusToUrl } from '../locator/url-sync';
+  import {
+    readFocusFromUrl,
+    writeFocusToUrl,
+    readTypesFromUrl,
+    writeTypesToUrl,
+  } from '../locator/url-sync';
   import {
     createStore,
     initialFilters,
@@ -1146,6 +1151,32 @@ for (const l of approved) {
     typeFilterApi?.setSelected(state.types);
     typeFilterApi?.setCounts(computeVisibleCounts());
   });
+
+  // ---- Seed type filter from ?types= URL param, then subscribe store → URL ----
+  // Mount-order discipline matters here. The URL is the source of truth for
+  // initial filter state when present; we must read it BEFORE wiring the
+  // store→URL writer, or the writer's first firing (from the seed's
+  // dispatches) would clobber the URL's value with the empty default.
+  //
+  // Order:
+  //   1. Parse ?types= from the URL.
+  //   2. Intersect with the known type keys from props; drop unknown silently
+  //      (URL survives as input — we don't rewrite it on mount).
+  //   3. Dispatch one toggle-type per known key to seed the store. This also
+  //      propagates through the already-wired pill/count/render subscribers
+  //      above, so the UI (pills + list narrowing) reflects the URL.
+  //   4. Subscribe store → URL so subsequent user filter changes round-trip
+  //      via history.replaceState (no back-history entries; plan R7).
+  {
+    const knownKeys = new Set(locationTypes.map((t) => t.key));
+    const seedKeys = readTypesFromUrl().filter((k) => knownKeys.has(k));
+    for (const key of seedKeys) {
+      filtersStore.dispatch({ type: 'toggle-type', key, on: true });
+    }
+    filtersStore.subscribe((state) => {
+      writeTypesToUrl([...state.types]);
+    });
+  }
 
   // ---- Empty-state "Clear filters" link ----
   const emptyFilterClear = document.getElementById('empty-filter-clear') as HTMLButtonElement | null;
