@@ -1885,6 +1885,15 @@ for (const l of approved) {
       height: 32px;
       min-height: 32px;
       box-sizing: border-box;
+      /* Kill user-agent margins. Native <select> in particular ships with
+         6px top/bottom margin in Safari/WebKit (visible in the box model
+         inspector as `margin: 6 6`), which silently makes the select's
+         margin-box 44px tall. Flexbox then stretches `.locator__controls`
+         to 44px to accommodate it, and every other 32px control sits
+         visually higher than the select even though all margin-box
+         midlines are aligned. Resetting margin on every control brings
+         the bar back to a tight 32px row. */
+      margin: 0;
     }
   }
 
