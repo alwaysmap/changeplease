@@ -51,7 +51,7 @@ for (const l of approved) {
   else initialCounts[l.type] = 1;
 }
 ---
-<section class="locator" aria-label="Cafe locator">
+<section class="locator" aria-label="Location finder">
   <div class="locator__controls">
     <TypeFilter types={types} counts={initialCounts} />
     <label class="radius-select">
@@ -88,7 +88,7 @@ for (const l of approved) {
         type="search"
         class="cafe-search__input"
         placeholder="Search by name…"
-        aria-label="Search cafes by name"
+        aria-label="Search locations by name"
         aria-autocomplete="list"
         aria-controls="cafe-search-results"
         autocomplete="off"
@@ -144,13 +144,13 @@ for (const l of approved) {
     </div>
 
     <section class="locator__sidebar" aria-labelledby="sidebar-heading">
-      <h2 id="sidebar-heading" class="visually-hidden">Cafes in view</h2>
+      <h2 id="sidebar-heading" class="visually-hidden">Locations in view</h2>
 
       {approved.length === 0 ? (
         <div class="empty-state">
-          <h3>No cafes on the map yet</h3>
+          <h3>No locations on the map yet</h3>
           <p>Check back soon.</p>
-          {/* TODO: restore <a class="btn btn--primary" href="/suggest">Suggest a cafe</a> once the form flow works */}
+          {/* TODO: restore <a class="btn btn--primary" href="/suggest">Suggest a location</a> once the form flow works */}
         </div>
       ) : (
         <>
@@ -166,7 +166,7 @@ for (const l of approved) {
                 data-featured={c.featured ? '1' : '0'}
               >
                 {c.featured && (
-                  <span class="cafe-card__featured-badge" aria-label="Featured" title="Featured cafe">★</span>
+                  <span class="cafe-card__featured-badge" aria-label="Featured" title="Featured location">★</span>
                 )}
                 <button
                   type="button"
@@ -202,8 +202,8 @@ for (const l of approved) {
                       type="button"
                       class="cafe-card__action cafe-card__action--icon"
                       data-card-zoom
-                      aria-label="Zoom map to this cafe"
-                      title="Zoom map to this cafe"
+                      aria-label="Zoom map to this location"
+                      title="Zoom map to this location"
                     >
                       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="7" cy="7" r="4.5"/>
