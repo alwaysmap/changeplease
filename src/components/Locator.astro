@@ -1315,13 +1315,23 @@ for (const l of approved) {
     if (!searchInput || !searchResults) return;
     const entry = entries.find((e) => e.location.slug === slug);
     if (!entry) return;
+    // Same flow as a card/pin click — expand + pan + mark active. A search
+    // hit is an explicit "show me THIS one" signal from the user, so lift
+    // every filter that would hide the target: the radius (if not 'any')
+    // AND the type filter (if the target's type isn't currently selected).
+    // Without this, picking a filtered-out result silently does nothing.
     const card = cardForSlug(slug);
-    // Same flow as a card/pin click — expand + pan + mark active. If the
-    // card is filtered out (category off or outside radius), we can still
-    // find it via the entries map; lift the radius so it becomes visible.
-    if (!card && filters().radius !== 'any') {
-      filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
-      if (radiusSel) radiusSel.value = 'any';
+    if (!card) {
+      const { radius, types } = filters();
+      if (radius !== 'any') {
+        filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
+        if (radiusSel) radiusSel.value = 'any';
+      }
+      if (types.size > 0 && !types.has(entry.location.type)) {
+        // Clear the type filter entirely — the user just asked for a
+        // specific location by name; they don't want it to be filtered.
+        filtersStore.dispatch({ type: 'clear-types' });
+      }
     }
     const reResolved = cardForSlug(slug);
     if (reResolved) expandCard(reResolved, entry, { scroll: true });
