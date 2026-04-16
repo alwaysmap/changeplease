@@ -1,0 +1,6 @@
+[
+  { "key": "coffee-shop", "label": "Coffee Shop", "color": "#5d4037", "icon": "coffee" },
+  { "key": "cafe", "label": "Cafe", "color": "#c97551", "icon": "restaurant" },
+  { "key": "bakery", "label": "Bakery", "color": "#8d6e63", "icon": "bakery" },
+  { "key": "other", "label": "Other", "color": "#4a7c59", "icon": "heart" }
+]

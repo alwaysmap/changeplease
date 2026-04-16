@@ -1,6 +1,13 @@
 export type CafeStatus = 'Pending' | 'Approved' | 'Soon' | 'Hidden';
 export type CafeCategory = 'coffeeshop' | 'cafe' | 'other';
 
+export interface LocationType {
+  key: string;
+  label: string;
+  color: string;
+  icon: string;
+}
+
 export interface Cafe {
   /** Stable identifier. Currently the slug (derived from Name by sheet formula). */
   id: string;

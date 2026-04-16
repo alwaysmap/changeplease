@@ -1,5 +1,6 @@
-import type { Cafe, CafeCategory, CafeStatus } from './types';
-import { loadFixtures } from './fixtures';
+import type { Cafe, CafeCategory, CafeStatus, LocationType } from './types';
+import { loadFixtures, loadTypesFixture } from './fixtures';
+import { hasIcon } from '../lib/location-type-icons';
 
 // Read via Google Sheets' public CSV export. Requires the sheet to be
 // "Anyone with the link → Viewer". No API key, no service account — the
@@ -128,7 +129,7 @@ function ensureUniqueSlugs(cafes: Cafe[]): Cafe[] {
 }
 
 // Minimal CSV parser: handles quoted values, doubled-quote escapes, and CRLF.
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -155,4 +156,88 @@ function parseCsv(text: string): string[][] {
     rows.push(row);
   }
   return rows;
+}
+
+// ---------------------------------------------------------------------------
+// Types tab
+// ---------------------------------------------------------------------------
+
+const TYPES_REQUIRED_HEADERS = ['key', 'label', 'color', 'icon'] as const;
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export async function fetchTypes(): Promise<LocationType[]> {
+  if (process.env.USE_FIXTURES) {
+    console.log('[sheets] USE_FIXTURES set; using fixtures from public/fixtures/types.json');
+    return loadTypesFixture();
+  }
+
+  const sheetId = process.env.SHEET_ID;
+  const sheetTab = process.env.SHEET_TAB_TYPES || 'Types';
+
+  if (!sheetId) {
+    console.warn('[sheets] SHEET_ID not set; using fixtures from public/fixtures/types.json');
+    return loadTypesFixture();
+  }
+
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetTab)}&_t=${Date.now()}`;
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`[sheets] CSV fetch failed: ${res.status} ${await res.text().catch(() => '')}`);
+  }
+  const csv = await res.text();
+  return parseTypesFromCsv(csv, sheetTab);
+}
+
+export function parseTypesFromCsv(csv: string, sheetTab: string = 'Types'): LocationType[] {
+  const rows = parseCsv(csv);
+  if (rows.length === 0) return [];
+
+  const headers = rows[0].map((h) => h.trim());
+  const indexOf = (name: string) => {
+    const i = headers.indexOf(name);
+    if (i < 0) {
+      throw new Error(
+        `[sheets] Required column header "${name}" not found in sheet "${sheetTab}". ` +
+        `Found headers: ${headers.join(', ')}. ` +
+        `If you renamed this column, either rename it back or update src/services/sheets.ts.`
+      );
+    }
+    return i;
+  };
+  for (const h of TYPES_REQUIRED_HEADERS) indexOf(h);
+
+  const cols = Object.fromEntries(TYPES_REQUIRED_HEADERS.map((h) => [h, indexOf(h)])) as Record<string, number>;
+
+  const types: LocationType[] = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+
+    const keyRaw = (row[cols.key] ?? '').trim();
+    if (!keyRaw) continue; // skip empty rows silently
+
+    const key = keyRaw.toLowerCase();
+    const label = (row[cols.label] ?? '').trim();
+    const color = (row[cols.color] ?? '').trim();
+    const icon = (row[cols.icon] ?? '').trim();
+
+    if (!HEX_COLOR_RE.test(color)) {
+      throw new Error(
+        `[sheets] Invalid hex color "${color}" in Types row ${r + 1}. ` +
+        `Expected format: #RRGGBB (e.g. #5d4037).`
+      );
+    }
+
+    if (!hasIcon(icon)) {
+      throw new Error(
+        `[sheets] Unknown icon slug "${icon}" in Types row ${r + 1}. ` +
+        `Check src/lib/location-type-icons.ts for available slugs.`
+      );
+    }
+
+    types.push({ key, label, color, icon });
+  }
+
+  return types;
 }
