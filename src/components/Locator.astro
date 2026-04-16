@@ -678,7 +678,29 @@ const approved = cafes
   // list re-orders twice in quick succession.
   let pendingReference: { lat: number; lng: number } | null = null;
 
-  function render() {
+  // Pan-driven renders run without the View Transition. Reasoning:
+  // `document.startViewTransition` snapshots the live page (map canvas
+  // included), freezes it as a pseudo-element, and cross-fades to the
+  // new DOM over ~250ms. During those 250ms the USER SEES the frozen
+  // screenshot, not the live MapLibre canvas — so a drag the user
+  // starts mid-VT visibly produces no map movement until the VT ends,
+  // then the map snaps. This looked like "drags getting dropped" but
+  // the map was actually panning internally the whole time. Cost is
+  // independent of dataset size (3 cafes or 500, same snapshot work),
+  // matching reports of the bug with only the production 3-cafe fixture.
+  //
+  // We mark a pending pan render when the user starts dragging, and
+  // keep that mark until the render that settles the pan has actually
+  // run. A timestamp-cooldown approach is fragile because MapLibre
+  // inertia (~300ms after dragend) plus our 200ms render debounce can
+  // easily exceed any fixed window, letting the follow-up render slip
+  // back into the VT path. A flag cleared only at render-commit time
+  // can't drift. Filter-chip and radius changes still use the VT — they
+  // happen one at a time and the animation reads as polish.
+  let pendingPanRender = false;
+  function render(options: { animate?: boolean } = {}) {
+    const animate = options.animate ?? !pendingPanRender;
+    if (pendingPanRender) pendingPanRender = false;
     // Wrap DOM mutations in a View Transition when available so card
     // re-sorts animate positions + sizes instead of snap-shuffling. The
     // `.is-sorting` class on the list hides dynamic text (distance badges)
@@ -690,7 +712,7 @@ const approved = cafes
     };
     const doc = document as DocWithVT;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!reduced && typeof doc.startViewTransition === 'function' && listEl) {
+    if (animate && !reduced && typeof doc.startViewTransition === 'function' && listEl) {
       listEl.classList.add('is-sorting');
       const vt = doc.startViewTransition(renderImpl);
       vt.finished.finally(() => listEl?.classList.remove('is-sorting'));
@@ -794,19 +816,51 @@ const approved = cafes
     }
   }
 
-  // Debounce moveend → render with rAF. At 50 pins the unthrottled version
-  // is fine; at 200+ it stutters on mid-range mobile. Cheap insurance.
-  let renderScheduled = false;
+  // Debounce moveend → render. renderImpl itself (50+ cards: filter,
+  // sort by distance, DOM reorder via appendChild, distance-badge update)
+  // takes tens of ms on a mid-range device. Running it synchronously
+  // after every flick of a back-to-back pan burst starves the input
+  // thread — the next mousedown/touchstart either queues behind the
+  // render work or its gesture is already partway through by the time
+  // MapLibre picks it up. Symptom: the second (and sometimes third)
+  // drag of a burst appears to do nothing.
+  //
+  // 200ms of quiet after the last moveend is long enough that a user's
+  // next flick (which typically starts 80–150ms after the previous
+  // one releases) cancels the pending render instead of competing with
+  // it. When the burst finally stops, one render runs for the final
+  // state. Dragstart also cancels any pending render so the in-flight
+  // drag never contends with a render it's about to invalidate anyway.
+  let pendingRenderTimer: ReturnType<typeof setTimeout> | null = null;
+  const RENDER_DEBOUNCE_MS = 200;
   function scheduleRender() {
-    if (renderScheduled) return;
-    renderScheduled = true;
-    requestAnimationFrame(() => {
-      renderScheduled = false;
+    if (pendingRenderTimer !== null) clearTimeout(pendingRenderTimer);
+    pendingRenderTimer = setTimeout(() => {
+      pendingRenderTimer = null;
       render();
-    });
+    }, RENDER_DEBOUNCE_MS);
+  }
+  function cancelPendingRender() {
+    if (pendingRenderTimer !== null) {
+      clearTimeout(pendingRenderTimer);
+      pendingRenderTimer = null;
+    }
   }
 
   // ---- Wiring ----
+  // Track user-driven drags so pan-triggered renders skip the expensive
+  // View Transition (see `render()` above). dragstart fires before any
+  // move events; dragend bumps again so a burst of back-to-back drags
+  // keeps the cooldown window alive for the full sequence.
+  map.on('dragstart', () => {
+    // Mark the upcoming render as pan-driven; cleared when the render
+    // that consumes it actually runs. Survives MapLibre inertia +
+    // debounce without any fixed-duration window to tune.
+    pendingPanRender = true;
+    // Cancel any pending render from the previous drag — it's about to
+    // be obsolete and running it now just eats input-handler budget.
+    cancelPendingRender();
+  });
   // Re-render on meaningful map movement. We skip render when the center
   // hasn't changed from our last render (zoom-only, or programmatic pans
   // we've already rendered for via pendingReference). 1m threshold avoids
@@ -1690,6 +1744,27 @@ const approved = cafes
       justify-content: flex-start;
       align-items: center;
       gap: 0.75rem;
+    }
+  }
+
+  /* Desktop: equalize heights across the controls so vertical centering
+     reads correctly. The search input was rendering ~32–36px tall (font
+     metrics + padding) while the radius select and anchor-toggle were
+     fixed at 28px. With `align-items: center` everything is technically
+     centered, but the eye reads the smaller controls as bottom-aligned
+     when one neighbor is visibly taller. Pin all three interactive
+     controls to the same height; the WITHIN label centers naturally
+     against them. */
+  @media (min-width: 900px) {
+    .locator__controls {
+      align-items: center;
+    }
+    .locator__controls .anchor-toggle,
+    .locator__controls .radius-select select,
+    .locator__controls .cafe-search__input {
+      height: 32px;
+      min-height: 32px;
+      box-sizing: border-box;
     }
   }
 

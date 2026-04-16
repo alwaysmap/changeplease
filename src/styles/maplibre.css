@@ -23,13 +23,18 @@
   cursor: pointer;
   display: block;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.15s ease-out;
+  /* No transition on `.cafe-pin` — MapLibre sets the marker's translate
+     directly on this element via inline style on every frame of a pan or
+     zoom. A `transition: transform` here makes the pin try to ease to
+     each new translate, so pins visibly lag and chase the map during
+     interaction. Worse, the easing never settles because the next frame
+     redirects it. The hover/focus scale that previously lived here was
+     also dead: inline `style.transform` beats class-level `transform`,
+     so the `:hover { transform: scale(...) }` rule never won the cascade.
+     If we ever want a pin scale-up on hover, do it on a child element
+     (e.g. `.cafe-pin__svg`) where MapLibre is not writing transforms. */
 }
-.cafe-pin:hover,
-.cafe-pin:focus-visible {
-  transform: scale(1.08);
-  outline: none;
-}
+.cafe-pin:focus-visible { outline: none; }
 /* Pins outside the active radius filter render as a small circle (dot) in
    the category color instead of the full teardrop. Both shapes live in the
    same SVG — class toggles which is visible. Hover/focus reveal the full
@@ -49,8 +54,19 @@
    a soft gray glow and is raised above its neighbors so it's never obscured
    by nearby pins. Keeps the standard white stroke — the glow alone is the
    affordance. */
-.cafe-pin--active {
-  z-index: 2;
+/* Lift the active pin above EVERY other marker on the map — neighbouring
+   cafe pins, the user-location dot, and any other Marker MapLibre stacks
+   into the same canvas-overlay layer. The z-index has to live on the
+   MapLibre marker wrapper (the `.maplibregl-marker` div), not on
+   `.cafe-pin` itself: `.cafe-pin` is `position: static` on purpose (see
+   the comment at the top of this file — making it `relative` breaks
+   MapLibre's translate-based positioning), and z-index has no effect on
+   statically-positioned elements. The wrapper is `position: absolute`
+   inline, so z-index applies there. We use a deliberately large value so
+   the active pin also beats anything we might add later (a focused
+   user-dot, secondary highlight markers, etc.) without further tuning. */
+.maplibregl-marker:has(.cafe-pin--active) {
+  z-index: 1000 !important;
 }
 .cafe-pin--active .cafe-pin__svg {
   /* Glow uses the --active-glow tertiary derived from --accent via hue
@@ -102,6 +118,13 @@
 .maplibregl-popup,
 .maplibregl-popup-content,
 .maplibregl-popup-tip { pointer-events: none !important; }
+
+/* Popups label the active pin, so they have to sit above EVERY other
+   marker — including the active pin itself (z-index 1000 above). 1001
+   keeps the pair tightly bound: the active pin beats neighbours, and the
+   popup labelling it beats the active pin. Both are well above MapLibre's
+   default marker z-index (auto) so unrelated markers stay underneath. */
+.maplibregl-popup { z-index: 1001 !important; }
 .maplibregl-popup a,
 .maplibregl-popup button { pointer-events: auto !important; }
 
