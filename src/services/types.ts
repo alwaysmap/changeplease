@@ -1,5 +1,4 @@
-export type CafeStatus = 'Pending' | 'Approved' | 'Soon' | 'Hidden';
-export type CafeCategory = 'coffeeshop' | 'cafe' | 'other';
+export type LocationStatus = 'Pending' | 'Approved' | 'Soon' | 'Hidden';
 
 export interface LocationType {
   key: string;
@@ -8,7 +7,7 @@ export interface LocationType {
   icon: string;
 }
 
-export interface Cafe {
+export interface Location {
   /** Stable identifier. Currently the slug (derived from Name by sheet formula). */
   id: string;
   name: string;
@@ -23,12 +22,12 @@ export interface Cafe {
   populationsServed: string[];
   hiringModel: string | null;
   photo: { url: string } | null;
-  category: CafeCategory;
+  type: string;
   featured: boolean;
   /** ISO-8601 date string (or null). Source of truth for which "Featured"
-      cafes float to the top — only the 3 most recently-updated featured
-      cafes are treated as featured in the list, the rest fall through to
+      locations float to the top — only the 3 most recently-updated featured
+      locations are treated as featured in the list, the rest fall through to
       normal distance sort. */
   lastModified: string | null;
-  status: CafeStatus;
+  status: LocationStatus;
 }

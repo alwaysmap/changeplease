@@ -1,4 +1,4 @@
-import type { Cafe, CafeCategory, CafeStatus, LocationType } from './types';
+import type { Location, LocationStatus, LocationType } from './types';
 import { loadFixtures, loadTypesFixture } from './fixtures';
 import { hasIcon } from '../lib/location-type-icons';
 
@@ -12,16 +12,16 @@ import { hasIcon } from '../lib/location-type-icons';
 const REQUIRED_HEADERS = [
   'Name', 'Slug', 'Address', 'City', 'State', 'Lat', 'Lng',
   'Geocoded Address', 'Website', 'Mission', 'Populations Served',
-  'Hiring Model', 'Photo URL', 'Category', 'Featured', 'Status',
+  'Hiring Model', 'Photo URL', 'Type', 'Featured', 'Status',
   'Notes', 'Last Modified',
 ] as const;
 
-export async function fetchCafes(): Promise<Cafe[]> {
+export async function fetchLocations(): Promise<Location[]> {
   // Explicit opt-in to fixtures regardless of whether SHEET_ID is set. Lets
   // you run `USE_FIXTURES=1 npm run build` (or `npm run dev:fast`) without
   // having to blank out your .env.
   if (process.env.USE_FIXTURES) {
-    console.log('[sheets] USE_FIXTURES set; using fixtures from public/fixtures/cafes.json');
+    console.log('[sheets] USE_FIXTURES set; using fixtures from public/fixtures/locations.json');
     return loadFixtures();
   }
 
@@ -29,7 +29,7 @@ export async function fetchCafes(): Promise<Cafe[]> {
   const sheetTab = process.env.SHEET_TAB || 'Locations';
 
   if (!sheetId) {
-    console.warn('[sheets] SHEET_ID not set; using fixtures from public/fixtures/cafes.json');
+    console.warn('[sheets] SHEET_ID not set; using fixtures from public/fixtures/locations.json');
     return loadFixtures();
   }
 
@@ -62,7 +62,7 @@ export async function fetchCafes(): Promise<Cafe[]> {
 
   const cols = Object.fromEntries(REQUIRED_HEADERS.map((h) => [h, indexOf(h)])) as Record<string, number>;
 
-  const cafes: Cafe[] = [];
+  const locations: Location[] = [];
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
     if (!row || row.length === 0) continue;
@@ -76,13 +76,11 @@ export async function fetchCafes(): Promise<Cafe[]> {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
 
     const slug = (row[cols.Slug] ?? '').trim() || slugify(name);
-    const categoryRaw = (row[cols.Category] ?? '').trim().toLowerCase();
-    const category: CafeCategory =
-      categoryRaw === 'coffeeshop' || categoryRaw === 'cafe' ? categoryRaw : 'other';
+    const type = (row[cols.Type] ?? '').trim().toLowerCase() || 'other';
     const photoUrl = (row[cols['Photo URL']] ?? '').trim();
     const featuredRaw = (row[cols.Featured] ?? '').trim().toLowerCase();
 
-    cafes.push({
+    locations.push({
       id: slug,
       name,
       slug,
@@ -96,14 +94,14 @@ export async function fetchCafes(): Promise<Cafe[]> {
       populationsServed: parseMulti(row[cols['Populations Served']] ?? ''),
       hiringModel: (row[cols['Hiring Model']] ?? '').trim() || null,
       photo: photoUrl ? { url: photoUrl } : null,
-      category,
+      type,
       featured: featuredRaw === 'true' || featuredRaw === 'yes',
       lastModified: (row[cols['Last Modified']] ?? '').trim() || null,
-      status: statusRaw as CafeStatus,
+      status: statusRaw as LocationStatus,
     });
   }
 
-  return ensureUniqueSlugs(cafes);
+  return ensureUniqueSlugs(locations);
 }
 
 function parseMulti(s: string): string[] {
@@ -114,17 +112,17 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-// Defensive: if two cafes end up with the same slug, suffix the duplicates
+// Defensive: if two locations end up with the same slug, suffix the duplicates
 // so URLs stay unique and the build doesn't crash on a getStaticPaths collision.
-function ensureUniqueSlugs(cafes: Cafe[]): Cafe[] {
+function ensureUniqueSlugs(locations: Location[]): Location[] {
   const seen = new Map<string, number>();
-  return cafes.map((cafe) => {
-    const count = (seen.get(cafe.slug) ?? 0) + 1;
-    seen.set(cafe.slug, count);
-    if (count === 1) return cafe;
-    const uniqueSlug = `${cafe.slug}-${count}`;
-    console.warn(`[sheets] duplicate slug "${cafe.slug}" — using "${uniqueSlug}". Fix this in the sheet.`);
-    return { ...cafe, slug: uniqueSlug, id: uniqueSlug };
+  return locations.map((loc) => {
+    const count = (seen.get(loc.slug) ?? 0) + 1;
+    seen.set(loc.slug, count);
+    if (count === 1) return loc;
+    const uniqueSlug = `${loc.slug}-${count}`;
+    console.warn(`[sheets] duplicate slug "${loc.slug}" — using "${uniqueSlug}". Fix this in the sheet.`);
+    return { ...loc, slug: uniqueSlug, id: uniqueSlug };
   });
 }
 

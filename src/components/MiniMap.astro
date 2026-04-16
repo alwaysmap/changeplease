@@ -1,22 +1,22 @@
 ---
-import type { Cafe } from '../services/types';
+import type { Location } from '../services/types';
 
 interface Props {
-  cafe: Cafe;
+  location: Location;
   zoom?: number;
 }
 
-const { cafe, zoom = 14 } = Astro.props;
+const { location, zoom = 14 } = Astro.props;
 ---
 <div
   class="minimap"
-  data-lat={cafe.lat}
-  data-lng={cafe.lng}
+  data-lat={location.lat}
+  data-lng={location.lng}
   data-zoom={zoom}
-  data-category={cafe.category}
-  data-name={cafe.name}
+  data-type={location.type}
+  data-name={location.name}
   role="img"
-  aria-label={`Neighborhood map showing ${cafe.name}`}
+  aria-label={`Neighborhood map showing ${location.name}`}
 ></div>
 
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
@@ -24,15 +24,19 @@ const { cafe, zoom = 14 } = Astro.props;
 <script>
   import maplibregl from 'maplibre-gl';
   import { CATEGORY_STYLES } from '../lib/categories';
-  import type { CafeCategory } from '../services/types';
   import '../styles/maplibre.css';
 
   for (const el of Array.from(document.querySelectorAll('.minimap')) as HTMLDivElement[]) {
     const lat = Number(el.dataset.lat);
     const lng = Number(el.dataset.lng);
     const zoom = Number(el.dataset.zoom) || 14;
-    const category = (el.dataset.category as CafeCategory) || 'other';
-    const cat = CATEGORY_STYLES[category];
+    const locType = el.dataset.type || 'other';
+    // Map the location type to legacy CATEGORY_STYLES for pin rendering.
+    // Unit 6 will replace this with runtime type-driven styling.
+    const typeToCategory: Record<string, keyof typeof CATEGORY_STYLES> = {
+      'coffee-shop': 'coffeeshop', 'cafe': 'cafe', 'other': 'other',
+    };
+    const cat = CATEGORY_STYLES[typeToCategory[locType] ?? 'other'];
 
     const map = new maplibregl.Map({
       container: el,

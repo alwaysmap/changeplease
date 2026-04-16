@@ -3,9 +3,9 @@ import type maplibregl from 'maplibre-gl';
 /** Animation timings. Named so every `flyTo`/`panTo` site doesn't pick its
  *  own cocktail — tempo tweaks happen in one place. */
 export const TIMINGS = {
-  /** Focus a specific cafe at high zoom (click on zoom button, ?focus=). */
+  /** Focus a specific location at high zoom (click on zoom button, ?focus=). */
   focus: { duration: 700, zoom: 15 },
-  /** Pan to a cafe, preserving current zoom (expand card). */
+  /** Pan to a location, preserving current zoom (expand card). */
   pan: { duration: 600 },
   /** Fit-to-radius animation when the user picks a radius. */
   fitRadius: { duration: 600 },
@@ -13,8 +13,8 @@ export const TIMINGS = {
   frame: { duration: 700 },
 } as const;
 
-/** Fly-and-zoom to a specific cafe location (highest-intent focus). */
-export function focusCafe(
+/** Fly-and-zoom to a specific location (highest-intent focus). */
+export function focusLocation(
   map: maplibregl.Map,
   coords: { lat: number; lng: number },
 ): void {
@@ -26,8 +26,8 @@ export function focusCafe(
   });
 }
 
-/** Pan to a cafe without changing zoom (card expansion). */
-export function panToCafe(
+/** Pan to a location without changing zoom (card expansion). */
+export function panToLocation(
   map: maplibregl.Map,
   coords: { lat: number; lng: number },
 ): void {
@@ -58,18 +58,18 @@ export function frameRadius(
   });
 }
 
-/** Frame all cafes (first-load fallback when no location / no ?focus). */
+/** Frame all locations (first-load fallback when no location / no ?focus). */
 export function frameAll(
   map: maplibregl.Map,
   mapLib: typeof maplibregl,
-  cafes: Array<{ lat: number; lng: number }>,
+  locations: Array<{ lat: number; lng: number }>,
   animate: boolean,
 ): void {
-  if (cafes.length === 0) return;
+  if (locations.length === 0) return;
   const duration = animate ? TIMINGS.frame.duration : 0;
-  if (cafes.length === 1) {
+  if (locations.length === 1) {
     map.flyTo({
-      center: [cafes[0].lng, cafes[0].lat],
+      center: [locations[0].lng, locations[0].lat],
       zoom: 12,
       duration,
       animate,
@@ -77,10 +77,10 @@ export function frameAll(
     return;
   }
   const bounds = new mapLib.LngLatBounds(
-    [cafes[0].lng, cafes[0].lat],
-    [cafes[0].lng, cafes[0].lat],
+    [locations[0].lng, locations[0].lat],
+    [locations[0].lng, locations[0].lat],
   );
-  for (const c of cafes) bounds.extend([c.lng, c.lat]);
+  for (const c of locations) bounds.extend([c.lng, c.lat]);
   map.fitBounds(bounds, {
     padding: { top: 90, bottom: 60, left: 60, right: 90 },
     maxZoom: 12,
@@ -89,7 +89,7 @@ export function frameAll(
   });
 }
 
-/** Frame user location + N nearest cafes (geolocate success). */
+/** Frame user location + N nearest locations (geolocate success). */
 export function frameUserAndNearest(
   map: maplibregl.Map,
   mapLib: typeof maplibregl,

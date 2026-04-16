@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "dev:fast": "USE_FIXTURES=1 astro dev",
-    "dev:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro dev",
-    "build": "USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro build",
+    "dev:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro dev",
+    "build": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro build",
     "build:fast": "USE_FIXTURES=1 astro build",
     "preview": "astro preview",
     "check": "astro check",
@@ -19,8 +19,8 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:visual": "playwright test",
-    "preview:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro preview",
-    "build:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro build"
+    "preview:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro preview",
+    "build:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro build"
   },
   "dependencies": {
     "astro": "^5.0.0",

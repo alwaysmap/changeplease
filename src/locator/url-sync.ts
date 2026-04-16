@@ -1,4 +1,4 @@
-/** Keep the URL's ?focus= param in sync with the selected cafe slug.
+/** Keep the URL's ?focus= param in sync with the selected location slug.
  *  Uses history.replaceState so clicks don't pollute browser back-history
  *  — the cafe selection is state, not a navigation event. */
 

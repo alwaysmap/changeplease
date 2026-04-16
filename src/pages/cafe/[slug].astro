@@ -1,74 +1,74 @@
 ---
 import Base from '../../layouts/Base.astro';
 import MiniMap from '../../components/MiniMap.astro';
-import { fetchCafes } from '../../services/sheets';
+import { fetchLocations } from '../../services/sheets';
 
 export async function getStaticPaths() {
-  const cafes = await fetchCafes();
-  // Render Approved AND Hidden — keeps shared links working after a cafe closes.
-  return cafes.map((cafe) => ({
-    params: { slug: cafe.slug },
-    props: { cafe },
+  const locations = await fetchLocations();
+  // Render Approved AND Hidden — keeps shared links working after a location closes.
+  return locations.map((location) => ({
+    params: { slug: location.slug },
+    props: { location },
   }));
 }
 
-const { cafe } = Astro.props;
+const { location } = Astro.props;
 
 const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-  `${cafe.address}, ${cafe.city}, ${cafe.state}`
+  `${location.address}, ${location.city}, ${location.state}`
 )}`;
 ---
 <Base
-  title={`${cafe.name} — Impact Cafes`}
-  description={cafe.mission}
-  ogImage={cafe.photo?.url ?? null}
+  title={`${location.name} — Impact Cafes`}
+  description={location.mission}
+  ogImage={location.photo?.url ?? null}
 >
   <article class="cafe-page">
-    <a class="back-link" href={`/?focus=${encodeURIComponent(cafe.slug)}`}>← Back to the map</a>
+    <a class="back-link" href={`/?focus=${encodeURIComponent(location.slug)}`}>← Back to the map</a>
 
-    {cafe.status === 'Hidden' && (
+    {location.status === 'Hidden' && (
       <div class="closed-banner">
-        <strong>This cafe is no longer operating.</strong> We're keeping this page so older links still work.
+        <strong>This location is no longer operating.</strong> We're keeping this page so older links still work.
       </div>
     )}
 
-    <h1>{cafe.name}</h1>
+    <h1>{location.name}</h1>
     <div class="meta">
-      {cafe.city}, {cafe.state}
+      {location.city}, {location.state}
     </div>
 
-    {cafe.status === 'Approved' && (
+    {location.status === 'Approved' && (
       <div class="actions">
         <a href={directionsUrl} target="_blank" rel="noopener noreferrer">Directions</a>
-        {cafe.website && <a href={cafe.website} target="_blank" rel="noopener noreferrer">Website</a>}
+        {location.website && <a href={location.website} target="_blank" rel="noopener noreferrer">Website</a>}
       </div>
     )}
 
-    {cafe.photo && (
+    {location.photo && (
       <img
-        src={cafe.photo.url}
-        alt={cafe.name}
+        src={location.photo.url}
+        alt={location.name}
         class="cafe-photo"
         loading="lazy"
       />
     )}
 
-    <p class="mission">{cafe.mission}</p>
+    <p class="mission">{location.mission}</p>
 
-    {cafe.hiringModel && (
-      <p><strong>Hiring model:</strong> {cafe.hiringModel}</p>
+    {location.hiringModel && (
+      <p><strong>Hiring model:</strong> {location.hiringModel}</p>
     )}
-    {cafe.populationsServed.length > 0 && (
+    {location.populationsServed.length > 0 && (
       <p>
         <strong>Populations served:</strong>{' '}
-        {cafe.populationsServed.map((p) => (
+        {location.populationsServed.map((p) => (
           <span class="pill">{p}</span>
         ))}
       </p>
     )}
 
-    {cafe.status === 'Approved' && cafe.lat != null && cafe.lng != null && (
-      <MiniMap cafe={cafe} />
+    {location.status === 'Approved' && location.lat != null && location.lng != null && (
+      <MiniMap location={location} />
     )}
 
     {/* TODO: restore "Suggest an edit" link once the /suggest form flow works.

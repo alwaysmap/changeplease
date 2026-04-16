@@ -2,10 +2,14 @@
 // human-readable labels, and the inline SVG path for their pin icon.
 //
 // Used by Locator.astro (the main map) and MiniMap.astro (the per-cafe map on
-// the detail page). Adding a new category? Add it here and to CafeCategory in
-// src/services/types.ts.
+// the detail page).
+//
+// DEPRECATED: slated for deletion in Unit 6 (type-driven pin styling). The
+// three keys (`coffeeshop`, `cafe`, `other`) are legacy internal keys; the
+// callers translate from the new `Location.type` kebab-case values
+// (`coffee-shop`, `cafe`, `other`) via a local lookup.
 
-import type { CafeCategory } from '../services/types';
+type LegacyCategoryKey = 'coffeeshop' | 'cafe' | 'other';
 
 export interface CategoryStyle {
   color: string;
@@ -14,7 +18,7 @@ export interface CategoryStyle {
   icon: string;
 }
 
-export const CATEGORY_STYLES: Record<CafeCategory, CategoryStyle> = {
+export const CATEGORY_STYLES: Record<LegacyCategoryKey, CategoryStyle> = {
   coffeeshop: {
     color: '#5d4037',
     label: 'Coffee shop',
