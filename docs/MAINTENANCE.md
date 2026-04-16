@@ -6,10 +6,11 @@ Day-to-day operation of the live site. For one-time setup, see [SETUP.md](./SETU
 2. [How changes become live](#2-how-changes-become-live)
 3. [Watching the pipeline fire (live)](#3-watching-the-pipeline-fire-live)
 4. [Verifying geocoding](#4-verifying-geocoding)
-5. [Troubleshooting: triage any "my edit didn't show up"](#5-troubleshooting-triage-any-my-edit-didnt-show-up)
-6. [Failure modes & recovery](#6-failure-modes--recovery)
-7. [Backups](#7-backups)
-8. [Env var reference](#8-env-var-reference)
+5. [Adding a new location type](#5-adding-a-new-location-type)
+6. [Troubleshooting: triage any "my edit didn't show up"](#6-troubleshooting-triage-any-my-edit-didnt-show-up)
+7. [Failure modes & recovery](#7-failure-modes--recovery)
+8. [Backups](#8-backups)
+9. [Env var reference](#9-env-var-reference)
 
 ---
 
@@ -17,22 +18,24 @@ Day-to-day operation of the live site. For one-time setup, see [SETUP.md](./SETU
 
 The admin only ever opens the Google Sheet. Everything else — geocoding, deploys, rebuilds — happens automatically.
 
-**Adding a new cafe manually:**
-1. Add a row. Fill Name, Address, City, State, Mission, Category. Leave Lat/Lng blank.
+**Adding a new location manually:**
+1. On the **Locations** tab, add a row. Fill Name, Address, City, State, Mission, Type (pick one from the dropdown — the values come from the `Types` tab). Leave Lat/Lng blank.
 2. Set Status to `Approved`.
 3. Watch: Lat/Lng and Geocoded Address auto-populate within a few seconds. The site rebuilds and is live in ~30 seconds.
 
 **Reviewing a public-form submission:**
 1. Form responses land in the sheet as new rows with Status blank.
-2. Open the sheet, find the new row, review the contents.
+2. Open the sheet, find the new row, review the contents. If the submitter picked a Type that isn't on the `Types` tab (only possible if the form question is short-answer, or got out of sync), set it to a valid key before approving.
 3. Set Status to `Approved` (or `Hidden` to reject while keeping the record).
 4. Same automatic flow from here.
 
-**Editing an existing cafe:** just edit the row. Any change to an Approved row triggers a rebuild.
+**Editing an existing location:** just edit the row. Any change to an Approved row triggers a rebuild.
 
-**Closing a cafe:** set Status to `Hidden`. Don't delete — Hidden preserves the cafe's URL so older shared links keep resolving with a "this cafe has closed" banner.
+**Closing a location:** set Status to `Hidden`. Don't delete — Hidden preserves the location's URL (`/location/<slug>`) so older shared links keep resolving with a "this location has closed" banner.
 
-**Featuring a cafe:** tick the `Featured` checkbox.
+**Featuring a location:** tick the `Featured` checkbox.
+
+**Adding a new location type:** see [section 5](#5-adding-a-new-location-type). Short version: if you can use an icon we already have, it's a pure sheet edit (add a row to the `Types` tab). If you need a new icon, it's a one-line code PR first.
 
 **Spotting duplicate slugs:** sort by `Slug`. Duplicates sit adjacent. Rename one's Name (e.g. "Joe's Coffee" → "Joe's Coffee Capitol Hill"); the slug auto-updates.
 
@@ -101,10 +104,10 @@ If all three show activity but the live site still looks stale, the HTML is corr
 
 MapTiler's OpenStreetMap backend has uneven coverage of commercial buildings, especially in smaller towns. It will sometimes return a "street centroid" (no house number) but label it as `place_type: "address"`, misleading the admin.
 
-The Apps Script has a guardrail: if the input started with a street number but the resolved address doesn't, it prefixes the Geocoded Address cell with **⚠️ LOW PRECISION**. Scan that column when you approve a new cafe.
+The Apps Script has a guardrail: if the input started with a street number but the resolved address doesn't, it prefixes the Geocoded Address cell with **⚠️ LOW PRECISION**. Scan that column when you approve a new location.
 
 **If you see a ⚠️ LOW PRECISION row:**
-1. Open Google Maps, search for the cafe
+1. Open Google Maps, search for the location
 2. Right-click its pin → click the lat/lng at the top of the popup (it copies to clipboard)
 3. Paste into the row's Lat and Lng cells manually (overwriting the coarse values)
 4. Delete the `⚠️ LOW PRECISION: …` text in Geocoded Address so the row looks clean
@@ -119,7 +122,51 @@ If you edit `Address`, `City`, or `State` on an Approved row, the script auto-de
 
 ---
 
-## 5. Troubleshooting: triage any "my edit didn't show up"
+## 5. Adding a new location type
+
+Location types are defined on the `Types` tab of the sheet. Each row has `key` (kebab-case), `label` (what users see), `color` (hex), and `icon` (a slug from the repo's icon catalog). There are two ways to add a type, depending on whether the icon you want already exists.
+
+### 5.1 If the type needs an icon we already have — pure sheet edit
+
+The repo ships a curated icon catalog in `src/lib/location-type-icons.ts`. As of this writing, the slugs are:
+
+```
+coffee   restaurant   shop   bag   bakery
+heart    book         leaf   sparkle   hands
+```
+
+If one of those works, no code change is needed:
+
+1. Open the sheet's **`Types`** tab.
+2. Add a new row. Example — a thrift shop type:
+   - `key`: `thrift-shop` (kebab-case, lowercase letters / digits / hyphens only)
+   - `label`: `Thrift shop`
+   - `color`: `#7b5e9a` (any 6-digit hex)
+   - `icon`: `bag` (must be one of the slugs above)
+3. On any Location row, the Type dropdown will now include `thrift-shop` (the dropdown reads from `Types!A2:A`).
+4. Save the sheet. Next rebuild (triggered by editing any Location row, or by running the deploy hook manually) picks up the new type — the pin will render in your color with the `bag` icon, and the filter picker will show a new `Thrift shop` row.
+
+> **Apps Script note:** the `onEdit` trigger fires on edits to any tab. Depending on how your trigger is set up, adding a row to the `Types` tab alone may or may not kick off a deploy. If the site doesn't update after a Types-tab edit, either edit any Approved row on the Locations tab (which *definitely* triggers a deploy) or manually POST to the deploy hook (see section 6, "Last-last resort").
+
+### 5.2 If the type needs a new icon — one-line code PR first
+
+The build **fails loudly** on an unknown icon slug, so you can't reference `coffee-roaster` in the sheet before it exists in the catalog. Workflow:
+
+1. Pick a Material Icons glyph (or similar 24×24 filled-white path) for the new slug.
+2. Open `src/lib/location-type-icons.ts` and add a new entry to the `LOCATION_TYPE_ICONS` record:
+   ```ts
+   'coffee-roaster': {
+     svgPath: 'M...',  // paste the path-d string from your SVG
+   },
+   ```
+3. PR → merge → Cloudflare rebuilds with the expanded catalog.
+4. *Now* do the sheet edit from section 5.1, referencing the new slug.
+
+Order matters: if the sheet references an icon slug that isn't in the catalog, the build fails and the site stays stuck on the previous successful build until you fix one side or the other.
+
+---
+
+## 6. Troubleshooting: triage any "my edit didn't show up"
 
 This is the workflow whenever you edit the sheet and the live site doesn't reflect it within ~90 seconds. Walk through in order; each step eliminates one suspect.
 
@@ -169,20 +216,20 @@ If you're confident the sheet data is correct but the site is out of sync and yo
 
 ---
 
-## 6. Failure modes & recovery
+## 7. Failure modes & recovery
 
 | Symptom | Likely cause | Recovery |
 |---|---|---|
-| New cafe doesn't appear after approval | Apps Script trigger didn't fire, or geocoding failed | Triage via section 5. Most common: `MAPTILER_API_KEY` script property missing or revoked. |
-| Edits don't propagate | Deploy hook not firing, or build failing | Triage via section 5. Most common: `CLOUDFLARE_DEPLOY_HOOK_URL` in Script Properties is stale (pointed at a deleted hook). |
+| New location doesn't appear after approval | Apps Script trigger didn't fire, or geocoding failed | Triage via section 6. Most common: `MAPTILER_API_KEY` script property missing or revoked. |
+| Edits don't propagate | Deploy hook not firing, or build failing | Triage via section 6. Most common: `CLOUDFLARE_DEPLOY_HOOK_URL` in Script Properties is stale (pointed at a deleted hook). |
 | Build fails with `Required column header 'X' not found` | Header renamed or deleted | Rename it back. (Reordering columns is safe; renaming is not.) |
 | Pin appears in the wrong place | MapTiler resolved an ambiguous address | Paste correct coords from Google Maps (section 4). |
 | Apps Script log: `MapTiler 403: Key usage restricted` | Origin restrictions enabled on the key Apps Script uses | MapTiler dashboard → that key → clear "Allowed HTTP Origins". Apps Script has no Origin header. |
 | Apps Script log: `Deploy hook 400: invalid deploy hook ID` | Script property URL has a wrong UUID | Script Properties → delete → re-add with exactly the URL from `npm run setup:cloudflare`. No extra whitespace. |
 | Apps Script log: `Deploy hook 400: invalid git provider` | You pasted the Cloudflare API project URL, not the webhook URL | The correct URL's path is `/pages/webhooks/deploy_hooks/<uuid>`. If you see `/accounts/.../pages/projects/...`, that's wrong. Re-paste. |
-| Apps Script log: `handleEdit` runs all show "Completed" but no deploys fire | Hook URL wrong, or edit was on a non-public column (Notes, Geocoded Address, Last Modified — deploys are intentionally skipped) | Check the specific log output in Step 3 of section 5. |
+| Apps Script log: `handleEdit` runs all show "Completed" but no deploys fire | Hook URL wrong, or edit was on a non-public column (Notes, Geocoded Address, Last Modified — deploys are intentionally skipped) | Check the specific log output in Step 3 of section 6. |
 | Sheet tab is named `Sheet1` (or anything not `Locations`) | Tab was renamed or never renamed | Apps Script logs a clear warning. Rename the tab back to `Locations`. |
-| LinkedIn share of a cafe page shows generic/blank preview | LinkedIn doesn't render SVG or placehold.co OG images | Commit a real 1200×630 PNG to `public/og-default.png` and update `src/layouts/Base.astro` to reference `${siteUrl}/og-default.png`. |
+| LinkedIn share of a location page shows generic/blank preview | LinkedIn doesn't render SVG or placehold.co OG images | Commit a real 1200×630 PNG to `public/og-default.png` and update `src/layouts/Base.astro` to reference `${siteUrl}/og-default.png`. |
 | `PUBLIC_SITE_URL` mismatches the real hostname | Domain changed (custom domain added, or Cloudflare appended a random suffix) | Update `PUBLIC_SITE_URL` in `.env` AND re-run `npm run setup:cloudflare` to push to Cloudflare. Then trigger a rebuild. |
 | Map tiles don't load (gray map) | OpenFreeMap outage (rare) | No immediate fix — tiles return when they recover. The site itself stays usable. Longer-term: swap to a MapTiler tile URL in `src/components/Locator.astro`. |
 | Form submissions are spam | Google Forms defaults are minimal | Form settings → enable reCAPTCHA. |
@@ -193,7 +240,7 @@ If you're confident the sheet data is correct but the site is out of sync and yo
 
 ---
 
-## 7. Backups
+## 8. Backups
 
 Google takes care of this for you. Sheet version history is **unlimited** on any free Google account: File → Version history → See version history → every change is restorable forever.
 
@@ -205,7 +252,7 @@ If the **Apps Script code** itself ever gets corrupted, the source of truth is `
 
 ---
 
-## 8. Env var reference
+## 9. Env var reference
 
 | Variable | Where it's used | Sensitive? |
 |---|---|---|

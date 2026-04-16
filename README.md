@@ -6,7 +6,7 @@ A static site that displays a map of **social impact businesses** — places tha
 
 ## Goals
 
-- Map view of social impact businesses, pinned by type (coffee shop, cafe, bakery, retail shop, and more as the sheet grows); featured locations get a gold star without jumping the distance-sorted list.
+- Map view of social impact businesses, pinned by type. The type catalog is sheet-driven (a `Types` tab) with labels, colors, and icon slugs — new types appear without a code change. Featured locations get a gold star without jumping the distance-sorted list.
 - Per-location page at a stable URL, with social-share preview tags baked into the HTML at build time.
 - Metadata beyond what a Google Business listing provides: populations served, hiring model, mission.
 - Public submissions through an embedded Google Form; admin approves before publishing. *(The `/suggest` route is temporarily hidden in the UI while the form flow is rebuilt — route still exists in `src/pages/suggest.astro`.)*
@@ -29,7 +29,8 @@ A static site that displays a map of **social impact businesses** — places tha
 
 | Layer | Choice |
 |---|---|
-| CMS / admin | Google Sheet |
+| CMS / admin | Google Sheet (two tabs: `Locations` + `Types`) |
+| Location taxonomy | Sheet-driven `Types` tab (key / label / color / icon slug); icon catalog in `src/lib/location-type-icons.ts` |
 | Automation | Google Apps Script bound to the sheet |
 | Public submission | Google Form (appends to the sheet) |
 | Site generator | Astro (static output) |

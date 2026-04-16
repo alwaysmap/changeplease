@@ -14,7 +14,7 @@ The map's rendered dimensions must NOT change in response to any user action
 except the browser window being resized.
 
 Specifically, the map size must stay constant when:
-- toggling category filters
+- toggling type filters (adding/removing pills via the `+ Filter by type` picker)
 - changing the radius select
 - clicking a card (expand/collapse)
 - clicking a pin
@@ -48,19 +48,19 @@ that hides the map. Post-framing the map becomes visible.
 - Otherwise → distances measured from the current map center (updated when
   the map moves).
 
-**How to test:** (unit) `filterCafes` reference argument is used. (visual)
+**How to test:** (unit) `filterLocations` reference argument is used. (visual)
 panning the map updates the "from map center" caption.
 
 ## E5 — List is sorted by distance from reference
 
-Featured cafe (single) comes first. Everything else ascending by distance.
+Featured location (single) comes first. Everything else ascending by distance.
 
-**How to test:** (unit) covered by `filterCafes.test.ts`.
+**How to test:** (unit) covered by `filterLocations.test.ts`.
 
 ## E6 — Featured treatment caps at 1
 
 At most one card gets the gold accent — the most recently-updated featured
-approved-or-soon cafe.
+approved-or-soon location.
 
 **How to test:** (unit) covered by `selectFeaturedSlugs` tests.
 
@@ -74,8 +74,8 @@ same card again to collapse. Escape collapses the expanded card.
 ## E8 — Pin click surfaces the matching card
 
 Clicking a pin expands its card (scrolled to the top of the list area) and
-pans the map to that cafe. If the cafe's category is filtered out → no card;
-popup only. If cafe is outside current radius → radius lifts to "Any" so
+pans the map to that location. If the location's type is filtered out → no card;
+popup only. If the location is outside current radius → radius lifts to "Any" so
 the card becomes reachable.
 
 **How to test:** click pins in various filter states, assert expected state.
@@ -85,8 +85,8 @@ the card becomes reachable.
 Header and filter controls are both sticky at the top of the viewport on
 mobile/tablet. User must be able to change filters without scrolling back up.
 
-**How to test:** scroll the page, assert filter chips still within the
-viewport.
+**How to test:** scroll the page, assert the filter trigger and selected
+pills still within the viewport.
 
 ## E10 — Popup does not block mouse wheel zoom
 
