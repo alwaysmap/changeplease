@@ -273,7 +273,21 @@ body:has(.locator) footer.site {
   border: 1px solid var(--border);
   margin-bottom: 1rem;
   background: #f0ede6;
-  touch-action: pan-x pan-y; /* lets MapLibre handle pinch-zoom; prevents page scroll inside the map */
+  /* Hand every gesture to MapLibre. pan-x pan-y was wrong: it tells the
+     browser "this element is pannable in both directions" and the input
+     pipeline then classifies single-finger touches as scroll gestures
+     (GestureScrollBegin/Update/End) before MapLibre's touchstart
+     listeners can claim them. Trace capture from the live site showed
+     every TouchStart paired 1:1 with a GestureScrollBegin, producing
+     the "every second drag moves the page instead of the map" pattern.
+     `!important` is load-bearing: maplibre-gl.css sets
+     `.maplibregl-map { touch-action: pan-x pan-y pinch-zoom }` at the
+     same single-class specificity as `.map-wrap`, and because it's
+     declared later in the bundled stylesheet the cascade gives it the
+     win. MapLibre adds the `.maplibregl-map` class to this same element
+     at init, so the two rules hit the same DOM node — no hierarchy
+     trick fixes this. !important is the minimum intervention. */
+  touch-action: none !important;
   /* Fade the map in once it's been positioned. Avoids the "load everything at
      default center, then vertigo-zoom to user" flash on return visits where
      geolocation permission is already granted. */
