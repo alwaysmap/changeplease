@@ -42,6 +42,22 @@ describe('reduceFilters', () => {
     expect(s2.types).not.toBe(s1.types);
   });
 
+  it('clear-types empties the set', () => {
+    const s1 = reduceFilters(initialFilters(), { type: 'toggle-type', key: 'coffee-shop', on: true });
+    const s2 = reduceFilters(s1, { type: 'toggle-type', key: 'bakery', on: true });
+    expect(s2.types.size).toBe(2);
+    const s3 = reduceFilters(s2, { type: 'clear-types' });
+    expect(s3.types.size).toBe(0);
+  });
+
+  it('clear-types on already-empty state returns same reference (no-op)', () => {
+    const s1 = initialFilters();
+    const s2 = reduceFilters(s1, { type: 'clear-types' });
+    // Same reference -> store won't notify subscribers. Cheap optimization
+    // that avoids a spurious render on, e.g., mount-time "clear" calls.
+    expect(s2).toBe(s1);
+  });
+
   it('set-radius updates radius', () => {
     const s = reduceFilters(initialFilters(), { type: 'set-radius', radius: 3 });
     expect(s.radius).toBe(3);

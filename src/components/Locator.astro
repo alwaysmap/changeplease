@@ -1,6 +1,7 @@
 ---
 import type { Location, LocationType } from '../services/types';
 import { selectFeaturedSlugs } from '../lib/filterLocations';
+import TypeFilter from './TypeFilter.astro';
 
 interface Props {
   locations: Location[];
@@ -39,27 +40,20 @@ const approved = locations
     featured: featuredSlugs.has(c.slug),
     soon: c.status === 'Soon',
   }));
+
+// Initial per-type counts for the picker's first paint. Runtime keeps these
+// in sync via the TypeFilter's setCounts() imperative API whenever the
+// radius/anchor changes the visible set.
+const initialCounts: Record<string, number> = {};
+for (const t of types) initialCounts[t.key] = 0;
+for (const l of approved) {
+  if (l.type in initialCounts) initialCounts[l.type]++;
+  else initialCounts[l.type] = 1;
+}
 ---
 <section class="locator" aria-label="Cafe locator">
   <div class="locator__controls">
-    <fieldset class="filter-chips" aria-label="Filter by type">
-      <legend class="visually-hidden">Filter by type</legend>
-      <label class="chip" data-type="coffee-shop" title="Coffee shops are about the beverages first.">
-        <input type="checkbox" value="coffee-shop" checked />
-        <span class="chip__dot" style="background:#5d4037;"></span>
-        Coffee shop
-      </label>
-      <label class="chip" data-type="cafe" title="Cafes have a food-centric menu.">
-        <input type="checkbox" value="cafe" checked />
-        <span class="chip__dot" style="background:#c97551;"></span>
-        Cafe
-      </label>
-      <label class="chip" data-type="other" title="Everything else — roasters, co-ops, and mixed-use spots.">
-        <input type="checkbox" value="other" checked />
-        <span class="chip__dot" style="background:#4a7c59;"></span>
-        Other
-      </label>
-    </fieldset>
+    <TypeFilter types={types} counts={initialCounts} />
     <label class="radius-select">
       <span class="control-label">Within</span>
       <select id="radius-select" aria-label="Distance radius">
@@ -231,7 +225,10 @@ const approved = locations
             ))}
           </ul>
           <div class="empty-state empty-state--filter" id="empty-filter" hidden>
-            <p id="empty-filter-msg"><strong>No matching cafes.</strong> Try widening the distance or turning a filter back on.</p>
+            <p id="empty-filter-msg"><strong>No locations match the selected filters.</strong></p>
+            <p>
+              <button type="button" class="empty-filter__clear" id="empty-filter-clear">Clear filters</button>
+            </p>
           </div>
         </>
       )}
@@ -797,8 +794,13 @@ const approved = locations
     }
 
     // Toggle the filter empty state when there are cafes in the dataset but
-    // none currently visible (filtered out by category or radius).
+    // none currently visible (filtered out by type or radius). When a type
+    // filter is active but produces zero results, also dim all map pins so
+    // the mismatch between "filter on" and "no matching location" reads at
+    // a glance.
     if (emptyFilter) emptyFilter.hidden = visible.length > 0;
+    const mapDim = visible.length === 0 && types.size > 0;
+    mapEl.classList.toggle('locator__map--filtered-empty', mapDim);
 
     // Remember what center we rendered for. The moveend handler checks
     // this to skip duplicate renders when the map settles at the center
@@ -1097,10 +1099,65 @@ const approved = locations
     if (e.key === 'Escape' && expandedCard) collapseCard(expandedCard);
   });
 
-  document.querySelectorAll<HTMLInputElement>('.filter-chips input').forEach((input) => {
-    input.addEventListener('change', () => {
-      filtersStore.dispatch({ type: 'toggle-type', key: input.value, on: input.checked });
+  // ---- Type filter (tag-input) wiring ----
+  // The TypeFilter component emits CustomEvents; we bridge them into the
+  // filter store and in turn push store changes back via its imperative
+  // setSelected / setCounts API. Runs in one subscriber below so the
+  // TypeFilter UI always reflects store state (e.g. pills disappear when
+  // the store is cleared via the empty-state "Clear filters" link).
+  const typeFilterRoot = document.querySelector<HTMLElement>('[data-type-filter]');
+  type TypeFilterAPI = {
+    setSelected(keys: Set<string>): void;
+    setCounts(counts: Record<string, number>): void;
+  };
+  const typeFilterApi = (typeFilterRoot as unknown as { __typeFilter?: TypeFilterAPI } | null)?.__typeFilter;
+
+  typeFilterRoot?.addEventListener('type-filter:toggle', (e) => {
+    const { key, on } = (e as CustomEvent<{ key: string; on: boolean }>).detail;
+    filtersStore.dispatch({ type: 'toggle-type', key, on });
+  });
+  typeFilterRoot?.addEventListener('type-filter:clear-all', () => {
+    filtersStore.dispatch({ type: 'clear-types' });
+  });
+
+  // Compute the per-type count of VISIBLE locations under the current
+  // radius/anchor state. Used to refresh the picker's numbers so users
+  // see "0 locations" for types that won't contribute at the current
+  // radius — which is a hint to widen it.
+  function computeVisibleCounts(): Record<string, number> {
+    const { radius, anchorToUser } = filters();
+    const reference = resolveReference({
+      anchorToUser,
+      userLocation,
+      mapCenter: (() => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; })(),
     });
+    const radiusMeters = radius === 'any' ? Infinity : radius * METERS_PER_MILE;
+    const counts: Record<string, number> = {};
+    for (const t of locationTypes) counts[t.key] = 0;
+    for (const l of locations) {
+      if (haversineMeters(l, reference) > radiusMeters) continue;
+      counts[l.type] = (counts[l.type] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  // Subscribe so pill state + picker counts stay synced with the store.
+  filtersStore.subscribe((state) => {
+    typeFilterApi?.setSelected(state.types);
+    typeFilterApi?.setCounts(computeVisibleCounts());
+  });
+
+  // ---- Empty-state "Clear filters" link ----
+  const emptyFilterClear = document.getElementById('empty-filter-clear') as HTMLButtonElement | null;
+  emptyFilterClear?.addEventListener('click', () => {
+    // Clear both the type filter AND any active radius — the user's intent
+    // with "Clear filters" is to see everything, so a lingering radius
+    // defeats the purpose. Look up the select fresh (radiusSel is declared
+    // further down and isn't hoisted).
+    filtersStore.dispatch({ type: 'clear-types' });
+    filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
+    const rs = document.getElementById('radius-select') as HTMLSelectElement | null;
+    if (rs) rs.value = 'any';
   });
 
   const radiusSel = document.getElementById('radius-select') as HTMLSelectElement | null;
@@ -1399,9 +1456,11 @@ const approved = locations
     min-height: 40px;
   }
   .locator__controls::-webkit-scrollbar { display: none; }
-  /* Category chips hidden at every breakpoint — see the primary rule
-     below. Flex slot reservation stays removed. */
   .radius-select { flex: 0 0 auto; }
+  /* TypeFilter takes the leading flex slot. Let it grow to absorb pill
+     overflow space (pills wrap inside it) but shrink first when the bar
+     is tight. */
+  .locator__controls :global(.type-filter) { flex: 1 1 auto; min-width: 0; }
   /* Anchor toggle — small pill button that flips the distance-reference
      between "you" (aria-pressed=true, accent tint) and "map center"
      (neutral). Same visual weight as the radius select + chips. Hidden by
@@ -1521,42 +1580,29 @@ const approved = locations
     border: 0;
   }
 
-  /* Category chips exist in the DOM (reducer still wires them up so the
-     default "all three categories on" state stays correct), but are hidden
-     at every breakpoint — the toggles saw too little use to justify space.
-     Delete this rule to bring them back. */
-  .filter-chips {
-    display: none;
+  /* Zero-results state: when a type filter is active but no locations match,
+     dim all pins so the map reads as "nothing to see here" instead of a
+     normal-looking map where the list happens to be empty. */
+  .locator__map--filtered-empty :global(.cafe-pin) {
+    opacity: 0.25;
+    transition: opacity 0.15s ease-out;
   }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.2rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    font-size: 0.75rem;
-    line-height: 1;
+
+  /* "Clear filters" button inside the empty-state block. Looks like a link
+     but is a <button> because it drives store dispatch, not navigation. */
+  :global(.empty-filter__clear) {
+    font: inherit;
+    background: transparent;
+    border: 0;
+    color: var(--accent);
     cursor: pointer;
-    user-select: none;
-    /* Dropped the var(--tap-min) floor for chips specifically — at that size
-       they dominate the viewport on narrow screens. Still a 28px target with
-       padding, which stays within reach for touch. */
-    min-height: 28px;
+    padding: 0.25rem 0.4rem;
+    text-decoration: underline;
   }
-  .chip input {
-    /* visually hidden but still tabable */
-    position: absolute;
-    width: 1px; height: 1px;
-    margin: -1px; padding: 0;
-    overflow: hidden; clip: rect(0,0,0,0); border: 0;
-  }
-  .chip:has(input:not(:checked)) { opacity: 0.45; background: transparent; }
-  .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .chip__dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    display: inline-block;
+  :global(.empty-filter__clear:hover) { color: var(--accent-hover); }
+  :global(.empty-filter__clear:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   /* Segmented sort toggle: lives inside the sidebar, above the list.

@@ -12,6 +12,7 @@ export interface FiltersState {
 
 export type FiltersAction =
   | { type: 'toggle-type'; key: string; on: boolean }
+  | { type: 'clear-types' }
   | { type: 'set-radius'; radius: Radius }
   | { type: 'toggle-anchor' }
   | { type: 'set-anchor'; anchorToUser: boolean };
@@ -31,6 +32,12 @@ export function reduceFilters(s: FiltersState, a: FiltersAction): FiltersState {
       if (a.on) next.add(a.key);
       else next.delete(a.key);
       return { ...s, types: next };
+    }
+    case 'clear-types': {
+      // No-op if already empty — preserve the state identity so the store's
+      // change-detection skips notifying subscribers for a no-op dispatch.
+      if (s.types.size === 0) return s;
+      return { ...s, types: new Set<string>() };
     }
     case 'set-radius':
       return { ...s, radius: a.radius };
