@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import MiniMap from '../../components/MiniMap.astro';
 import { fetchLocations, fetchTypes } from '../../services/sheets';
+import { resolveTypeStyle } from '../../lib/type-styles';
 
 export async function getStaticPaths() {
   const [locations, types] = await Promise.all([fetchLocations(), fetchTypes()]);
@@ -18,6 +19,12 @@ export async function getStaticPaths() {
 }
 
 const { location, types } = Astro.props;
+
+// Resolve the type's color + human label for the pill. Uses the same
+// fallback path as the map pin styling (`resolveTypeStyle`), so a
+// location whose `type` key has drifted off the Types tab renders as
+// "Other" rather than breaking the page.
+const typeStyle = resolveTypeStyle(location.type, types);
 
 const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
   `${location.address}, ${location.city}, ${location.state}`
@@ -39,6 +46,15 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
 
     <h1>{location.name}</h1>
     <div class="meta">
+      <span
+        class="type-pill"
+        style={`--type-color: ${typeStyle.color}`}
+        aria-label={`Type: ${typeStyle.label}`}
+      >
+        <span class="type-pill__dot" aria-hidden="true"></span>
+        <span class="type-pill__label">{typeStyle.label}</span>
+      </span>
+      <span class="meta__sep" aria-hidden="true">·</span>
       {location.city}, {location.state}
     </div>
 

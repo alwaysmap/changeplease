@@ -613,7 +613,40 @@ body:has(.locator) footer.site {
 }
 .cafe-page .back-link:hover { color: var(--accent); text-decoration: none; }
 .cafe-page .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 1.25rem 0; }
-.cafe-page .meta { color: var(--muted); margin-bottom: 1rem; font-size: 0.95rem; }
+.cafe-page .meta {
+  color: var(--muted);
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.cafe-page .meta__sep { color: var(--border); }
+/* Type pill on the location detail page. Mirrors the visual language of
+   the filter pills (color dot + human label) so the connection to the
+   Types tab reads at a glance. Uses a CSS custom property so the author
+   only has to set `--type-color` inline from the resolved type style. */
+.type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.5rem;
+  background: var(--pill-bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--fg);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  font-weight: 500;
+}
+.type-pill__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--type-color, var(--muted));
+  flex: 0 0 auto;
+}
 .cafe-page img { max-width: 100%; border-radius: var(--radius); margin-bottom: 1rem; }
 .cafe-page .mission {
   font-size: 1.15rem;
