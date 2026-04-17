@@ -193,22 +193,27 @@ test('E9: map does not scroll away on mobile/tablet', async ({ page }, testInfo)
 test('map center stays put when viewport resizes without layout change', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
-  // Read pin's pixel position relative to the MAP CONTAINER's midpoint.
-  // If map center (lat/lng) is preserved across resize, this offset is
-  // stable.
-  const pinOffset = () => page.evaluate(() => {
-    const m = document.querySelector('.locator__map')!.getBoundingClientRect();
-    const p = document.querySelector('.cafe-pin')?.getBoundingClientRect();
-    if (!p) return null;
-    return {
-      x: p.x + p.width / 2 - (m.x + m.width / 2),
-      y: p.y + p.height / 2 - (m.y + m.height / 2),
-    };
+  // Read lat/lng center and zoom directly from the map instance.
+  // Pixel offsets are too fragile — even same-center/same-zoom maps
+  // produce different pin pixel positions when the container size changes.
+  const mapState = () => page.evaluate(() => {
+    const map = (window as any).__locatorMap;
+    if (!map) return null;
+    const c = map.getCenter();
+    return { lng: Math.round(c.lng * 1e6) / 1e6,
+             lat: Math.round(c.lat * 1e6) / 1e6,
+             zoom: Math.round(map.getZoom() * 100) / 100 };
   });
-  const before = await pinOffset();
-  await page.setViewportSize({ width: 1700, height: 900 });
+  const before = await mapState();
+  // Pick a target width that stays in the same CSS breakpoint band
+  // (breakpoints at 640px and 900px) so the layout shape doesn't change.
+  const vp = page.viewportSize()!;
+  const targetWidth = vp.width < 640 ? 500
+    : vp.width < 900 ? 860
+    : 1700;
+  await page.setViewportSize({ width: targetWidth, height: 900 });
   // Poll: resize observer + map.resize + jumpTo happen async after setViewportSize.
-  await expect.poll(pinOffset).toEqual(before);
+  await expect.poll(mapState).toEqual(before);
 });
 
 test('map width changes when the viewport width changes', async ({ page }) => {

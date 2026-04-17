@@ -93,9 +93,9 @@ for (const vp of viewports) {
       await waitForMapIdle(page);
       // Small dwell — webkit occasionally reports `idle` while dragpan
       // handlers are still being wired, which surfaces as a no-op first
-      // drag with float-noise deltas. 50ms covers the setup race without
+      // drag with float-noise deltas. 200ms covers the setup race without
       // meaningfully extending test runtime.
-      await page.waitForTimeout(50);
+      await page.waitForTimeout(200);
     });
 
     test('six rapid drags with VT enabled — each must move the map', async ({ page }) => {
