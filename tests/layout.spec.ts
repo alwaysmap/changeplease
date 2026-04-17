@@ -193,6 +193,16 @@ test('E9: map does not scroll away on mobile/tablet', async ({ page }, testInfo)
 test('map center stays put when viewport resizes without layout change', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
+  // Wait for the map to reach idle (initial frameAllLocations + any auto-
+  // locate flow completed). Without this, the "before" snapshot may capture
+  // the default zoom (11) before the initial fitBounds fires (~7), making
+  // the comparison fail for reasons unrelated to the resize.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const m = (window as any).__locatorMap;
+    if (!m) { resolve(); return; }
+    if (m.loaded() && !m.isMoving()) { resolve(); return; }
+    m.once('idle', () => resolve());
+  }));
   // Read lat/lng center and zoom directly from the map instance.
   // Pixel offsets are too fragile — even same-center/same-zoom maps
   // produce different pin pixel positions when the container size changes.
