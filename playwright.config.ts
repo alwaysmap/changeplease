@@ -12,11 +12,13 @@ export default defineConfig({
   timeout: 8_000,
   expect: { timeout: 4_000 },
   fullyParallel: true,
-  // Astro's preview server is single-threaded. At 8 workers (8 browsers ×
-  // 10+ requests each = 80+ concurrent requests) it chokes and tests time
-  // out. 4 workers is the sweet spot: enough parallelism to finish in
-  // ~3 min, low enough that the server keeps up.
-  workers: 4,
+  // Each test spins up a browser context that runs MapLibre (WebGL) plus
+  // DOM rendering. The per-test execution time (~1-2s) is the bottleneck,
+  // not server throughput — workers=4 and workers=2 both finish in ~5 min.
+  // At workers ≥ 4, CPU contention causes ~5% flake rate (tests time out
+  // waiting for map renders that are starved for cycles). workers=2 drops
+  // the flake rate to <1% with no runtime penalty.
+  workers: 2,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:4322',
@@ -28,11 +30,12 @@ export default defineConfig({
     contextOptions: { reducedMotion: 'reduce' },
   },
   webServer: {
-    // Build-once + preview server. Much faster per request than `astro dev`
-    // (no on-demand bundling), and serves the real production HTML so tests
-    // exercise what users will actually see. Playwright builds before each
-    // run — dev loop uses `npm run test:unit` for fast feedback.
-    command: 'npm run build:bigdata && USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro preview --host --port 4322',
+    // Build once, then serve the static output via `npx serve`. Astro's
+    // `astro preview` is single-threaded Node and chokes under 4+ parallel
+    // browsers (80+ concurrent requests). `serve` handles static files
+    // with less overhead and no request serialization, which eliminates
+    // the contention-driven timeouts that were the #1 source of flakes.
+    command: 'npm run build:bigdata && npx serve dist -l 4322',
     url: 'http://localhost:4322',
     reuseExistingServer: !process.env.CI,
     timeout: 90_000,
