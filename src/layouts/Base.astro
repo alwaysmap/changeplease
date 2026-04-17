@@ -17,7 +17,7 @@ const url = canonical ?? new URL(Astro.url.pathname, siteUrl).toString();
 // PNG by dropping it at public/og-default.png and changing this URL to
 // `${siteUrl}/og-default.png`.
 const image = ogImage ??
-  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=Impact+Cafes%0ACafes+with+a+mission';
+  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=Social+Impact+Businesses%0AA+map+with+a+mission';
 ---
 <!doctype html>
 <html lang="en">
@@ -68,10 +68,10 @@ const image = ogImage ??
   </head>
   <body>
     <header class="site">
-      <h1><a href="/" style="text-decoration:none;color:inherit;">Impact Cafes</a></h1>
+      <h1><a href="/" style="text-decoration:none;color:inherit;">Social Impact Businesses</a></h1>
       <nav>
         <a href="/">Map</a>
-        {/* TODO: restore <a href="/suggest">Suggest a cafe</a> once the form flow works */}
+        {/* TODO: restore <a href="/suggest">Suggest a location</a> once the form flow works */}
         <a href="/about">About</a>
       </nav>
     </header>
@@ -80,7 +80,7 @@ const image = ogImage ??
     </main>
     <footer class="site">
       {/* TODO: restore "Know one we're missing?" link to /suggest once the form flow works */}
-      <p>Cafes and coffee shops with a mission.</p>
+      <p>A map of local businesses with a mission.</p>
     </footer>
   </body>
 </html>

@@ -17,7 +17,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Sunrise%2BGrounds"
     },
-    "category": "coffeeshop",
+    "type": "coffee-shop",
     "featured": true,
     "status": "Approved",
     "lastModified": "2026-04-13T12:00:00.000Z"
@@ -40,7 +40,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Rising%2BRoast%2BLoDo"
     },
-    "category": "cafe",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-03-11T12:00:00.000Z"
@@ -63,7 +63,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Second%2BChance%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "bakery",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-03-08T12:00:00.000Z"
@@ -86,7 +86,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Open%2BDoor%2BCafe"
     },
-    "category": "cafe",
+    "type": "retail-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-03-05T12:00:00.000Z"
@@ -110,7 +110,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/4a7c59/ffffff?text=Bluebird%2BBakery"
     },
-    "category": "other",
+    "type": "bookstore",
     "featured": true,
     "status": "Approved",
     "lastModified": "2026-04-01T12:00:00.000Z"
@@ -133,7 +133,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Mile%2BHigh%2BGrounds"
     },
-    "category": "coffeeshop",
+    "type": "thrift",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-27T12:00:00.000Z"
@@ -156,7 +156,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Harvest%2BHands%2BCafe"
     },
-    "category": "cafe",
+    "type": "nonprofit",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-24T12:00:00.000Z"
@@ -179,7 +179,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/4a7c59/ffffff?text=Common%2BThread"
     },
-    "category": "other",
+    "type": "community-space",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-21T12:00:00.000Z"
@@ -202,7 +202,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Fresh%2BStart%2BCafe"
     },
-    "category": "cafe",
+    "type": "coffee-shop",
     "featured": true,
     "status": "Approved",
     "lastModified": "2026-03-20T12:00:00.000Z"
@@ -225,7 +225,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=North%2BStar%2BRoasters"
     },
-    "category": "coffeeshop",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-15T12:00:00.000Z"
@@ -248,7 +248,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Kindling%2BCoffee"
     },
-    "category": "cafe",
+    "type": "bakery",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-12T12:00:00.000Z"
@@ -271,7 +271,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Hope%2BGrounds"
     },
-    "category": "coffeeshop",
+    "type": "retail-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-09T12:00:00.000Z"
@@ -294,7 +294,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Anchor%2BCafe"
     },
-    "category": "cafe",
+    "type": "bookstore",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-06T12:00:00.000Z"
@@ -317,7 +317,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Pathway%2BPour"
     },
-    "category": "coffeeshop",
+    "type": "thrift",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-02-03T12:00:00.000Z"
@@ -340,7 +340,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Union%2BBean"
     },
-    "category": "cafe",
+    "type": "nonprofit",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-31T12:00:00.000Z"
@@ -363,7 +363,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Olde%2BTown%2BRoasters"
     },
-    "category": "coffeeshop",
+    "type": "community-space",
     "featured": true,
     "status": "Approved",
     "lastModified": "2026-02-27T12:00:00.000Z"
@@ -386,7 +386,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Daybreak%2BCafe"
     },
-    "category": "cafe",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-25T12:00:00.000Z"
@@ -409,7 +409,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Westminster%2BWarmth"
     },
-    "category": "coffeeshop",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-22T12:00:00.000Z"
@@ -432,7 +432,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Good%2BNeighbor%2BCoffee"
     },
-    "category": "cafe",
+    "type": "bakery",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-19T12:00:00.000Z"
@@ -455,7 +455,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Bridge%2BCafe%2BBoulder"
     },
-    "category": "coffeeshop",
+    "type": "retail-shop",
     "featured": true,
     "status": "Approved",
     "lastModified": "2026-02-15T12:00:00.000Z"
@@ -478,7 +478,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Flatiron%2BGrounds"
     },
-    "category": "cafe",
+    "type": "bookstore",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-13T12:00:00.000Z"
@@ -501,7 +501,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=North%2BBoulder%2BBrew"
     },
-    "category": "coffeeshop",
+    "type": "thrift",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-10T12:00:00.000Z"
@@ -524,7 +524,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Beacon%2BCafe"
     },
-    "category": "cafe",
+    "type": "nonprofit",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-07T12:00:00.000Z"
@@ -547,7 +547,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Lift%2BCoffee%2BLongmont"
     },
-    "category": "coffeeshop",
+    "type": "community-space",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-04T12:00:00.000Z"
@@ -570,7 +570,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Lantern%2BCafe"
     },
-    "category": "cafe",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-01-01T12:00:00.000Z"
@@ -593,7 +593,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Little%2BLight%2BCafe"
     },
-    "category": "coffeeshop",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-29T12:00:00.000Z"
@@ -617,7 +617,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Elevate%2BCoffee%2BCo."
     },
-    "category": "coffeeshop",
+    "type": "bakery",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-26T12:00:00.000Z"
@@ -641,7 +641,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Sprout%2BCafe"
     },
-    "category": "cafe",
+    "type": "retail-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-23T12:00:00.000Z"
@@ -664,7 +664,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Ember%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "bookstore",
     "featured": true,
     "status": "Approved",
     "lastModified": "2026-01-19T12:00:00.000Z"
@@ -687,7 +687,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Lantern%2BLoft%2BCafe"
     },
-    "category": "cafe",
+    "type": "thrift",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-17T12:00:00.000Z"
@@ -710,7 +710,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Circle%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "nonprofit",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-14T12:00:00.000Z"
@@ -734,7 +734,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Hearth%2BCafe"
     },
-    "category": "cafe",
+    "type": "community-space",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-11T12:00:00.000Z"
@@ -757,7 +757,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Lift%2BOff%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-08T12:00:00.000Z"
@@ -780,7 +780,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Peak%2BPerk"
     },
-    "category": "cafe",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-05T12:00:00.000Z"
@@ -803,7 +803,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Cornerstone%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "bakery",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-12-02T12:00:00.000Z"
@@ -826,7 +826,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Crossroads%2BCafe"
     },
-    "category": "cafe",
+    "type": "retail-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-29T12:00:00.000Z"
@@ -849,7 +849,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Willow%2BCafe"
     },
-    "category": "coffeeshop",
+    "type": "bookstore",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-26T12:00:00.000Z"
@@ -872,7 +872,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Golden%2BEmber%2BCoffee"
     },
-    "category": "cafe",
+    "type": "thrift",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-23T12:00:00.000Z"
@@ -895,7 +895,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Neighbor%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "nonprofit",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-20T12:00:00.000Z"
@@ -918,7 +918,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Compass%2BCafe"
     },
-    "category": "cafe",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-17T12:00:00.000Z"
@@ -941,7 +941,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Sunbeam%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-14T12:00:00.000Z"
@@ -964,7 +964,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Perch%2BCafe"
     },
-    "category": "cafe",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-11T12:00:00.000Z"
@@ -987,7 +987,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Solstice%2BCafe"
     },
-    "category": "coffeeshop",
+    "type": "bakery",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-08T12:00:00.000Z"
@@ -1010,7 +1010,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Baker%2BBrew%2BWorks"
     },
-    "category": "cafe",
+    "type": "retail-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-05T12:00:00.000Z"
@@ -1033,7 +1033,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Renew%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "bookstore",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-11-02T12:00:00.000Z"
@@ -1057,7 +1057,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Mosaic%2BCafe"
     },
-    "category": "cafe",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-10-30T12:00:00.000Z"
@@ -1080,7 +1080,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Green%2BValley%2BGrounds"
     },
-    "category": "coffeeshop",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-10-27T12:00:00.000Z"
@@ -1103,7 +1103,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Constellation%2BCoffee"
     },
-    "category": "cafe",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-10-24T12:00:00.000Z"
@@ -1126,7 +1126,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/5d4037/ffffff?text=Upshift%2BCoffee"
     },
-    "category": "coffeeshop",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-10-21T12:00:00.000Z"
@@ -1149,7 +1149,7 @@
     "photo": {
       "url": "https://placehold.co/800x500/c97551/ffffff?text=Pine%2BCafe"
     },
-    "category": "cafe",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2025-10-18T12:00:00.000Z"

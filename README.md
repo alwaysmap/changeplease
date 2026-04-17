@@ -1,16 +1,16 @@
-# Impact Cafes
+# Social Impact Businesses
 
 **Live site:** [changeplease-6hw.pages.dev](https://changeplease-6hw.pages.dev)
 
-A static site that displays a map of **cafes and coffee shops with a social-impact mission** — places that train and employ people in recovery, reentry, and other under-served communities. Initial pilot covers the Denver area.
+A static site that displays a map of **social impact businesses** — places that train and employ people in recovery, reentry, and other under-served communities. Initial pilot covers the Denver area.
 
 ## Goals
 
-- Map view of impact cafes, pinned by category (coffee shop / cafe / other); featured cafes get a gold star without jumping the distance-sorted list.
-- Per-cafe page at a stable URL, with social-share preview tags baked into the HTML at build time.
+- Map view of social impact businesses, pinned by type. The type catalog is sheet-driven (a `Types` tab) with labels, colors, and icon slugs — new types appear without a code change. Featured locations get a gold star without jumping the distance-sorted list.
+- Per-location page at a stable URL, with social-share preview tags baked into the HTML at build time.
 - Metadata beyond what a Google Business listing provides: populations served, hiring model, mission.
 - Public submissions through an embedded Google Form; admin approves before publishing. *(The `/suggest` route is temporarily hidden in the UI while the form flow is rebuilt — route still exists in `src/pages/suggest.astro`.)*
-- Admin manages everything inside a single Google Sheet — no custom admin UI.
+- Admin manages everything inside a single Google Sheet — no custom admin UI. Location types are sheet-driven (a `Types` tab) so new categories can be added without a code change.
 - Near-zero maintenance: no server to patch, no churning dependency tree, no monthly upgrade ritual.
 - Free end-to-end at the project's expected scale.
 - Geocoded coordinates stored once and reused (license-clean via MapTiler).
@@ -19,7 +19,7 @@ A static site that displays a map of **cafes and coffee shops with a social-impa
 
 - User accounts, login, favorites, or reviews.
 - Native mobile apps.
-- Real-time data (hours, wait times, live availability) — link out to the cafe's own site or Google for that.
+- Real-time data (hours, wait times, live availability) — link out to the business's own site or Google for that.
 - Brand-level pages for multi-location operators.
 - Analytics beyond Cloudflare's built-in cookieless metrics.
 - An embeddable map widget.
@@ -29,7 +29,8 @@ A static site that displays a map of **cafes and coffee shops with a social-impa
 
 | Layer | Choice |
 |---|---|
-| CMS / admin | Google Sheet |
+| CMS / admin | Google Sheet (two tabs: `Locations` + `Types`) |
+| Location taxonomy | Sheet-driven `Types` tab (key / label / color / icon slug); icon catalog in `src/lib/location-type-icons.ts` |
 | Automation | Google Apps Script bound to the sheet |
 | Public submission | Google Form (appends to the sheet) |
 | Site generator | Astro (static output) |

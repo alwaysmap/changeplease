@@ -19,32 +19,32 @@ export function levenshtein(a: string, b: string): number {
   return prev[b.length];
 }
 
-export interface SearchableCafe {
+export interface SearchableLocation {
   slug: string;
   name: string;
 }
 
-export interface SearchHit<C extends SearchableCafe> {
-  cafe: C;
+export interface SearchHit<L extends SearchableLocation> {
+  location: L;
   score: number;
 }
 
-/** Search cafes by name. Ranking (lower = better):
+/** Search locations by name. Ranking (lower = better):
  *   - exact match (lowercased) → 0
  *   - prefix match → 1 + position-bonus
  *   - substring match → 2 + position-bonus
  *   - Levenshtein distance → 10 + distance
  *  Returns up to `limit` hits, filtered to "reasonable" matches only. */
-export function searchCafes<C extends SearchableCafe>(
-  cafes: C[],
+export function searchLocations<L extends SearchableLocation>(
+  locations: L[],
   query: string,
   limit = 8,
-): SearchHit<C>[] {
+): SearchHit<L>[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  const hits: SearchHit<C>[] = [];
-  for (const cafe of cafes) {
-    const name = cafe.name.toLowerCase();
+  const hits: SearchHit<L>[] = [];
+  for (const location of locations) {
+    const name = location.name.toLowerCase();
     let score: number;
     if (name === q) {
       score = 0;
@@ -65,7 +65,7 @@ export function searchCafes<C extends SearchableCafe>(
       if (dist > threshold) continue;
       score = 10 + dist;
     }
-    hits.push({ cafe, score });
+    hits.push({ location, score });
   }
   hits.sort((a, b) => a.score - b.score);
   return hits.slice(0, limit);

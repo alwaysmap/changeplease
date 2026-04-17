@@ -1,25 +1,25 @@
-import type { CafeCategory } from '../services/types';
-import type { Radius } from '../lib/filterCafes';
+import type { Radius } from '../lib/filterLocations';
 
-/** Filter state: the three knobs the user can twist that affect which cafes
+/** Filter state: the knobs the user can twist that affect which locations
  *  appear in the list and how distances are measured. Pure, serializable,
  *  unit-testable. Deliberately excludes transient UI state (expanded card,
  *  popup, animations) — those live in the component. */
 export interface FiltersState {
-  categories: Set<CafeCategory>;
+  types: Set<string>;
   radius: Radius;
   anchorToUser: boolean;
 }
 
 export type FiltersAction =
-  | { type: 'toggle-category'; cat: CafeCategory; on: boolean }
+  | { type: 'toggle-type'; key: string; on: boolean }
+  | { type: 'clear-types' }
   | { type: 'set-radius'; radius: Radius }
   | { type: 'toggle-anchor' }
   | { type: 'set-anchor'; anchorToUser: boolean };
 
 export function initialFilters(): FiltersState {
   return {
-    categories: new Set<CafeCategory>(['coffeeshop', 'cafe', 'other']),
+    types: new Set<string>(),
     radius: 'any',
     anchorToUser: true,
   };
@@ -27,11 +27,17 @@ export function initialFilters(): FiltersState {
 
 export function reduceFilters(s: FiltersState, a: FiltersAction): FiltersState {
   switch (a.type) {
-    case 'toggle-category': {
-      const next = new Set(s.categories);
-      if (a.on) next.add(a.cat);
-      else next.delete(a.cat);
-      return { ...s, categories: next };
+    case 'toggle-type': {
+      const next = new Set(s.types);
+      if (a.on) next.add(a.key);
+      else next.delete(a.key);
+      return { ...s, types: next };
+    }
+    case 'clear-types': {
+      // No-op if already empty — preserve the state identity so the store's
+      // change-detection skips notifying subscribers for a no-op dispatch.
+      if (s.types.size === 0) return s;
+      return { ...s, types: new Set<string>() };
     }
     case 'set-radius':
       return { ...s, radius: a.radius };

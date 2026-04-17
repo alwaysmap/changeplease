@@ -35,7 +35,7 @@ The sheet is the only place the admin ever touches.
 
 ### 2.1 Create the sheet
 
-1. Create a new Google Sheet at [sheets.new](https://sheets.new/), titled **Impact Cafes**.
+1. Create a new Google Sheet at [sheets.new](https://sheets.new/), titled **Social Impact Businesses**.
 2. **Rename the first tab to `Locations`** (right-click the tab at the bottom → Rename). This name is load-bearing:
    - The build reads the sheet via `?sheet=Locations` in the CSV export URL. Gviz silently falls back to the first tab if the name doesn't match, so the build might "work" on the wrong data without complaining — you'll notice only when rows don't appear.
    - The Apps Script's `SHEET_NAME` constant matches exactly `Locations`. If your tab is `Sheet1`, the Apps Script will log a loud warning in its Executions log but won't update the sheet or trigger deploys.
@@ -45,32 +45,58 @@ The sheet is the only place the admin ever touches.
    ```
    Name | Slug | Address | City | State | Lat | Lng | Geocoded Address |
    Website | Mission | Populations Served | Hiring Model | Photo URL |
-   Category | Featured | Status | Notes | Last Modified
+   Type | Featured | Status | Notes | Last Modified
    ```
 
 4. **Freeze row 1** (View → Freeze → 1 row) and color it gray so it's visually obvious these are code-referenced.
 5. Paste this into the sheet description (⋮ menu on the tab → "Description"):
 
-   > ⚠️ The site reads this sheet by **column header name**. You can reorder columns freely but **renaming a header will break the next build** (site stays up on the previous build until fixed). Same goes for renaming the "Locations" tab.
+   > ⚠️ The site reads this sheet by **column header name**. You can reorder columns freely but **renaming a header will break the next build** (site stays up on the previous build until fixed). Same goes for renaming the `Locations` or `Types` tabs.
 
-### 2.2 Data validation
+### 2.2 Create the Types tab
 
-Select whole columns and add validation rules (Data → Data validation):
+The `Type` column on the Locations tab references values defined in a second tab called `Types`. This keeps the type catalog (labels, colors, icons) admin-editable without a code change.
+
+1. At the bottom of the sheet, click **+** to add a second tab. Rename it to **`Types`** (exact spelling).
+2. Add these headers in **row 1** (order doesn't matter, code reads by name):
+
+   ```
+   key | label | color | icon
+   ```
+
+3. **Freeze row 1** and color it gray, same as the Locations tab.
+4. Seed the catalog with the four default rows below. The `icon` value must be a slug that exists in `src/lib/location-type-icons.ts` (currently: `coffee`, `restaurant`, `shop`, `bag`, `bakery`, `heart`, `book`, `leaf`, `sparkle`, `hands`). The build fails loudly on an unknown slug:
+
+   | key | label | color | icon |
+   |---|---|---|---|
+   | `coffee-shop` | Coffee shop | `#5d4037` | `coffee` |
+   | `cafe` | Cafe | `#c97551` | `restaurant` |
+   | `bakery` | Bakery | `#8d6e63` | `bakery` |
+   | `other` | Other | `#4a7c59` | `heart` |
+
+   - `key` must be kebab-case (lowercase letters, digits, hyphens). It's what the Locations tab's `Type` column stores.
+   - `label` is what users see in the filter picker and pill — plain title-case text.
+   - `color` must be a 6-digit hex (`#RRGGBB`). This colors the pin on the map and the dot on the filter pill.
+   - `icon` is a bare slug — **no `.svg` extension, no path**.
+
+### 2.3 Data validation
+
+Select whole columns on the **Locations** tab and add validation rules (Data → Data validation):
 
 - **Slug** (col B): formula — set cell B2 to `=ARRAYFORMULA(IF(A2:A="", "", LOWER(REGEXREPLACE(TRIM(REGEXREPLACE(A2:A, "[^A-Za-z0-9]+", " ")), " ", "-"))))` so slugs auto-derive from Name.
-- **Category** (col N): Dropdown with values `coffeeshop`, `cafe`, `other`. Set "Reject input" on invalid.
+- **Type** (col N): Dropdown with **Criteria: Dropdown (from a range)**, range = `Types!A2:A`. Set "Reject input" on invalid. This keeps the Type column in sync with whatever you have on the Types tab — add a row there, and it shows up in the dropdown here.
 - **Populations Served** (col K): Dropdown, **Allow multiple selections** checked, values like `Recovery`, `Reentry`, `Disability employment`, `Youth`, `Veterans` (your list).
 - **Hiring Model** (col L): Dropdown, values like `Direct hire`, `Training program`, `Apprenticeship`.
 - **Featured** (col O): Checkbox.
 - **Status** (col P): Dropdown with `Pending`, `Approved`, `Hidden`. Set "Reject input".
 
-### 2.3 Access control
+### 2.4 Access control
 
 File → Share → **Anyone with the link** → **Viewer**.
 
 Reasoning: the Cloudflare build reads the sheet via its public CSV export. The URL acts as a weak secret — don't commit it to a public place. Personal data (submitter emails) is *not* in the sheet (it stays inside Google Forms' own response view), so the worst-case disclosure is your `Notes` column. Don't write secrets in Notes.
 
-### 2.4 Copy the sheet ID
+### 2.5 Copy the sheet ID
 
 The sheet ID is the long string between `/d/` and `/edit` in the URL. Paste it into `.env`:
 
@@ -83,7 +109,7 @@ SHEET_ID=14vfJwho2stohQTcERMvdCdNzran5P60rv8WdMIfy3sE
 ## 3. Google Form (public submissions)
 
 1. In the sheet, **Tools → Create a new form**. Google auto-links the form to the sheet — submissions append as new rows.
-2. Form title: `Suggest a cafe`. Add these questions, mapping 1:1 to sheet columns:
+2. Form title: `Suggest a location`. Add these questions, mapping 1:1 to sheet columns:
    - `Name` (short answer, required)
    - `Address`, `City`, `State` (short answer each)
    - `Website` (short answer, optional)
@@ -91,8 +117,8 @@ SHEET_ID=14vfJwho2stohQTcERMvdCdNzran5P60rv8WdMIfy3sE
    - `Populations Served` (checkboxes — values match your sheet multi-select)
    - `Hiring Model` (dropdown — values match your sheet dropdown)
    - `Photo URL` (short answer, optional — paste a Google Drive or hosted image URL)
-   - `Category` (multiple choice — coffeeshop / cafe / other)
-   - `Are you suggesting an edit to a cafe already on the map?` (short answer, optional — paste URL or cafe name if yes)
+   - `Type` (multiple choice — values must match the `key` column of your `Types` tab; e.g. `coffee-shop`, `cafe`, `bakery`, `other`). Google Forms can't data-validate against a sheet range, so keep this list synced manually: whenever you add a row to the `Types` tab, also add the option here. If the admin wants looser validation, a short-answer field also works — the admin re-maps it to a valid key when approving.
+   - `Are you suggesting an edit to a location already on the map?` (short answer, optional — paste URL or location name if yes)
 3. Do **not** include a Status question — the form leaves Status blank, and the admin sets it to Pending/Approved manually (or you can have Apps Script default it to Pending on form submit).
 4. **Form → Responses → ⚙ → Collect email addresses** — keeps submitter emails inside the form's response view only (never lands in the sheet).
 5. Form → **Send → Embed HTML** → copy the `<iframe src="…">` URL and paste into `.env`:
@@ -109,7 +135,7 @@ SHEET_ID=14vfJwho2stohQTcERMvdCdNzran5P60rv8WdMIfy3sE
 Used only for geocoding (the Apps Script calls it). Map tiles come free from OpenFreeMap — no key needed.
 
 1. Sign up at https://www.maptiler.com/cloud/
-2. Dashboard → **Account** → **API Keys** → use the default or create one named `impact-cafes`.
+2. Dashboard → **Account** → **API Keys** → use the default or create one named `changeplease`.
 3. **Leave Allowed Origins blank.** The Apps Script calls this from Google's servers, where there's no Origin header. Origin restriction would block it.
 4. Copy the key — you'll paste it into Apps Script in section 6.
 
@@ -227,11 +253,11 @@ This catches the "I pasted the wrong URL" bug the instant it happens, not three 
 
 ### 6.4 Test end-to-end
 
-1. In the sheet, add a test row: fill Name, Address, City, State, Mission, Category. Leave Lat/Lng blank.
+1. In the sheet, add a test row on the **Locations** tab: fill Name, Address, City, State, Mission, Type (pick one from the dropdown — e.g. `coffee-shop`). Leave Lat/Lng blank.
 2. Change Status to `Approved`.
 3. Watch the row: within a few seconds, Lat/Lng and Geocoded Address should populate automatically. Last Modified should update.
 4. Watch Cloudflare Pages → Deployments: a build should kick off within a few seconds.
-5. ~30 seconds later, the new cafe is live at your site URL.
+5. ~30 seconds later, the new location is live at your site URL under `/location/<slug>`, and its pin shows the color/icon from the corresponding row on the `Types` tab.
 
 If nothing happens, check the Apps Script editor → **Executions** tab for logs from the trigger runs. Most common issue: script properties not set, or origin restriction still active on the MapTiler key.
 

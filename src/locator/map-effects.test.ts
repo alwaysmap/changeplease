@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   TIMINGS,
-  focusCafe,
-  panToCafe,
+  focusLocation,
+  panToLocation,
   frameRadius,
   frameAll,
   frameUserAndNearest,
@@ -37,10 +37,10 @@ class FakeBounds {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const fakeLib: any = { LngLatBounds: FakeBounds };
 
-describe('focusCafe', () => {
+describe('focusLocation', () => {
   it('flies to [lng, lat] at the focus zoom', () => {
     const map = fakeMap();
-    focusCafe(map, { lat: 39.75, lng: -104.99 });
+    focusLocation(map, { lat: 39.75, lng: -104.99 });
     expect(map.flyTo).toHaveBeenCalledWith({
       center: [-104.99, 39.75],
       zoom: TIMINGS.focus.zoom,
@@ -50,10 +50,10 @@ describe('focusCafe', () => {
   });
 });
 
-describe('panToCafe', () => {
+describe('panToLocation', () => {
   it('pans to [lng, lat] without a zoom arg', () => {
     const map = fakeMap();
-    panToCafe(map, { lat: 1, lng: 2 });
+    panToLocation(map, { lat: 1, lng: 2 });
     expect(map.panTo).toHaveBeenCalledWith([2, 1], {
       duration: TIMINGS.pan.duration,
       essential: true,
@@ -91,25 +91,23 @@ describe('frameAll', () => {
     expect(map.fitBounds).not.toHaveBeenCalled();
   });
 
-  it('flies to the single cafe when only one is present', () => {
+  it('flies to the single location when only one is present', () => {
     const map = fakeMap();
     frameAll(map, fakeLib, [{ lat: 5, lng: 6 }], false);
     expect(map.flyTo).toHaveBeenCalled();
     expect(map.fitBounds).not.toHaveBeenCalled();
   });
 
-  it('fitBounds extends through every cafe', () => {
+  it('fitBounds extends through every location', () => {
     const map = fakeMap();
-    const cafes = [
+    const locations = [
       { lat: 1, lng: 2 },
       { lat: 3, lng: 4 },
       { lat: 5, lng: 6 },
     ];
-    frameAll(map, fakeLib, cafes, true);
+    frameAll(map, fakeLib, locations, true);
     const bounds = map.fitBounds.mock.calls[0][0] as FakeBounds;
-    // .extend() is called once per cafe (including the first — even though
-    // it's redundant, matching the implementation).
-    expect(bounds.extended.length).toBe(cafes.length);
+    expect(bounds.extended.length).toBe(locations.length);
   });
 
   it('duration is 0 when animate=false', () => {
@@ -121,7 +119,7 @@ describe('frameAll', () => {
 });
 
 describe('frameUserAndNearest', () => {
-  it('flies to user when no nearest cafes', () => {
+  it('flies to user when no nearest locations', () => {
     const map = fakeMap();
     frameUserAndNearest(map, fakeLib, 10, 20, [], true);
     expect(map.flyTo).toHaveBeenCalledWith(
@@ -129,7 +127,7 @@ describe('frameUserAndNearest', () => {
     );
   });
 
-  it('bounds extend through every nearest cafe AND the user', () => {
+  it('bounds extend through every nearest location AND the user', () => {
     const map = fakeMap();
     const nearest = [{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }];
     frameUserAndNearest(map, fakeLib, 10, 20, nearest, true);

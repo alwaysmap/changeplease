@@ -83,9 +83,9 @@ for (const vp of viewports) {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
     test.beforeEach(async ({ page }, testInfo) => {
-      const okProjects = new Set(['chromium-mobile', 'webkit-mobile']);
+      const okProjects = new Set(['chromium-mobile', 'webkit-desktop']);
       test.skip(!okProjects.has(testInfo.project.name),
-        'blocking-drag matrix runs once per engine via the mobile project');
+        'blocking-drag matrix runs once per engine');
       page.on('console', msg => {
         if (msg.text().startsWith('[render]')) console.log(`[${vp.name}]`, msg.text());
       });
@@ -93,9 +93,9 @@ for (const vp of viewports) {
       await waitForMapIdle(page);
       // Small dwell — webkit occasionally reports `idle` while dragpan
       // handlers are still being wired, which surfaces as a no-op first
-      // drag with float-noise deltas. 50ms covers the setup race without
+      // drag with float-noise deltas. 200ms covers the setup race without
       // meaningfully extending test runtime.
-      await page.waitForTimeout(50);
+      await page.waitForTimeout(200);
     });
 
     test('six rapid drags with VT enabled — each must move the map', async ({ page }) => {

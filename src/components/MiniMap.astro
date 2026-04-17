@@ -1,38 +1,46 @@
 ---
-import type { Cafe } from '../services/types';
+import type { Location, LocationType } from '../services/types';
 
 interface Props {
-  cafe: Cafe;
+  location: Location;
+  /** Types catalog for pin styling. Optional — when omitted (empty array),
+      the pin falls back to a neutral grey + heart icon. */
+  types?: LocationType[];
   zoom?: number;
 }
 
-const { cafe, zoom = 14 } = Astro.props;
+const { location, types = [], zoom = 14 } = Astro.props;
 ---
 <div
   class="minimap"
-  data-lat={cafe.lat}
-  data-lng={cafe.lng}
+  data-lat={location.lat}
+  data-lng={location.lng}
   data-zoom={zoom}
-  data-category={cafe.category}
-  data-name={cafe.name}
+  data-type={location.type}
+  data-name={location.name}
+  data-types={JSON.stringify(types)}
   role="img"
-  aria-label={`Neighborhood map showing ${cafe.name}`}
+  aria-label={`Neighborhood map showing ${location.name}`}
 ></div>
 
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 
 <script>
   import maplibregl from 'maplibre-gl';
-  import { CATEGORY_STYLES } from '../lib/categories';
-  import type { CafeCategory } from '../services/types';
+  import { resolveTypeStyle } from '../lib/type-styles';
+  import type { LocationType } from '../services/types';
   import '../styles/maplibre.css';
 
   for (const el of Array.from(document.querySelectorAll('.minimap')) as HTMLDivElement[]) {
     const lat = Number(el.dataset.lat);
     const lng = Number(el.dataset.lng);
     const zoom = Number(el.dataset.zoom) || 14;
-    const category = (el.dataset.category as CafeCategory) || 'other';
-    const cat = CATEGORY_STYLES[category];
+    const locType = el.dataset.type || 'other';
+    const types: LocationType[] = JSON.parse(el.dataset.types || '[]');
+    // Pin color + icon driven by the Types data serialized into data-types.
+    // resolveTypeStyle returns a neutral fallback (grey + heart) when the
+    // type key isn't in the catalog — defensive against data drift.
+    const style = resolveTypeStyle(locType, types);
 
     const map = new maplibregl.Map({
       container: el,
@@ -65,8 +73,8 @@ const { cafe, zoom = 14 } = Astro.props;
     pin.innerHTML = `
       <svg class="cafe-pin__svg" width="44" height="56" viewBox="0 0 44 56" aria-hidden="true">
         <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
-              fill="${cat.color}" stroke="white" stroke-width="2.5"/>
-        <g transform="translate(13 13) scale(0.75)" fill="white">${cat.icon}</g>
+              fill="${style.color}" stroke="white" stroke-width="2.5"/>
+        <g transform="translate(13 13) scale(0.75)" fill="white"><path d="${style.svgPath}"/></g>
       </svg>
     `;
     new maplibregl.Marker({ element: pin, anchor: 'bottom' })

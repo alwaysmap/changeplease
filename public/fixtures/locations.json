@@ -16,7 +16,7 @@
     ],
     "hiringModel": "Direct hire",
     "photo": null,
-    "category": "coffeeshop",
+    "type": "coffee-shop",
     "featured": true,
     "status": "Approved",
     "lastModified": "2026-04-13T12:00:00.000Z"
@@ -38,7 +38,7 @@
     ],
     "hiringModel": "Training program",
     "photo": null,
-    "category": "coffeeshop",
+    "type": "coffee-shop",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-03-11T12:00:00.000Z"
@@ -59,7 +59,7 @@
     ],
     "hiringModel": "Direct hire",
     "photo": null,
-    "category": "cafe",
+    "type": "cafe",
     "featured": false,
     "status": "Approved",
     "lastModified": "2026-03-08T12:00:00.000Z"

@@ -6,13 +6,13 @@ import Base from '../layouts/Base.astro';
 const FORM_EMBED_URL = import.meta.env.PUBLIC_FORM_URL || 'about:blank';
 ---
 <Base
-  title="Suggest a cafe — Impact Cafes"
-  description="Know a cafe or coffee shop with an impact mission? Tell us and we'll add it."
+  title="Suggest a location — Social Impact Businesses"
+  description="Know a social impact business? Tell us and we'll add it to the map."
 >
-  <h1>Suggest a cafe</h1>
+  <h1>Suggest a location</h1>
   <p>
-    Know a cafe or coffee shop with a training, recovery, reentry, or other social-impact mission?
-    Fill in the form below — we'll review it and add it to the map.
+    Know a social impact business with a training, recovery, reentry, or other
+    social-impact mission? Fill in the form below — we'll review it and add it to the map.
   </p>
 
   {FORM_EMBED_URL === 'about:blank' ? (
@@ -27,7 +27,7 @@ const FORM_EMBED_URL = import.meta.env.PUBLIC_FORM_URL || 'about:blank';
       width="100%"
       height="900"
       style="background: white; border: 1px solid var(--border); border-radius: 8px;"
-      title="Suggest a cafe form"
+      title="Suggest a location form"
     ></iframe>
   )}
 </Base>

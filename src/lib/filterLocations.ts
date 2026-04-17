@@ -1,18 +1,18 @@
-import type { Cafe, CafeCategory } from '../services/types';
+import type { Location } from '../services/types';
 import { haversineMeters } from './distance';
 
 export type Radius = 1 | 3 | 5 | 'any';
 export type LatLng = { lat: number; lng: number };
 
-export interface FilterInput<C extends { category: CafeCategory; lat: number; lng: number; featured?: boolean }> {
-  cafes: C[];
-  categories: Set<CafeCategory>;
+export interface FilterInput<L extends { type: string; lat: number; lng: number; featured?: boolean }> {
+  locations: L[];
+  types: Set<string>;
   radius: Radius;
   reference: LatLng;
 }
 
-export interface FilteredCafe<C> {
-  cafe: C;
+export interface FilteredLocation<L> {
+  location: L;
   meters: number;
 }
 
@@ -56,20 +56,19 @@ export function resolveReference(state: {
   return state.mapCenter;
 }
 
-/** Pure function: filter by category + radius, sort featured-first then by
- *  ascending distance from `reference`. No DOM, no map — easy to unit-test. */
-export function filterCafes<C extends { category: CafeCategory; lat: number; lng: number; featured?: boolean }>(
-  input: FilterInput<C>,
-): FilteredCafe<C>[] {
+/** Pure function: filter by type + radius, sort by ascending distance from
+ *  `reference`. Empty types set = pass-through (return all locations).
+ *  No DOM, no map — easy to unit-test. */
+export function filterLocations<L extends { type: string; lat: number; lng: number; featured?: boolean }>(
+  input: FilterInput<L>,
+): FilteredLocation<L>[] {
   const radiusMeters = input.radius === 'any' ? Infinity : input.radius * METERS_PER_MILE;
-  // Sort purely by distance. Featured cafes used to float to the top, but
-  // that behavior conflicted with the distance-based mental model: a
-  // featured cafe 10 mi away shouldn't outrank a non-featured one next
-  // door. Featured status is now a purely visual treatment (the gold star
-  // badge), not a sort key.
-  return input.cafes
-    .filter((c) => input.categories.has(c.category))
-    .map((c) => ({ cafe: c, meters: haversineMeters(c, input.reference) }))
+  // Empty types set = no filter (pass-through). Non-empty = keep only matching.
+  const typeFiltered = input.types.size === 0
+    ? input.locations
+    : input.locations.filter((l) => input.types.has(l.type));
+  return typeFiltered
+    .map((l) => ({ location: l, meters: haversineMeters(l, input.reference) }))
     .filter(({ meters }) => meters <= radiusMeters)
     .sort((a, b) => a.meters - b.meters);
 }
@@ -81,12 +80,12 @@ export interface FeaturedSelectionInput {
   status: 'Approved' | 'Soon' | 'Pending' | 'Hidden';
 }
 
-/** Pure function: pick the N most recently-updated featured cafes that are
+/** Pure function: pick the N most recently-updated featured locations that are
  *  actually live (Approved or Soon). Ties broken by slug for determinism. */
-export function selectFeaturedSlugs(cafes: FeaturedSelectionInput[], cap: number): Set<string> {
+export function selectFeaturedSlugs(locations: FeaturedSelectionInput[], cap: number): Set<string> {
   return new Set(
-    cafes
-      .filter((c) => c.featured && (c.status === 'Approved' || c.status === 'Soon'))
+    locations
+      .filter((l) => l.featured && (l.status === 'Approved' || l.status === 'Soon'))
       .sort((a, b) => {
         const ta = a.lastModified ? Date.parse(a.lastModified) : 0;
         const tb = b.lastModified ? Date.parse(b.lastModified) : 0;
@@ -94,9 +93,9 @@ export function selectFeaturedSlugs(cafes: FeaturedSelectionInput[], cap: number
         return a.slug.localeCompare(b.slug);
       })
       .slice(0, cap)
-      .map((c) => c.slug),
+      .map((l) => l.slug),
   );
 }
 
-// Reuse type to document intent (not used by filterCafes, but by callers).
-export type { Cafe };
+// Reuse type to document intent (not used by filterLocations, but by callers).
+export type { Location };

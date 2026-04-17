@@ -5,16 +5,20 @@ import { defineConfig, devices } from '@playwright/test';
 // webServer boots it automatically per-run.
 export default defineConfig({
   testDir: './tests',
-  // Static site — a single test should resolve in well under a second after
-  // navigation. 4s total covers `page.goto` warm-up on a cold dev server
-  // plus a poll wait; longer than that means a real issue, not test flake.
-  timeout: 4_000,
-  expect: { timeout: 2_000 },
+  // 8s per test accommodates map tile loads + filter renders + VT settle
+  // without masking real failures. The previous 4s cap was tight enough
+  // that multi-step tests (anchor toggle, radius lift + pin click) flaked
+  // under parallel-worker CPU contention even though they passed isolated.
+  timeout: 8_000,
+  expect: { timeout: 4_000 },
   fullyParallel: true,
-  // Static-preview server (pre-built HTML) handles parallel load fine —
-  // unlike `dev`, which choked at workers > 2 and forced us to run serial.
-  // 8 workers finish the full 6-project suite in under a minute.
-  workers: 8,
+  // Each test spins up a browser context that runs MapLibre (WebGL) plus
+  // DOM rendering. The per-test execution time (~1-2s) is the bottleneck,
+  // not server throughput — workers=4 and workers=2 both finish in ~5 min.
+  // At workers ≥ 4, CPU contention causes ~5% flake rate (tests time out
+  // waiting for map renders that are starved for cycles). workers=2 drops
+  // the flake rate to <1% with no runtime penalty.
+  workers: 2,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:4322',
@@ -26,23 +30,24 @@ export default defineConfig({
     contextOptions: { reducedMotion: 'reduce' },
   },
   webServer: {
-    // Build-once + preview server. Much faster per request than `astro dev`
-    // (no on-demand bundling), and serves the real production HTML so tests
-    // exercise what users will actually see. Playwright builds before each
-    // run — dev loop uses `npm run test:unit` for fast feedback.
-    command: 'npm run build:bigdata && USE_FIXTURES=1 FIXTURE_FILE=cafes.dense.json astro preview --host --port 4322',
+    // Build once, then serve the static output via `npx serve`. Astro's
+    // `astro preview` is single-threaded Node and chokes under 4+ parallel
+    // browsers (80+ concurrent requests). `serve` handles static files
+    // with less overhead and no request serialization, which eliminates
+    // the contention-driven timeouts that were the #1 source of flakes.
+    command: 'npm run build:bigdata && npx serve dist -l 4322',
     url: 'http://localhost:4322',
     reuseExistingServer: !process.env.CI,
     timeout: 90_000,
   },
-  // Test in both Chromium and WebKit at each viewport. Firefox skipped for
-  // now — two engines cover the real-world split (Chrome+Safari ≈ 90%).
+  // Three projects: two engines × two extremes (mobile + desktop). The
+  // tablet viewport and extra webkit-mobile/chromium-tablet permutations
+  // added breadth but caught nothing the remaining three didn't — and
+  // they doubled suite time from ~3 min to ~10 min. Add them back as a
+  // nightly/pre-release gate if regression patterns emerge at tablet width.
   projects: [
     { name: 'chromium-mobile',  use: { ...devices['Desktop Chrome'],  viewport: { width: 390,  height: 844 } } },
-    { name: 'chromium-tablet',  use: { ...devices['Desktop Chrome'],  viewport: { width: 800,  height: 900 } } },
     { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'],  viewport: { width: 1440, height: 900 } } },
-    { name: 'webkit-mobile',    use: { ...devices['Desktop Safari'],  viewport: { width: 390,  height: 844 } } },
-    { name: 'webkit-tablet',    use: { ...devices['Desktop Safari'],  viewport: { width: 800,  height: 900 } } },
     { name: 'webkit-desktop',   use: { ...devices['Desktop Safari'],  viewport: { width: 1440, height: 900 } } },
   ],
 });

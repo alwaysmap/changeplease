@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { levenshtein, searchCafes } from './search';
+import { levenshtein, searchLocations } from './search';
 
 describe('levenshtein', () => {
   it('returns 0 for identical strings', () => {
@@ -22,8 +22,8 @@ describe('levenshtein', () => {
   });
 });
 
-describe('searchCafes', () => {
-  const cafes = [
+describe('searchLocations', () => {
+  const locations = [
     { slug: 'change-please', name: 'Change Please' },
     { slug: 'dirt-coffee', name: 'DIRT Coffee Bar' },
     { slug: 'convict-coffee', name: 'Convict Coffee Company' },
@@ -32,46 +32,46 @@ describe('searchCafes', () => {
   ];
 
   it('returns empty for empty query', () => {
-    expect(searchCafes(cafes, '')).toEqual([]);
-    expect(searchCafes(cafes, '   ')).toEqual([]);
+    expect(searchLocations(locations, '')).toEqual([]);
+    expect(searchLocations(locations, '   ')).toEqual([]);
   });
 
   it('finds exact match case-insensitively', () => {
-    const hits = searchCafes(cafes, 'change please');
-    expect(hits[0].cafe.slug).toBe('change-please');
+    const hits = searchLocations(locations, 'change please');
+    expect(hits[0].location.slug).toBe('change-please');
     expect(hits[0].score).toBe(0);
   });
 
   it('prefers prefix matches over substring matches', () => {
-    const hits = searchCafes(cafes, 'change');
-    expect(hits[0].cafe.slug).toBe('change-please');
+    const hits = searchLocations(locations, 'change');
+    expect(hits[0].location.slug).toBe('change-please');
   });
 
   it('finds substring matches (case-insensitive)', () => {
-    const hits = searchCafes(cafes, 'COFFEE');
-    const slugs = hits.map((h) => h.cafe.slug);
+    const hits = searchLocations(locations, 'COFFEE');
+    const slugs = hits.map((h) => h.location.slug);
     expect(slugs).toContain('dirt-coffee');
     expect(slugs).toContain('convict-coffee');
     expect(slugs).toContain('ember-coffee');
   });
 
   it('tolerates typos via Levenshtein', () => {
-    const hits = searchCafes(cafes, 'dert');
-    expect(hits[0].cafe.slug).toBe('dirt-coffee');
+    const hits = searchLocations(locations, 'dert');
+    expect(hits[0].location.slug).toBe('dirt-coffee');
   });
 
   it('rejects unreasonable matches (high edit distance)', () => {
-    const hits = searchCafes(cafes, 'xyz');
+    const hits = searchLocations(locations, 'xyz');
     expect(hits).toEqual([]);
   });
 
   it('respects the limit', () => {
-    const hits = searchCafes(cafes, 'coffee', 2);
+    const hits = searchLocations(locations, 'coffee', 2);
     expect(hits).toHaveLength(2);
   });
 
   it('sorts by score ascending (best first)', () => {
-    const hits = searchCafes(cafes, 'coffee');
+    const hits = searchLocations(locations, 'coffee');
     for (let i = 1; i < hits.length; i++) {
       expect(hits[i].score).toBeGreaterThanOrEqual(hits[i - 1].score);
     }

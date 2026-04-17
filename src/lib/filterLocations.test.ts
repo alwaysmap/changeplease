@@ -1,34 +1,38 @@
 import { describe, it, expect } from 'vitest';
-import { filterCafes, selectFeaturedSlugs, resolveReference, scrollTargetTop, anchorLabel } from './filterCafes';
-import type { CafeCategory } from '../services/types';
+import { filterLocations, selectFeaturedSlugs, resolveReference, scrollTargetTop, anchorLabel } from './filterLocations';
 
-// Small fixture — 5 cafes in a predictable grid around Denver, so assertions
+// Small fixture — 5 locations in a predictable grid around Denver, so assertions
 // can hard-code expected distances without math mistakes hiding bugs.
 const origin = { lat: 39.74, lng: -104.99 }; // Denver-ish
-const cafes = [
-  { slug: 'a', name: 'A', category: 'coffeeshop' as CafeCategory, lat: 39.74, lng: -104.99, featured: false }, // 0 mi
-  { slug: 'b', name: 'B', category: 'cafe' as CafeCategory,       lat: 39.76, lng: -104.99, featured: false }, // ~1.4 mi N
-  { slug: 'c', name: 'C', category: 'other' as CafeCategory,      lat: 39.74, lng: -104.95, featured: false }, // ~2.1 mi E
-  { slug: 'd', name: 'D', category: 'coffeeshop' as CafeCategory, lat: 39.80, lng: -104.99, featured: true  }, // ~4.1 mi N, featured
-  { slug: 'e', name: 'E', category: 'coffeeshop' as CafeCategory, lat: 39.90, lng: -104.99, featured: false }, // ~11 mi N
+const locations = [
+  { slug: 'a', name: 'A', type: 'coffee-shop', lat: 39.74, lng: -104.99, featured: false }, // 0 mi
+  { slug: 'b', name: 'B', type: 'cafe',        lat: 39.76, lng: -104.99, featured: false }, // ~1.4 mi N
+  { slug: 'c', name: 'C', type: 'other',       lat: 39.74, lng: -104.95, featured: false }, // ~2.1 mi E
+  { slug: 'd', name: 'D', type: 'coffee-shop', lat: 39.80, lng: -104.99, featured: true  }, // ~4.1 mi N, featured
+  { slug: 'e', name: 'E', type: 'coffee-shop', lat: 39.90, lng: -104.99, featured: false }, // ~11 mi N
 ];
 
-const allCats = new Set<CafeCategory>(['coffeeshop', 'cafe', 'other']);
+const allTypes = new Set(['coffee-shop', 'cafe', 'other']);
 
-describe('filterCafes', () => {
-  it('returns all cafes when radius is "any" and all categories active', () => {
-    const result = filterCafes({ cafes, categories: allCats, radius: 'any', reference: origin });
+describe('filterLocations', () => {
+  it('returns all locations when radius is "any" and all types active', () => {
+    const result = filterLocations({ locations, types: allTypes, radius: 'any', reference: origin });
     expect(result.length).toBe(5);
   });
 
-  it('filters by category', () => {
-    const result = filterCafes({ cafes, categories: new Set(['cafe']), radius: 'any', reference: origin });
-    expect(result.map((r) => r.cafe.slug)).toEqual(['b']);
+  it('filters by type', () => {
+    const result = filterLocations({ locations, types: new Set(['cafe']), radius: 'any', reference: origin });
+    expect(result.map((r) => r.location.slug)).toEqual(['b']);
   });
 
-  it('filters by radius (3 miles keeps cafes within 3 mi of reference)', () => {
-    const result = filterCafes({ cafes, categories: allCats, radius: 3, reference: origin });
-    const slugs = result.map((r) => r.cafe.slug);
+  it('filters by multiple types', () => {
+    const result = filterLocations({ locations, types: new Set(['coffee-shop', 'other']), radius: 'any', reference: origin });
+    expect(result.map((r) => r.location.slug)).toEqual(['a', 'c', 'd', 'e']);
+  });
+
+  it('filters by radius (3 miles keeps locations within 3 mi of reference)', () => {
+    const result = filterLocations({ locations, types: allTypes, radius: 3, reference: origin });
+    const slugs = result.map((r) => r.location.slug);
     expect(slugs).toContain('a');
     expect(slugs).toContain('b');
     expect(slugs).toContain('c');
@@ -37,29 +41,35 @@ describe('filterCafes', () => {
   });
 
   it('sorts strictly by distance, ignoring featured status', () => {
-    const result = filterCafes({ cafes, categories: allCats, radius: 'any', reference: origin });
+    const result = filterLocations({ locations, types: allTypes, radius: 'any', reference: origin });
     // d is featured but that no longer affects order — it's farther than
     // a/b/c and should land after them.
-    expect(result.map((r) => r.cafe.slug)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(result.map((r) => r.location.slug)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 
-  it('returns empty when no cafes match', () => {
-    const result = filterCafes({ cafes, categories: new Set(), radius: 'any', reference: origin });
+  it('returns ALL locations when types set is empty (pass-through)', () => {
+    const result = filterLocations({ locations, types: new Set(), radius: 'any', reference: origin });
+    expect(result.length).toBe(5);
+    expect(result.map((r) => r.location.slug)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('excludes locations whose type is not in the filter set', () => {
+    const result = filterLocations({ locations, types: new Set(['bakery']), radius: 'any', reference: origin });
     expect(result).toEqual([]);
   });
 
   it('recalculates distances when reference changes', () => {
     const far = { lat: 40.0, lng: -104.99 };
-    const fromDenver = filterCafes({ cafes, categories: allCats, radius: 'any', reference: origin });
-    const fromFar = filterCafes({ cafes, categories: allCats, radius: 'any', reference: far });
-    const aDenver = fromDenver.find((r) => r.cafe.slug === 'a')!.meters;
-    const aFar = fromFar.find((r) => r.cafe.slug === 'a')!.meters;
+    const fromDenver = filterLocations({ locations, types: allTypes, radius: 'any', reference: origin });
+    const fromFar = filterLocations({ locations, types: allTypes, radius: 'any', reference: far });
+    const aDenver = fromDenver.find((r) => r.location.slug === 'a')!.meters;
+    const aFar = fromFar.find((r) => r.location.slug === 'a')!.meters;
     expect(aFar).toBeGreaterThan(aDenver);
   });
 
   it('includes the reference itself at distance 0', () => {
-    const result = filterCafes({ cafes, categories: allCats, radius: 1, reference: origin });
-    const a = result.find((r) => r.cafe.slug === 'a');
+    const result = filterLocations({ locations, types: allTypes, radius: 1, reference: origin });
+    const a = result.find((r) => r.location.slug === 'a');
     expect(a?.meters).toBeCloseTo(0, 1);
   });
 });
@@ -73,8 +83,6 @@ describe('scrollTargetTop', () => {
   });
 
   it('accounts for current scroll offset', () => {
-    // Card is 50px below scroller top in viewport, scroller scrolled 200px.
-    // Card's actual position relative to scroller = 200 + 50 = 250.
     expect(scrollTargetTop({
       cardViewportTop: 150, scrollerViewportTop: 100,
       currentScrollTop: 200, scrollPaddingTop: 0,
@@ -85,11 +93,10 @@ describe('scrollTargetTop', () => {
     expect(scrollTargetTop({
       cardViewportTop: 400, scrollerViewportTop: 100,
       currentScrollTop: 0, scrollPaddingTop: 60,
-    })).toBe(240); // 300 - 60
+    })).toBe(240);
   });
 
   it('clamps to 0 when target would be negative', () => {
-    // Padding bigger than card position — can't scroll past the top.
     expect(scrollTargetTop({
       cardViewportTop: 120, scrollerViewportTop: 100,
       currentScrollTop: 0, scrollPaddingTop: 100,
@@ -155,7 +162,7 @@ describe('selectFeaturedSlugs', () => {
     expect(result.has('y')).toBe(true);
   });
 
-  it('ignores non-featured cafes', () => {
+  it('ignores non-featured locations', () => {
     const input = [
       { slug: 'x', featured: false, lastModified: '2026-04-01', ...base },
       { slug: 'y', featured: true,  lastModified: '2026-01-01', ...base },

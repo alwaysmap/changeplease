@@ -156,9 +156,9 @@ for (const vp of viewports) {
     // We're overriding to a custom matrix inside this spec, so run it only
     // once per engine — picking the mobile project per engine arbitrarily.
     test.beforeEach(async ({ page }, testInfo) => {
-      const okProjects = new Set(['chromium-mobile', 'webkit-mobile']);
+      const okProjects = new Set(['chromium-mobile', 'webkit-desktop']);
       test.skip(!okProjects.has(testInfo.project.name),
-        'touch-drag matrix runs once per engine via the mobile project');
+        'touch-drag matrix runs once per engine');
       await page.goto('/');
       await waitForMapReady(page);
     });

@@ -1,67 +1,59 @@
 ---
-import type { Cafe } from '../services/types';
-import { selectFeaturedSlugs } from '../lib/filterCafes';
+import type { Location, LocationType } from '../services/types';
+import { selectFeaturedSlugs } from '../lib/filterLocations';
+import TypeFilter from './TypeFilter.astro';
 
 interface Props {
-  cafes: Cafe[];
+  locations: Location[];
+  types: LocationType[];
   defaultLat?: number;
   defaultLng?: number;
   defaultZoom?: number;
 }
 
-const { cafes, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } = Astro.props;
+const { locations, types, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } = Astro.props;
 
 // Server-side payload for the client. Only the fields the locator needs.
-// Approved + Soon both appear on the map. Hidden cafes keep their detail
+// Approved + Soon both appear on the map. Hidden locations keep their detail
 // page (for URL stability) but aren't in the locator.
 // Cap featured to the single most recently-updated. Beyond that, the gold-
 // accent card loses its "hand-curated spotlight" meaning. Logic extracted
-// to src/lib/filterCafes.ts so it can be unit-tested (see filterCafes.test.ts).
+// to src/lib/filterLocations.ts so it can be unit-tested (see filterLocations.test.ts).
 const FEATURED_CAP = 1;
-const featuredSlugs = selectFeaturedSlugs(cafes, FEATURED_CAP);
+const featuredSlugs = selectFeaturedSlugs(locations, FEATURED_CAP);
 
-const approved = cafes
+const approved = locations
   .filter((c) => c.status === 'Approved' || c.status === 'Soon')
   .map((c) => ({
     slug: c.slug,
     name: c.name,
     lat: c.lat,
     lng: c.lng,
-    category: c.category,
+    type: c.type,
     address: [c.address, c.city, c.state].filter(Boolean).join(', '),
     city: c.city,
     state: c.state,
     populationsServed: c.populationsServed,
-    // Payload for the inline expando on card click: mission, website, and
-    // a directions URL. Kept on approved (not fetched lazily) so expansion
-    // is instant — one cafe's worth of strings is cheap.
     mission: c.mission,
     website: c.website,
     // Only the top-N featured get the featured treatment in the list/UI.
     featured: featuredSlugs.has(c.slug),
     soon: c.status === 'Soon',
   }));
+
+// Initial per-type counts for the picker's first paint. Runtime keeps these
+// in sync via the TypeFilter's setCounts() imperative API whenever the
+// radius/anchor changes the visible set.
+const initialCounts: Record<string, number> = {};
+for (const t of types) initialCounts[t.key] = 0;
+for (const l of approved) {
+  if (l.type in initialCounts) initialCounts[l.type]++;
+  else initialCounts[l.type] = 1;
+}
 ---
-<section class="locator" aria-label="Cafe locator">
+<section class="locator" aria-label="Location finder">
   <div class="locator__controls">
-    <fieldset class="filter-chips" aria-label="Filter by type">
-      <legend class="visually-hidden">Filter by type</legend>
-      <label class="chip" data-cat="coffeeshop" title="Coffee shops are about the beverages first.">
-        <input type="checkbox" value="coffeeshop" checked />
-        <span class="chip__dot" style="background:#5d4037;"></span>
-        Coffee shop
-      </label>
-      <label class="chip" data-cat="cafe" title="Cafes have a food-centric menu.">
-        <input type="checkbox" value="cafe" checked />
-        <span class="chip__dot" style="background:#c97551;"></span>
-        Cafe
-      </label>
-      <label class="chip" data-cat="other" title="Everything else — roasters, co-ops, and mixed-use spots.">
-        <input type="checkbox" value="other" checked />
-        <span class="chip__dot" style="background:#4a7c59;"></span>
-        Other
-      </label>
-    </fieldset>
+    <TypeFilter types={types} counts={initialCounts} />
     <label class="radius-select">
       <span class="control-label">Within</span>
       <select id="radius-select" aria-label="Distance radius">
@@ -96,7 +88,7 @@ const approved = cafes
         type="search"
         class="cafe-search__input"
         placeholder="Search by name…"
-        aria-label="Search cafes by name"
+        aria-label="Search locations by name"
         aria-autocomplete="list"
         aria-controls="cafe-search-results"
         autocomplete="off"
@@ -152,13 +144,13 @@ const approved = cafes
     </div>
 
     <section class="locator__sidebar" aria-labelledby="sidebar-heading">
-      <h2 id="sidebar-heading" class="visually-hidden">Cafes in view</h2>
+      <h2 id="sidebar-heading" class="visually-hidden">Locations in view</h2>
 
       {approved.length === 0 ? (
         <div class="empty-state">
-          <h3>No cafes on the map yet</h3>
+          <h3>No locations on the map yet</h3>
           <p>Check back soon.</p>
-          {/* TODO: restore <a class="btn btn--primary" href="/suggest">Suggest a cafe</a> once the form flow works */}
+          {/* TODO: restore <a class="btn btn--primary" href="/suggest">Suggest a location</a> once the form flow works */}
         </div>
       ) : (
         <>
@@ -167,14 +159,14 @@ const approved = cafes
               <li
                 class:list={['cafe-card', { 'cafe-card--featured': c.featured }]}
                 data-slug={c.slug}
-                data-cat={c.category}
+                data-type={c.type}
                 data-lat={c.lat}
                 data-lng={c.lng}
                 data-name={c.name}
                 data-featured={c.featured ? '1' : '0'}
               >
                 {c.featured && (
-                  <span class="cafe-card__featured-badge" aria-label="Featured" title="Featured cafe">★</span>
+                  <span class="cafe-card__featured-badge" aria-label="Featured" title="Featured location">★</span>
                 )}
                 <button
                   type="button"
@@ -210,8 +202,8 @@ const approved = cafes
                       type="button"
                       class="cafe-card__action cafe-card__action--icon"
                       data-card-zoom
-                      aria-label="Zoom map to this cafe"
-                      title="Zoom map to this cafe"
+                      aria-label="Zoom map to this location"
+                      title="Zoom map to this location"
                     >
                       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="7" cy="7" r="4.5"/>
@@ -226,14 +218,17 @@ const approved = cafes
                       target="_blank"
                       rel="noopener"
                     >Directions</a>
-                    <a class="cafe-card__action cafe-card__action--primary" href={`/cafe/${c.slug}`}>Details →</a>
+                    <a class="cafe-card__action cafe-card__action--primary" href={`/location/${c.slug}`}>Details →</a>
                   </div>
                 </div>
               </li>
             ))}
           </ul>
           <div class="empty-state empty-state--filter" id="empty-filter" hidden>
-            <p id="empty-filter-msg"><strong>No matching cafes.</strong> Try widening the distance or turning a filter back on.</p>
+            <p id="empty-filter-msg"><strong>No locations match the selected filters.</strong></p>
+            <p>
+              <button type="button" class="empty-filter__clear" id="empty-filter-clear">Clear filters</button>
+            </p>
           </div>
         </>
       )}
@@ -242,6 +237,7 @@ const approved = cafes
 </section>
 
 <script type="application/json" id="locator-data" is:inline set:html={JSON.stringify(approved)} />
+<script type="application/json" id="locator-types" is:inline set:html={JSON.stringify(types)} />
 
 <script>
   import maplibregl from 'maplibre-gl';
@@ -251,21 +247,27 @@ const approved = cafes
   // dependency. Importing through the npm package lets Vite fingerprint
   // and serve it from the same origin as the app.
   import 'maplibre-gl/dist/maplibre-gl.css';
-  import { CATEGORY_STYLES } from '../lib/categories';
+  import { resolveTypeStyle } from '../lib/type-styles';
+  import type { LocationType } from '../services/types';
   import { haversineMeters, formatDistance } from '../lib/distance';
-  import type { CafeCategory } from '../services/types';
-  import { searchCafes } from '../lib/search';
+  import { searchLocations } from '../lib/search';
   import {
-    filterCafes,
+    filterLocations,
     resolveReference,
     scrollTargetTop,
     anchorLabel,
     type Radius,
-  } from '../lib/filterCafes';
+  } from '../lib/filterLocations';
   import * as mapEffects from '../locator/map-effects';
   import { radiusScrimFeature } from '../locator/scrim';
   import { animate, lerpLatLng, type AnimateHandle } from '../locator/animate';
-  import { readFocusFromUrl, writeFocusToUrl } from '../locator/url-sync';
+  import { planFilterLiftForSearchHit } from '../locator/search-select';
+  import {
+    readFocusFromUrl,
+    writeFocusToUrl,
+    readTypesFromUrl,
+    writeTypesToUrl,
+  } from '../locator/url-sync';
   import {
     createStore,
     initialFilters,
@@ -275,21 +277,23 @@ const approved = cafes
   } from '../locator/filters-state';
   import '../styles/maplibre.css';
 
-  type Cafe = {
+  type LocatorLocation = {
     slug: string; name: string; lat: number; lng: number;
-    category: CafeCategory; address: string; city: string; state: string;
+    type: string; address: string; city: string; state: string;
     populationsServed: string[]; featured: boolean;
     mission: string; website: string | null;
   };
 
   const dataEl = document.getElementById('locator-data') as HTMLScriptElement;
+  const typesEl = document.getElementById('locator-types') as HTMLScriptElement | null;
   const mapEl = document.getElementById('map') as HTMLDivElement;
   const listEl = document.getElementById('cafe-list') as HTMLUListElement | null;
   const countEl = document.getElementById('cafe-count') as HTMLElement | null;
   const emptyFilter = document.getElementById('empty-filter') as HTMLElement | null;
   const captionEl = document.getElementById('sort-caption') as HTMLElement | null;
 
-  const cafes: Cafe[] = JSON.parse(dataEl.textContent || '[]');
+  const locations: LocatorLocation[] = JSON.parse(dataEl.textContent || '[]');
+  const locationTypes: LocationType[] = JSON.parse(typesEl?.textContent || '[]');
 
   // ---- Popup state ----
   // Popup only opens on explicit click now (no hover-opens), so we only
@@ -422,8 +426,8 @@ const approved = cafes
     } else {
       // Auto-locate + ?focus=: don't yank the view from the focused cafe.
       // MapLibre's control already tried to fit to user position; fly back.
-      const focused = entries.find((en) => en.cafe.slug === focusSlug);
-      if (focused) mapEffects.focusCafe(map, focused.cafe);
+      const focused = entries.find((en) => en.location.slug === focusSlug);
+      if (focused) mapEffects.focusLocation(map, focused.location);
     }
     userRequestedLocate = false;
     revealMap();
@@ -446,7 +450,7 @@ const approved = cafes
         btn.setAttribute('title', 'Location is blocked — reset the permission in your browser\'s site settings, then reload.');
       }
     }
-    frameAllCafes(initialFramed);
+    frameAllLocations(initialFramed);
     revealMap();
   });
 
@@ -539,12 +543,15 @@ const approved = cafes
     return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   }
 
-  function buildPin(c: Cafe): HTMLElement {
-    const cat = CATEGORY_STYLES[c.category];
+  function buildPin(c: LocatorLocation): HTMLElement {
+    // Pin color + icon are driven by the Types data emitted at build time.
+    // resolveTypeStyle falls back to a neutral grey + heart if the location's
+    // type key isn't found in the types array (data-drift safety).
+    const style = resolveTypeStyle(c.type, locationTypes);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cafe-pin';
-    btn.setAttribute('aria-label', `${cat.label}: show details for ${c.name}`);
+    btn.setAttribute('aria-label', `${style.label}: show details for ${c.name}`);
     // data-slug lets tests (and future a11y wiring) target pins by cafe.
     // MapLibre wraps the marker element and overrides aria-label with its
     // own generic "Map marker", so the aria-label above isn't stable for
@@ -562,11 +569,11 @@ const approved = cafes
       <svg class="cafe-pin__svg" width="48" height="60" viewBox="-2 -2 48 60" aria-hidden="true">
         <g class="cafe-pin__full">
           <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
-                fill="${cat.color}" stroke="white" stroke-width="2.5"/>
-          <g transform="translate(13 13) scale(0.75)" fill="white">${cat.icon}</g>
+                fill="${style.color}" stroke="white" stroke-width="2.5"/>
+          <g transform="translate(13 13) scale(0.75)" fill="white"><path d="${style.svgPath}"/></g>
         </g>
         <g class="cafe-pin__dot">
-          <circle cx="22" cy="50" r="6" fill="${cat.color}" stroke="white" stroke-width="2"/>
+          <circle cx="22" cy="50" r="6" fill="${style.color}" stroke="white" stroke-width="2"/>
         </g>
       </svg>
     `;
@@ -574,8 +581,8 @@ const approved = cafes
   }
 
   // ---- Marker bookkeeping ----
-  type MarkerEntry = { cafe: Cafe; marker: maplibregl.Marker; popup: maplibregl.Popup; pinEl: HTMLElement };
-  const entries: MarkerEntry[] = cafes.map((c) => {
+  type MarkerEntry = { location: LocatorLocation; marker: maplibregl.Marker; popup: maplibregl.Popup; pinEl: HTMLElement };
+  const entries: MarkerEntry[] = locations.map((c) => {
     const popup = new maplibregl.Popup({
       // Let MapLibre auto-pick the anchor (so the popup flips sides when
       // it would go off-screen), but supply a per-anchor offset that
@@ -600,7 +607,7 @@ const approved = cafes
       maxWidth: '260px',
     }).setHTML(
       `<div class="popup">` +
-        `<a class="popup__name" href="/cafe/${encodeURIComponent(c.slug)}">` +
+        `<a class="popup__name" href="/location/${encodeURIComponent(c.slug)}">` +
           (c.featured ? '<span class="featured-star" aria-label="Featured">\u2605</span> ' : '') +
           `${escapeHtml(c.name)}` +
         `</a>` +
@@ -650,7 +657,7 @@ const approved = cafes
     const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', offset: [0, -2] })
       .setLngLat([c.lng, c.lat])
       .addTo(map);
-    const entry: MarkerEntry = { cafe: c, marker, popup, pinEl };
+    const entry: MarkerEntry = { location: c, marker, popup, pinEl };
     return entry;
   });
 
@@ -735,27 +742,39 @@ const approved = cafes
     // moves all reflect accurately — MapLibre keeps getCenter() current.
     const reference = pendingReference ?? referenceCenter();
 
-    const { categories, radius } = filters();
-    // Marker visibility: category filter hides the marker entirely.
+    const { types, radius } = filters();
+    // Marker visibility: type filter hides the marker entirely (when types
+    // set is non-empty). Empty types = pass-through (all visible).
     // Radius filter DIMS markers outside the circle rather than hiding them —
     // they're still clickable, and their faded state makes it obvious where
     // the current radius cuts off.
     const radiusMeters = radius === 'any' ? Infinity : radius * METERS_PER_MILE;
-    for (const { cafe, marker } of entries) {
+    for (const entry of entries) {
+      const { location, marker } = entry;
       const el = marker.getElement();
-      el.style.display = categories.has(cafe.category) ? '' : 'none';
-      const outside = haversineMeters(cafe, reference) > radiusMeters;
+      const visible = types.size === 0 || types.has(location.type);
+      el.style.display = visible ? '' : 'none';
+      const outside = haversineMeters(location, reference) > radiusMeters;
       el.classList.toggle('cafe-pin--dim', outside);
+      // When a filter hides a marker, tear down any attached popup/card
+      // selection so the label doesn't linger over empty map with no pin
+      // to anchor it. Without this, deselecting the current location's
+      // type leaves a ghost popup floating where the pin used to be.
+      if (!visible) {
+        if (entry.popup.isOpen()) entry.popup.remove();
+        if (activeEntry === entry) activeEntry = null;
+        if (expandedCard?.dataset.slug === location.slug) collapseCard(expandedCard);
+      }
     }
 
     if (!listEl) return;
 
-    // Category + radius filter + distance sort, via the pure library
+    // Type + radius filter + distance sort, via the pure library
     // function (unit-tested). Sort is strict distance-ascending; featured
     // status is a visual-only treatment and does not affect order.
-    const visible = filterCafes({ cafes, categories, radius, reference });
+    const visible = filterLocations({ locations, types, radius, reference });
 
-    const visibleSlugs = new Set(visible.map((v) => v.cafe.slug));
+    const visibleSlugs = new Set(visible.map((v) => v.location.slug));
     const allCards = Array.from(listEl.children) as HTMLLIElement[];
     const cardBySlug = new Map(allCards.map((el) => [el.dataset.slug!, el]));
 
@@ -768,14 +787,14 @@ const approved = cafes
     const expandedSlug = expandedCard?.dataset.slug ?? null;
     const ordered: typeof visible = [];
     if (expandedSlug) {
-      const match = visible.find((v) => v.cafe.slug === expandedSlug);
+      const match = visible.find((v) => v.location.slug === expandedSlug);
       if (match) ordered.push(match);
     }
     for (const v of visible) {
-      if (v.cafe.slug !== expandedSlug) ordered.push(v);
+      if (v.location.slug !== expandedSlug) ordered.push(v);
     }
-    for (const { cafe, meters } of ordered) {
-      const card = cardBySlug.get(cafe.slug);
+    for (const { location, meters } of ordered) {
+      const card = cardBySlug.get(location.slug);
       if (!card) continue;
       const distEl = card.querySelector('[data-dist]') as HTMLElement | null;
       if (distEl) distEl.textContent = formatDistance(meters);
@@ -787,13 +806,18 @@ const approved = cafes
     if (countEl) {
       const total = visible.length;
       const scope = radius === 'any' ? '' : ` within ${radius} mi`;
-      const noun = total === 1 ? 'cafe' : 'cafes';
+      const noun = total === 1 ? 'location' : 'locations';
       countEl.textContent = total === 0 ? '' : `${total} ${noun}${scope}`;
     }
 
     // Toggle the filter empty state when there are cafes in the dataset but
-    // none currently visible (filtered out by category or radius).
+    // none currently visible (filtered out by type or radius). When a type
+    // filter is active but produces zero results, also dim all map pins so
+    // the mismatch between "filter on" and "no matching location" reads at
+    // a glance.
     if (emptyFilter) emptyFilter.hidden = visible.length > 0;
+    const mapDim = visible.length === 0 && types.size > 0;
+    mapEl.classList.toggle('locator__map--filtered-empty', mapDim);
 
     // Remember what center we rendered for. The moveend handler checks
     // this to skip duplicate renders when the map settles at the center
@@ -890,7 +914,7 @@ const approved = cafes
     activeEntry = entry;
     if (entry.popup.isOpen()) return;
     suppressPanOnNextOpen = !pan;
-    entry.popup.setLngLat([entry.cafe.lng, entry.cafe.lat]).addTo(map);
+    entry.popup.setLngLat([entry.location.lng, entry.location.lat]).addTo(map);
     suppressPanOnNextOpen = false;
   }
 
@@ -911,12 +935,17 @@ const approved = cafes
       // 'Any' so the card appears — the user's explicit pin click should
       // always beat an implicit filter. Category-filtered-out cafes still
       // fall back to just a popup (category is a more deliberate exclusion).
-      let card = cardForSlug(entry.cafe.slug);
-      const { categories, radius } = filters();
-      if (!card && categories.has(entry.cafe.category) && radius !== 'any') {
+      let card = cardForSlug(entry.location.slug);
+      const { types, radius } = filters();
+      if (!card && (types.size === 0 || types.has(entry.location.type)) && radius !== 'any') {
         filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
         if (radiusSel) radiusSel.value = 'any';
-        card = cardForSlug(entry.cafe.slug);
+        // Synchronous flush — same pattern as selectHit. The subscriber's
+        // render() may go through startViewTransition which defers
+        // renderImpl, leaving the card's display:none stale for the
+        // re-lookup below.
+        render({ animate: false });
+        card = cardForSlug(entry.location.slug);
       }
       if (card) {
         expandCard(card, entry, { scroll: true });
@@ -968,7 +997,7 @@ const approved = cafes
     if (expando) expando.hidden = true;
     const slug = card.dataset.slug;
     if (slug) {
-      const entry = entries.find((e) => e.cafe.slug === slug);
+      const entry = entries.find((e) => e.location.slug === slug);
       entry?.pinEl.classList.remove('cafe-pin--active');
     }
     if (expandedCard === card) expandedCard = null;
@@ -977,7 +1006,7 @@ const approved = cafes
   function expandCard(card: HTMLLIElement, entry: MarkerEntry, opts: { scroll?: boolean; skipPan?: boolean } = {}) {
     if (expandedCard && expandedCard !== card) collapseCard(expandedCard);
     card.classList.add('is-expanded');
-    writeFocusToUrl(entry.cafe.slug);
+    writeFocusToUrl(entry.location.slug);
     // Only the selected card gets a view-transition-name — it's the only
     // element we want to animate between positions. Other cards just
     // reposition via layout and fade their content back in after.
@@ -999,9 +1028,9 @@ const approved = cafes
     // so the list sorts relative to where we're panning to (not the old
     // center). We clear this override when the pan animation completes,
     // at which point map.getCenter() will return the same coords anyway.
-    pendingReference = { lat: entry.cafe.lat, lng: entry.cafe.lng };
+    pendingReference = { lat: entry.location.lat, lng: entry.location.lng };
     if (!opts.skipPan) {
-      mapEffects.panToCafe(map, entry.cafe);
+      mapEffects.panToLocation(map, entry.location);
     }
     map.once('moveend', () => { pendingReference = null; });
     openPopup(entry, false);
@@ -1065,7 +1094,7 @@ const approved = cafes
   if (listEl) {
     for (const card of Array.from(listEl.children) as HTMLLIElement[]) {
       const slug = card.dataset.slug;
-      const entry = entries.find((e) => e.cafe.slug === slug);
+      const entry = entries.find((e) => e.location.slug === slug);
       if (!entry) continue;
 
       const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
@@ -1080,7 +1109,7 @@ const approved = cafes
       const zoomBtn = card.querySelector<HTMLButtonElement>('[data-card-zoom]');
       zoomBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        mapEffects.focusCafe(map, entry.cafe);
+        mapEffects.focusLocation(map, entry.location);
       });
 
       // No hover-opens popup — only explicit click on a pin or card does.
@@ -1092,11 +1121,91 @@ const approved = cafes
     if (e.key === 'Escape' && expandedCard) collapseCard(expandedCard);
   });
 
-  document.querySelectorAll<HTMLInputElement>('.filter-chips input').forEach((input) => {
-    input.addEventListener('change', () => {
-      const cat = input.value as CafeCategory;
-      filtersStore.dispatch({ type: 'toggle-category', cat, on: input.checked });
+  // ---- Type filter (tag-input) wiring ----
+  // The TypeFilter component emits CustomEvents; we bridge them into the
+  // filter store and in turn push store changes back via its imperative
+  // setSelected / setCounts API. Runs in one subscriber below so the
+  // TypeFilter UI always reflects store state (e.g. pills disappear when
+  // the store is cleared via the empty-state "Clear filters" link).
+  const typeFilterRoot = document.querySelector<HTMLElement>('[data-type-filter]');
+  type TypeFilterAPI = {
+    setSelected(keys: Set<string>): void;
+    setCounts(counts: Record<string, number>): void;
+  };
+  const typeFilterApi = (typeFilterRoot as unknown as { __typeFilter?: TypeFilterAPI } | null)?.__typeFilter;
+
+  typeFilterRoot?.addEventListener('type-filter:toggle', (e) => {
+    const { key, on } = (e as CustomEvent<{ key: string; on: boolean }>).detail;
+    filtersStore.dispatch({ type: 'toggle-type', key, on });
+  });
+  typeFilterRoot?.addEventListener('type-filter:clear-all', () => {
+    filtersStore.dispatch({ type: 'clear-types' });
+  });
+
+  // Compute the per-type count of VISIBLE locations under the current
+  // radius/anchor state. Used to refresh the picker's numbers so users
+  // see "0 locations" for types that won't contribute at the current
+  // radius — which is a hint to widen it.
+  function computeVisibleCounts(): Record<string, number> {
+    const { radius, anchorToUser } = filters();
+    const reference = resolveReference({
+      anchorToUser,
+      userLocation,
+      mapCenter: (() => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; })(),
     });
+    const radiusMeters = radius === 'any' ? Infinity : radius * METERS_PER_MILE;
+    const counts: Record<string, number> = {};
+    for (const t of locationTypes) counts[t.key] = 0;
+    for (const l of locations) {
+      if (haversineMeters(l, reference) > radiusMeters) continue;
+      counts[l.type] = (counts[l.type] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  // Subscribe so pill state + picker counts stay synced with the store.
+  filtersStore.subscribe((state) => {
+    typeFilterApi?.setSelected(state.types);
+    typeFilterApi?.setCounts(computeVisibleCounts());
+  });
+
+  // ---- Seed type filter from ?types= URL param, then subscribe store → URL ----
+  // Mount-order discipline matters here. The URL is the source of truth for
+  // initial filter state when present; we must read it BEFORE wiring the
+  // store→URL writer, or the writer's first firing (from the seed's
+  // dispatches) would clobber the URL's value with the empty default.
+  //
+  // Order:
+  //   1. Parse ?types= from the URL.
+  //   2. Intersect with the known type keys from props; drop unknown silently
+  //      (URL survives as input — we don't rewrite it on mount).
+  //   3. Dispatch one toggle-type per known key to seed the store. This also
+  //      propagates through the already-wired pill/count/render subscribers
+  //      above, so the UI (pills + list narrowing) reflects the URL.
+  //   4. Subscribe store → URL so subsequent user filter changes round-trip
+  //      via history.replaceState (no back-history entries; plan R7).
+  {
+    const knownKeys = new Set(locationTypes.map((t) => t.key));
+    const seedKeys = readTypesFromUrl().filter((k) => knownKeys.has(k));
+    for (const key of seedKeys) {
+      filtersStore.dispatch({ type: 'toggle-type', key, on: true });
+    }
+    filtersStore.subscribe((state) => {
+      writeTypesToUrl([...state.types]);
+    });
+  }
+
+  // ---- Empty-state "Clear filters" link ----
+  const emptyFilterClear = document.getElementById('empty-filter-clear') as HTMLButtonElement | null;
+  emptyFilterClear?.addEventListener('click', () => {
+    // Clear both the type filter AND any active radius — the user's intent
+    // with "Clear filters" is to see everything, so a lingering radius
+    // defeats the purpose. Look up the select fresh (radiusSel is declared
+    // further down and isn't hoisted).
+    filtersStore.dispatch({ type: 'clear-types' });
+    filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
+    const rs = document.getElementById('radius-select') as HTMLSelectElement | null;
+    if (rs) rs.value = 'any';
   });
 
   const radiusSel = document.getElementById('radius-select') as HTMLSelectElement | null;
@@ -1158,8 +1267,8 @@ const approved = cafes
   function renderSearchResults() {
     if (!searchInput || !searchResults) return;
     const q = searchInput.value;
-    const hits = searchCafes(cafes, q, 6);
-    currentHitSlugs = hits.map((h) => h.cafe.slug);
+    const hits = searchLocations(locations, q, 6);
+    currentHitSlugs = hits.map((h) => h.location.slug);
     activeHitIndex = -1;
     searchInput.removeAttribute('aria-activedescendant');
     if (hits.length === 0) {
@@ -1176,13 +1285,13 @@ const approved = cafes
       li.className = 'cafe-search__result';
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', 'false');
-      li.setAttribute('data-slug', h.cafe.slug);
+      li.setAttribute('data-slug', h.location.slug);
       const name = document.createElement('span');
       name.className = 'cafe-search__name';
-      name.textContent = h.cafe.name;
+      name.textContent = h.location.name;
       const city = document.createElement('span');
       city.className = 'cafe-search__city';
-      city.textContent = h.cafe.city;
+      city.textContent = h.location.city;
       li.append(name, city);
       frag.appendChild(li);
     });
@@ -1210,15 +1319,33 @@ const approved = cafes
 
   function selectHit(slug: string) {
     if (!searchInput || !searchResults) return;
-    const entry = entries.find((e) => e.cafe.slug === slug);
+    const entry = entries.find((e) => e.location.slug === slug);
     if (!entry) return;
+    // A search hit is an explicit "show me THIS one" signal, so if the
+    // target's card is hidden we lift every filter that could be the
+    // cause. planFilterLiftForSearchHit (pure, unit-tested in
+    // search-select.test.ts) decides which.
     const card = cardForSlug(slug);
-    // Same flow as a card/pin click — expand + pan + mark active. If the
-    // card is filtered out (category off or outside radius), we can still
-    // find it via the entries map; lift the radius so it becomes visible.
-    if (!card && filters().radius !== 'any') {
-      filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
-      if (radiusSel) radiusSel.value = 'any';
+    if (!card) {
+      const plan = planFilterLiftForSearchHit(entry.location.type, filters());
+      if (plan.liftRadius) {
+        filtersStore.dispatch({ type: 'set-radius', radius: 'any' });
+        if (radiusSel) radiusSel.value = 'any';
+      }
+      if (plan.clearTypes) {
+        filtersStore.dispatch({ type: 'clear-types' });
+      }
+      // Force a synchronous render before re-looking up the card.
+      // The filter-store subscriber's render() goes through
+      // `document.startViewTransition` on engines that support it
+      // (Safari 18+, Chrome 111+), which defers `renderImpl` to the
+      // next tick. Without this call, `cardForSlug(slug)` below still
+      // sees `display: none` on the card and returns null — the user
+      // observes the filter pill disappear but their selection never
+      // materializes. The VT-wrapped render queued by the subscriber
+      // still fires later; by then the DOM is already in the target
+      // state, so it's effectively a no-op.
+      render({ animate: false });
     }
     const reResolved = cardForSlug(slug);
     if (reResolved) expandCard(reResolved, entry, { scroll: true });
@@ -1287,7 +1414,7 @@ const approved = cafes
   function frameUserAndNearest(lat: number, lng: number, n = 3, animate = true) {
     // Cheap squared-degree sort for "near" — fine for picking top-N from a
     // small list; we don't need haversine accuracy here.
-    const sorted = [...cafes].sort((a, b) => {
+    const sorted = [...locations].sort((a, b) => {
       const da = (a.lat - lat) ** 2 + (a.lng - lng) ** 2;
       const db = (b.lat - lat) ** 2 + (b.lng - lng) ** 2;
       return da - db;
@@ -1296,8 +1423,8 @@ const approved = cafes
     mapEffects.frameUserAndNearest(map, maplibregl, lat, lng, nearest, animate);
   }
 
-  function frameAllCafes(animate = true) {
-    mapEffects.frameAll(map, maplibregl, cafes, animate);
+  function frameAllLocations(animate = true) {
+    mapEffects.frameAll(map, maplibregl, locations, animate);
   }
 
   // Trigger the GeolocateControl programmatically. Works the same as the
@@ -1313,9 +1440,9 @@ const approved = cafes
   // the "← Back to the map" link from a detail page brings you back to where
   // you were. If no focus param, fall back to geolocation auto-prompt.
   function focusOnSlug(slug: string): boolean {
-    const entry = entries.find((e) => e.cafe.slug === slug);
+    const entry = entries.find((e) => e.location.slug === slug);
     if (!entry) return false;
-    mapEffects.focusCafe(map, entry.cafe);
+    mapEffects.focusLocation(map, entry.location);
     // Mirror what a click does: expand the matching card, activate the pin,
     // scroll the list to put it at the top. Fall back to popup-only if the
     // card isn't in the list (e.g. category filter excludes it).
@@ -1356,18 +1483,18 @@ const approved = cafes
       const granted = await isGeolocationGranted();
       if (granted) {
         // Hide map → trigger geolocate → on success jumpTo user+nearest,
-        // on error or timeout fall back to frameAllCafes. Either way reveal.
+        // on error or timeout fall back to frameAllLocations. Either way reveal.
         autoLocate();
         window.setTimeout(() => {
           if (initialFramed) return;
-          frameAllCafes(false);
+          frameAllLocations(false);
           revealMap();
         }, 2500);
       } else {
         // Prompt or denied → frame all cafes, then reveal. Once the prompt
         // is answered (if ever), frameUserAndNearest will animate the reframe.
         map.once('load', () => {
-          frameAllCafes(false);
+          frameAllLocations(false);
           revealMap();
         });
         autoLocate();
@@ -1395,9 +1522,11 @@ const approved = cafes
     min-height: 40px;
   }
   .locator__controls::-webkit-scrollbar { display: none; }
-  /* Category chips hidden at every breakpoint — see the primary rule
-     below. Flex slot reservation stays removed. */
   .radius-select { flex: 0 0 auto; }
+  /* TypeFilter takes the leading flex slot. Let it grow to absorb pill
+     overflow space (pills wrap inside it) but shrink first when the bar
+     is tight. */
+  .locator__controls :global(.type-filter) { flex: 1 1 auto; min-width: 0; }
   /* Anchor toggle — small pill button that flips the distance-reference
      between "you" (aria-pressed=true, accent tint) and "map center"
      (neutral). Same visual weight as the radius select + chips. Hidden by
@@ -1517,42 +1646,29 @@ const approved = cafes
     border: 0;
   }
 
-  /* Category chips exist in the DOM (reducer still wires them up so the
-     default "all three categories on" state stays correct), but are hidden
-     at every breakpoint — the toggles saw too little use to justify space.
-     Delete this rule to bring them back. */
-  .filter-chips {
-    display: none;
+  /* Zero-results state: when a type filter is active but no locations match,
+     dim all pins so the map reads as "nothing to see here" instead of a
+     normal-looking map where the list happens to be empty. */
+  .locator__map--filtered-empty :global(.cafe-pin) {
+    opacity: 0.25;
+    transition: opacity 0.15s ease-out;
   }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.2rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    font-size: 0.75rem;
-    line-height: 1;
+
+  /* "Clear filters" button inside the empty-state block. Looks like a link
+     but is a <button> because it drives store dispatch, not navigation. */
+  :global(.empty-filter__clear) {
+    font: inherit;
+    background: transparent;
+    border: 0;
+    color: var(--accent);
     cursor: pointer;
-    user-select: none;
-    /* Dropped the var(--tap-min) floor for chips specifically — at that size
-       they dominate the viewport on narrow screens. Still a 28px target with
-       padding, which stays within reach for touch. */
-    min-height: 28px;
+    padding: 0.25rem 0.4rem;
+    text-decoration: underline;
   }
-  .chip input {
-    /* visually hidden but still tabable */
-    position: absolute;
-    width: 1px; height: 1px;
-    margin: -1px; padding: 0;
-    overflow: hidden; clip: rect(0,0,0,0); border: 0;
-  }
-  .chip:has(input:not(:checked)) { opacity: 0.45; background: transparent; }
-  .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .chip__dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    display: inline-block;
+  :global(.empty-filter__clear:hover) { color: var(--accent-hover); }
+  :global(.empty-filter__clear:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   /* Segmented sort toggle: lives inside the sidebar, above the list.
@@ -1759,12 +1875,30 @@ const approved = cafes
     .locator__controls {
       align-items: center;
     }
+    /* All pill-shaped / input-shaped controls in the bar share the same
+       32px height so their top/bottom edges line up. Without this the
+       TypeFilter trigger (28px) and pills (28px) sit 2px shorter than
+       the select/toggle/search (32px) — technically centered, visually
+       staggered. `:global()` is required because TypeFilter is a
+       separate component with Astro-scoped styles; the .type-filter*
+       class names would otherwise not match from inside this scope. */
     .locator__controls .anchor-toggle,
     .locator__controls .radius-select select,
-    .locator__controls .cafe-search__input {
+    .locator__controls .cafe-search__input,
+    .locator__controls :global(.type-filter__trigger),
+    .locator__controls :global(.type-filter__pill) {
       height: 32px;
       min-height: 32px;
       box-sizing: border-box;
+      /* Kill user-agent margins. Native <select> in particular ships with
+         6px top/bottom margin in Safari/WebKit (visible in the box model
+         inspector as `margin: 6 6`), which silently makes the select's
+         margin-box 44px tall. Flexbox then stretches `.locator__controls`
+         to 44px to accommodate it, and every other 32px control sits
+         visually higher than the select even though all margin-box
+         midlines are aligned. Resetting margin on every control brings
+         the bar back to a tight 32px row. */
+      margin: 0;
     }
   }
 
