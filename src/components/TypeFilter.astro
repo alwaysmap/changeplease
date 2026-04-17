@@ -131,6 +131,7 @@ const { types, counts = {} } = Astro.props as Props;
 <script>
   import { sortTypesByCount, shouldShowClearAll } from '../locator/type-filter';
   import { resolveTypeStyle } from '../lib/type-styles';
+  import { escapeHtml } from '../lib/html';
   import type { LocationType } from '../services/types';
 
   /** Imperative API hung off the root element so the parent Locator can
@@ -161,9 +162,6 @@ const { types, counts = {} } = Astro.props as Props;
     let counts: Record<string, number> = JSON.parse(countsEl.textContent || '{}');
     let selected: Set<string> = new Set();
 
-    function escapeHtml(s: string): string {
-      return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-    }
 
     function typeByKey(key: string): LocationType | undefined {
       return types.find((t) => t.key === key);

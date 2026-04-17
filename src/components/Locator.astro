@@ -38,7 +38,6 @@ const approved = locations
     website: c.website,
     // Only the top-N featured get the featured treatment in the list/UI.
     featured: featuredSlugs.has(c.slug),
-    soon: c.status === 'Soon',
   }));
 
 // Initial per-type counts for the picker's first paint. Runtime keeps these
@@ -249,6 +248,7 @@ for (const l of approved) {
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { resolveTypeStyle } from '../lib/type-styles';
   import type { LocationType } from '../services/types';
+  import { escapeHtml } from '../lib/html';
   import { haversineMeters, formatDistance } from '../lib/distance';
   import { searchLocations } from '../lib/search';
   import {
@@ -256,6 +256,8 @@ for (const l of approved) {
     resolveReference,
     scrollTargetTop,
     anchorLabel,
+    radiusToMeters,
+    METERS_PER_MILE,
     type Radius,
   } from '../lib/filterLocations';
   import * as mapEffects from '../locator/map-effects';
@@ -291,6 +293,7 @@ for (const l of approved) {
   const countEl = document.getElementById('cafe-count') as HTMLElement | null;
   const emptyFilter = document.getElementById('empty-filter') as HTMLElement | null;
   const captionEl = document.getElementById('sort-caption') as HTMLElement | null;
+  const radiusSel = document.getElementById('radius-select') as HTMLSelectElement | null;
 
   const locations: LocatorLocation[] = JSON.parse(dataEl.textContent || '[]');
   const locationTypes: LocationType[] = JSON.parse(typesEl?.textContent || '[]');
@@ -539,10 +542,6 @@ for (const l of approved) {
     });
   }
 
-  function escapeHtml(s: string): string {
-    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-  }
-
   function buildPin(c: LocatorLocation): HTMLElement {
     // Pin color + icon are driven by the Types data emitted at build time.
     // resolveTypeStyle falls back to a neutral grey + heart if the location's
@@ -661,9 +660,7 @@ for (const l of approved) {
     return entry;
   });
 
-  // Filter state is in the store; this constant is used for mile↔meter
-  // conversions in map-effects and scrim calls.
-  const METERS_PER_MILE = 1609.344;
+  // METERS_PER_MILE is now imported from filterLocations.ts (single source).
 
   // Caption only rendered when a radius is active. Format: "within N mi of
   // you" when geolocation is granted, "within N mi of map center" otherwise.
@@ -748,7 +745,7 @@ for (const l of approved) {
     // Radius filter DIMS markers outside the circle rather than hiding them —
     // they're still clickable, and their faded state makes it obvious where
     // the current radius cuts off.
-    const radiusMeters = radius === 'any' ? Infinity : radius * METERS_PER_MILE;
+    const radiusMeters = radiusToMeters(radius);
     for (const entry of entries) {
       const { location, marker } = entry;
       const el = marker.getElement();
@@ -1153,7 +1150,7 @@ for (const l of approved) {
       userLocation,
       mapCenter: (() => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; })(),
     });
-    const radiusMeters = radius === 'any' ? Infinity : radius * METERS_PER_MILE;
+    const radiusMeters = radiusToMeters(radius);
     const counts: Record<string, number> = {};
     for (const t of locationTypes) counts[t.key] = 0;
     for (const l of locations) {
@@ -1208,7 +1205,6 @@ for (const l of approved) {
     if (rs) rs.value = 'any';
   });
 
-  const radiusSel = document.getElementById('radius-select') as HTMLSelectElement | null;
   radiusSel?.addEventListener('change', () => {
     const raw = radiusSel.value;
     const next: Radius = raw === 'any' ? 'any' : (Number(raw) as 1 | 3 | 5);

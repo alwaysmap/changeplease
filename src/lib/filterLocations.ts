@@ -16,7 +16,12 @@ export interface FilteredLocation<L> {
   meters: number;
 }
 
-const METERS_PER_MILE = 1609.344;
+export const METERS_PER_MILE = 1609.344;
+
+/** Convert a Radius value to meters. 'any' → Infinity (pass-through). */
+export function radiusToMeters(radius: Radius): number {
+  return radius === 'any' ? Infinity : radius * METERS_PER_MILE;
+}
 
 /** Pure: given a card's position relative to a scroll container, the
  *  container's current scroll position, and a top-padding, return the
@@ -62,7 +67,7 @@ export function resolveReference(state: {
 export function filterLocations<L extends { type: string; lat: number; lng: number; featured?: boolean }>(
   input: FilterInput<L>,
 ): FilteredLocation<L>[] {
-  const radiusMeters = input.radius === 'any' ? Infinity : input.radius * METERS_PER_MILE;
+  const radiusMeters = radiusToMeters(input.radius);
   // Empty types set = no filter (pass-through). Non-empty = keep only matching.
   const typeFiltered = input.types.size === 0
     ? input.locations
