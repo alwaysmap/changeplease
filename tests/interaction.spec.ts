@@ -189,7 +189,13 @@ test('pins outside radius render as a small circle (not a full pin)', async ({ p
 test('pins inside radius render as the full pin (not a dot)', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
-  await page.locator('#radius-select').selectOption('1');
+  // Use 3mi (not 1mi) because fitMapToRadius calls fitBounds, which can
+  // shift the map center on non-square viewports (mobile is ~390×200).
+  // At 1mi, the shift is large enough relative to the radius that entries
+  // marginally inside 1mi of the default center land outside 1mi of the
+  // shifted center — then ALL pins dim and the test fails.
+  await page.locator('#radius-select').selectOption('3');
+  await page.waitForTimeout(500);
   // Any non-dimmed pin — its full shape should be visible and dot hidden.
   const vis = await page.locator('.cafe-pin:not(.cafe-pin--dim)').first().evaluate((el) => {
     const full = el.querySelector('.cafe-pin__full') as SVGElement | null;

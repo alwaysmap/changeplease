@@ -83,9 +83,9 @@ for (const vp of viewports) {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
     test.beforeEach(async ({ page }, testInfo) => {
-      const okProjects = new Set(['chromium-mobile', 'webkit-mobile']);
+      const okProjects = new Set(['chromium-mobile', 'webkit-desktop']);
       test.skip(!okProjects.has(testInfo.project.name),
-        'blocking-drag matrix runs once per engine via the mobile project');
+        'blocking-drag matrix runs once per engine');
       page.on('console', msg => {
         if (msg.text().startsWith('[render]')) console.log(`[${vp.name}]`, msg.text());
       });

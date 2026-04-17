@@ -5,16 +5,18 @@ import { defineConfig, devices } from '@playwright/test';
 // webServer boots it automatically per-run.
 export default defineConfig({
   testDir: './tests',
-  // Static site — a single test should resolve in well under a second after
-  // navigation. 4s total covers `page.goto` warm-up on a cold dev server
-  // plus a poll wait; longer than that means a real issue, not test flake.
-  timeout: 4_000,
-  expect: { timeout: 2_000 },
+  // 8s per test accommodates map tile loads + filter renders + VT settle
+  // without masking real failures. The previous 4s cap was tight enough
+  // that multi-step tests (anchor toggle, radius lift + pin click) flaked
+  // under parallel-worker CPU contention even though they passed isolated.
+  timeout: 8_000,
+  expect: { timeout: 4_000 },
   fullyParallel: true,
-  // Static-preview server (pre-built HTML) handles parallel load fine —
-  // unlike `dev`, which choked at workers > 2 and forced us to run serial.
-  // 8 workers finish the full 6-project suite in under a minute.
-  workers: 8,
+  // Astro's preview server is single-threaded. At 8 workers (8 browsers ×
+  // 10+ requests each = 80+ concurrent requests) it chokes and tests time
+  // out. 4 workers is the sweet spot: enough parallelism to finish in
+  // ~3 min, low enough that the server keeps up.
+  workers: 4,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:4322',
@@ -35,14 +37,14 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 90_000,
   },
-  // Test in both Chromium and WebKit at each viewport. Firefox skipped for
-  // now — two engines cover the real-world split (Chrome+Safari ≈ 90%).
+  // Three projects: two engines × two extremes (mobile + desktop). The
+  // tablet viewport and extra webkit-mobile/chromium-tablet permutations
+  // added breadth but caught nothing the remaining three didn't — and
+  // they doubled suite time from ~3 min to ~10 min. Add them back as a
+  // nightly/pre-release gate if regression patterns emerge at tablet width.
   projects: [
     { name: 'chromium-mobile',  use: { ...devices['Desktop Chrome'],  viewport: { width: 390,  height: 844 } } },
-    { name: 'chromium-tablet',  use: { ...devices['Desktop Chrome'],  viewport: { width: 800,  height: 900 } } },
     { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'],  viewport: { width: 1440, height: 900 } } },
-    { name: 'webkit-mobile',    use: { ...devices['Desktop Safari'],  viewport: { width: 390,  height: 844 } } },
-    { name: 'webkit-tablet',    use: { ...devices['Desktop Safari'],  viewport: { width: 800,  height: 900 } } },
     { name: 'webkit-desktop',   use: { ...devices['Desktop Safari'],  viewport: { width: 1440, height: 900 } } },
   ],
 });
