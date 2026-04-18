@@ -261,9 +261,7 @@ for (const l of approved) {
     type Radius,
   } from '../lib/filterLocations';
   import * as mapEffects from '../locator/map-effects';
-  import { radiusScrimFeature } from '../locator/scrim';
-  import { createScrimTracker } from '../locator/scrim-tracker';
-  import { animate, lerpLatLng, type AnimateHandle } from '../locator/animate';
+  import { createScrimState } from '../locator/scrim-state';
   import { planFilterLiftForSearchHit } from '../locator/search-select';
   import {
     readFocusFromUrl,
@@ -466,11 +464,10 @@ for (const l of approved) {
     mapEl.classList.remove('map-wrap--loading');
   }
 
-  // Strip noisy POI/exit/junction layers once the style loads. Also set up
-  // the radius scrim: a dark fill that covers everything OUTSIDE the
-  // currently-selected radius, giving the user a visible circle of what's
-  // "within X miles". renderRadiusScrim() updates its geometry whenever
-  // the reference center or radius changes.
+  // Strip noisy POI/exit/junction layers on every style load and (re)install
+  // the radius-scrim source + layer. MapLibre wipes sources/layers when the
+  // style is swapped, so this handler must be idempotent — `addSource` /
+  // `addLayer` throw if the id already exists, so we check first.
   const NOISY = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
   map.on('style.load', () => {
     for (const layer of map.getStyle().layers ?? []) {
@@ -478,102 +475,40 @@ for (const l of approved) {
         try { map.setLayoutProperty(layer.id, 'visibility', 'none'); } catch {}
       }
     }
-    map.addSource('radius-scrim', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: [] },
-    });
-    map.addLayer({
-      id: 'radius-scrim-fill',
-      type: 'fill',
-      source: 'radius-scrim',
-      paint: {
-        'fill-color': '#1c1c1c',
-        'fill-opacity': 0.22,
-        'fill-antialias': true,
-      },
-    });
-    renderRadiusScrim();
-    // Start the per-frame tracker if initial state is map-center + radius.
-    // Today's default (anchorToUser: true) makes this a no-op, but the check
-    // stays here so future seeded defaults (URL param, etc.) Just Work.
-    if (!filters().anchorToUser && filters().radius !== 'any') {
-      scrimTracker.start();
+    if (!map.getSource('radius-scrim')) {
+      map.addSource('radius-scrim', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
     }
+    if (!map.getLayer('radius-scrim-fill')) {
+      map.addLayer({
+        id: 'radius-scrim-fill',
+        type: 'fill',
+        source: 'radius-scrim',
+        paint: {
+          'fill-color': '#1c1c1c',
+          'fill-opacity': 0.22,
+          'fill-antialias': true,
+        },
+      });
+    }
+    scrimState.syncLifecycle();
+    scrimState.render(referenceCenter());
   });
 
-  // Build a polygon with one outer ring (world-sized) and one inner ring
-  // (circle around `center` at `radiusMeters`). MapLibre fills the outer
-  // Animated scrim: when the reference center changes, interpolate the
-  // circle from its last position to the new target so it glides rather
-  // than jumping. Pure geometry in ../locator/scrim.ts; generic tween in
-  // ../locator/animate.ts.
-  let scrimCurrent: { lat: number; lng: number } | null = null;
-  let scrimHandle: AnimateHandle | null = null;
-  const SCRIM_MS = 300;
-
-  function setScrimData(center: { lat: number; lng: number } | null) {
-    const src = map.getSource('radius-scrim') as maplibregl.GeoJSONSource | undefined;
-    if (!src) return;
-    const r = filters().radius;
-    if (!center || r === 'any') {
-      src.setData({ type: 'FeatureCollection', features: [] });
-      return;
-    }
-    src.setData({
-      type: 'FeatureCollection',
-      features: [radiusScrimFeature(center, r * METERS_PER_MILE)],
-    });
-  }
-
-  // Map-center anchor: per-frame tracker re-centers the scrim at the current
-  // viewport on every MapLibre `move` event so the circle appears stationary
-  // during drag/zoom. The tracker is a no-op in user-anchor mode or when the
-  // radius is 'any' (checks state fresh per event). Lifecycle — start/stop —
-  // is driven by the filtersStore subscription below.
-  const scrimTracker = createScrimTracker({
+  // All scrim state (current position, in-flight tween, per-frame tracker)
+  // lives inside createScrimState so the tracker's per-frame writes stay in
+  // sync with the tween's origin position — see src/locator/scrim-state.ts
+  // for the invariants this consolidation maintains.
+  const scrimState = createScrimState({
     map,
-    setScrimData: (c) => setScrimData(c),
-    getState: () => ({
+    sourceId: 'radius-scrim',
+    getFilters: () => ({
       anchorToUser: filters().anchorToUser,
       radius: filters().radius,
     }),
   });
-
-  function renderRadiusScrim() {
-    if (filters().radius === 'any') {
-      scrimCurrent = null;
-      scrimHandle?.cancel();
-      scrimHandle = null;
-      setScrimData(null);
-      return;
-    }
-    const target = referenceCenter();
-    // Map-center mode: per-frame tracker owns ongoing reprojection. This
-    // function only handles the settle point (programmatic pans, initial
-    // render, radius re-enable). Cancel any stale user-anchor tween still
-    // ticking so it can't write over scrimCurrent concurrent with the
-    // tracker — mirrors the radius==='any' branch above for hygiene.
-    if (!filters().anchorToUser) {
-      scrimHandle?.cancel();
-      scrimHandle = null;
-      scrimCurrent = { ...target };
-      setScrimData(target);
-      return;
-    }
-    if (!scrimCurrent) {
-      scrimCurrent = { ...target };
-      setScrimData(scrimCurrent);
-      return;
-    }
-    scrimHandle?.cancel();
-    scrimHandle = animate({
-      from: scrimCurrent,
-      to: target,
-      ms: SCRIM_MS,
-      lerp: lerpLatLng,
-      onTick: (c) => { scrimCurrent = c; setScrimData(c); },
-    });
-  }
 
   function buildPin(c: LocatorLocation): HTMLElement {
     // Pin color + icon are driven by the Types data emitted at build time.
@@ -758,31 +693,13 @@ for (const l of approved) {
     }
   }
 
-  // One subscriber drives the side effects any filter change needs:
-  // refresh caption, manage the scrim tracker lifecycle, re-render.
-  // Handlers just dispatch — they don't call render() directly.
-  //
-  // Tracker lifecycle — single-write principle: this branch only starts/
-  // stops the tracker and cancels stale tweens. It does NOT manually write
-  // scrimCurrent or call setScrimData. The subsequent render() → renderRadiusScrim
-  // owns all scrim data writes, branched on anchorToUser:
-  //   - user → map toggle (or radius 'any' → value in map-center): cancel
-  //     the user-anchor tween so it can't write over the tracker's per-frame
-  //     updates, then start the tracker. renderRadiusScrim's map-center
-  //     branch handles the initial setScrimData on the next render.
-  //   - map → user toggle (or radius → 'any'): stop the tracker.
-  //     renderRadiusScrim's user-anchor branch tweens scrimCurrent (last
-  //     tracked position) to the user pin.
+  // Filter-change subscriber. Reconcile scrim lifecycle synchronously —
+  // render() may defer geometry work via View Transition, but the
+  // tracker/tween decision has to land in the same tick as the filter
+  // dispatch so MapLibre's next `move` event hits the correct listener set.
   filtersStore.subscribe(() => {
     updateCaption();
-    const { anchorToUser, radius } = filters();
-    if (!anchorToUser && radius !== 'any') {
-      scrimHandle?.cancel();
-      scrimHandle = null;
-      scrimTracker.start();
-    } else {
-      scrimTracker.stop();
-    }
+    scrimState.syncLifecycle();
     render();
   });
 
@@ -875,10 +792,10 @@ for (const l of approved) {
     // target we used via pendingReference).
     lastRenderedCenter = { lat: reference.lat, lng: reference.lng };
 
-    // Keep the radius scrim in sync with the current reference center and
-    // radius. No-ops when the scrim source hasn't been added yet (pre-
-    // style.load); the style.load handler calls renderRadiusScrim itself.
-    renderRadiusScrim();
+    // Settle-point geometry write — map-center mode snaps; user-anchor mode
+    // tweens. No-ops when the scrim source hasn't been added yet (pre-
+    // style.load); the style.load handler re-renders once the source exists.
+    scrimState.render(reference);
 
     // The expanded card was re-appended first above, so it's at DOM
     // position 0 of the list. The scroll container's scrollTop, however,

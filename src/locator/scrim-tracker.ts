@@ -31,6 +31,11 @@ export function createScrimTracker(deps: ScrimTrackerDeps): ScrimTracker {
   let attached = false;
 
   const onMove = () => {
+    // MapLibre may deliver one more `move` to this listener *after*
+    // `map.off` because event dispatch walks a snapshot of the listener
+    // array. Guard against the late call so a post-stop() frame can't
+    // overwrite the scrim (e.g., during a map→user anchor toggle).
+    if (!attached) return;
     const { anchorToUser, radius } = getState();
     if (anchorToUser || radius === 'any') return;
     const c = map.getCenter();
