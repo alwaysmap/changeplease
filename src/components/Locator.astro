@@ -262,6 +262,7 @@ for (const l of approved) {
   } from '../lib/filterLocations';
   import * as mapEffects from '../locator/map-effects';
   import { radiusScrimFeature } from '../locator/scrim';
+  import { createScrimTracker } from '../locator/scrim-tracker';
   import { animate, lerpLatLng, type AnimateHandle } from '../locator/animate';
   import { planFilterLiftForSearchHit } from '../locator/search-select';
   import {
@@ -492,6 +493,12 @@ for (const l of approved) {
       },
     });
     renderRadiusScrim();
+    // Start the per-frame tracker if initial state is map-center + radius.
+    // Today's default (anchorToUser: true) makes this a no-op, but the check
+    // stays here so future seeded defaults (URL param, etc.) Just Work.
+    if (!filters().anchorToUser && filters().radius !== 'any') {
+      scrimTracker.start();
+    }
   });
 
   // Build a polygon with one outer ring (world-sized) and one inner ring
@@ -518,6 +525,20 @@ for (const l of approved) {
     });
   }
 
+  // Map-center anchor: per-frame tracker re-centers the scrim at the current
+  // viewport on every MapLibre `move` event so the circle appears stationary
+  // during drag/zoom. The tracker is a no-op in user-anchor mode or when the
+  // radius is 'any' (checks state fresh per event). Lifecycle — start/stop —
+  // is driven by the filtersStore subscription below.
+  const scrimTracker = createScrimTracker({
+    map,
+    setScrimData: (c) => setScrimData(c),
+    getState: () => ({
+      anchorToUser: filters().anchorToUser,
+      radius: filters().radius,
+    }),
+  });
+
   function renderRadiusScrim() {
     if (filters().radius === 'any') {
       scrimCurrent = null;
@@ -527,6 +548,18 @@ for (const l of approved) {
       return;
     }
     const target = referenceCenter();
+    // Map-center mode: per-frame tracker owns ongoing reprojection. This
+    // function only handles the settle point (programmatic pans, initial
+    // render, radius re-enable). Cancel any stale user-anchor tween still
+    // ticking so it can't write over scrimCurrent concurrent with the
+    // tracker — mirrors the radius==='any' branch above for hygiene.
+    if (!filters().anchorToUser) {
+      scrimHandle?.cancel();
+      scrimHandle = null;
+      scrimCurrent = { ...target };
+      setScrimData(target);
+      return;
+    }
     if (!scrimCurrent) {
       scrimCurrent = { ...target };
       setScrimData(scrimCurrent);
@@ -725,11 +758,31 @@ for (const l of approved) {
     }
   }
 
-  // One subscriber drives the two side effects any filter change needs:
-  // refresh the caption text, and re-render the list/markers. Handlers
-  // just dispatch — they don't call render() directly.
+  // One subscriber drives the side effects any filter change needs:
+  // refresh caption, manage the scrim tracker lifecycle, re-render.
+  // Handlers just dispatch — they don't call render() directly.
+  //
+  // Tracker lifecycle — single-write principle: this branch only starts/
+  // stops the tracker and cancels stale tweens. It does NOT manually write
+  // scrimCurrent or call setScrimData. The subsequent render() → renderRadiusScrim
+  // owns all scrim data writes, branched on anchorToUser:
+  //   - user → map toggle (or radius 'any' → value in map-center): cancel
+  //     the user-anchor tween so it can't write over the tracker's per-frame
+  //     updates, then start the tracker. renderRadiusScrim's map-center
+  //     branch handles the initial setScrimData on the next render.
+  //   - map → user toggle (or radius → 'any'): stop the tracker.
+  //     renderRadiusScrim's user-anchor branch tweens scrimCurrent (last
+  //     tracked position) to the user pin.
   filtersStore.subscribe(() => {
     updateCaption();
+    const { anchorToUser, radius } = filters();
+    if (!anchorToUser && radius !== 'any') {
+      scrimHandle?.cancel();
+      scrimHandle = null;
+      scrimTracker.start();
+    } else {
+      scrimTracker.stop();
+    }
     render();
   });
 
