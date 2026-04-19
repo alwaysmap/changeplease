@@ -249,7 +249,7 @@ for (const l of approved) {
   import { resolveTypeStyle } from '../lib/type-styles';
   import type { LocationType } from '../services/types';
   import { escapeHtml } from '../lib/html';
-  import { haversineMeters, formatDistance } from '../lib/distance';
+  import { haversineMeters, formatDistance, latLngDeltaToMeters } from '../lib/distance';
   import { searchLocations } from '../lib/search';
   import {
     filterLocations,
@@ -428,7 +428,7 @@ for (const l of approved) {
     } else {
       // Auto-locate + ?focus=: don't yank the view from the focused cafe.
       // MapLibre's control already tried to fit to user position; fly back.
-      const focused = entries.find((en) => en.location.slug === focusSlug);
+      const focused = entryBySlug(focusSlug);
       if (focused) mapEffects.focusLocation(map, focused.location);
     }
     userRequestedLocate = false;
@@ -600,11 +600,7 @@ for (const l of approved) {
       // A separate scrollIntoView here used to race and override, producing
       // the "autoscroll that moves the selected card away" bug.
       if (!suppressPanOnNextOpen) {
-        map.easeTo({
-          center: [c.lng, c.lat],
-          padding: { top: 200, bottom: 60, left: 40, right: 40 },
-          duration: 350,
-        });
+        mapEffects.panToPinOnPopup(map, c);
       }
       // Undo the auto-focus on the popup link so the green focus ring
       // doesn't appear for programmatic opens. Keyboard users tab to it.
@@ -627,6 +623,31 @@ for (const l of approved) {
     const entry: MarkerEntry = { location: c, marker, popup, pinEl };
     return entry;
   });
+
+  // ---- Entry / card / pin helpers ----
+  // Small helpers that replace 3-4× duplicated patterns across the script.
+  // No behavior change; just one definition per pattern.
+
+  function entryBySlug(slug: string | null | undefined): MarkerEntry | undefined {
+    if (!slug) return undefined;
+    return entries.find((e) => e.location.slug === slug);
+  }
+
+  function getCardParts(card: HTMLLIElement): {
+    trigger: HTMLButtonElement | null;
+    expando: HTMLElement | null;
+  } {
+    return {
+      trigger: card.querySelector<HTMLButtonElement>('[data-card-trigger]'),
+      expando: card.querySelector<HTMLElement>('.cafe-card__expando'),
+    };
+  }
+
+  /** Set or clear the `cafe-pin--active` highlight. Pass `null` to clear. */
+  function setActivePin(active: MarkerEntry | null) {
+    for (const e of entries) e.pinEl.classList.remove('cafe-pin--active');
+    if (active) active.pinEl.classList.add('cafe-pin--active');
+  }
 
   // METERS_PER_MILE is now imported from filterLocations.ts (single source).
 
@@ -860,9 +881,12 @@ for (const l of approved) {
   map.on('moveend', () => {
     const c = map.getCenter();
     if (lastRenderedCenter) {
-      const dLat = (c.lat - lastRenderedCenter.lat) * 111320;
-      const dLng = (c.lng - lastRenderedCenter.lng) * 111320 * Math.cos((c.lat * Math.PI) / 180);
-      if (Math.hypot(dLat, dLng) < 1) return;
+      const { dLatM, dLngM } = latLngDeltaToMeters(
+        c.lat - lastRenderedCenter.lat,
+        c.lng - lastRenderedCenter.lng,
+        c.lat,
+      );
+      if (Math.hypot(dLatM, dLngM) < 1) return;
     }
     scheduleRender();
   });
@@ -937,7 +961,7 @@ for (const l of approved) {
     if (!listEl) return;
     const sample = listEl.querySelector<HTMLLIElement>('.cafe-card');
     if (!sample) return;
-    const expando = sample.querySelector<HTMLElement>('.cafe-card__expando');
+    const { expando } = getCardParts(sample);
     if (!expando) return;
     const wasOpen = !expando.hidden;
     if (!wasOpen) expando.hidden = false;
@@ -958,15 +982,11 @@ for (const l of approved) {
     card.classList.remove('is-expanded');
     card.style.viewTransitionName = '';
     writeFocusToUrl(null);
-    const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
-    const expando = card.querySelector<HTMLElement>('.cafe-card__expando');
+    const { trigger, expando } = getCardParts(card);
     trigger?.setAttribute('aria-expanded', 'false');
     if (expando) expando.hidden = true;
-    const slug = card.dataset.slug;
-    if (slug) {
-      const entry = entries.find((e) => e.location.slug === slug);
-      entry?.pinEl.classList.remove('cafe-pin--active');
-    }
+    const entry = entryBySlug(card.dataset.slug);
+    entry?.pinEl.classList.remove('cafe-pin--active');
     if (expandedCard === card) expandedCard = null;
   }
 
@@ -980,10 +1000,8 @@ for (const l of approved) {
     card.style.viewTransitionName = 'selected-card';
     // Mirror the selected state on the matching pin — its stroke changes to
     // the accent color so the map-to-list connection reads at a glance.
-    for (const e of entries) e.pinEl.classList.remove('cafe-pin--active');
-    entry.pinEl.classList.add('cafe-pin--active');
-    const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
-    const expando = card.querySelector<HTMLElement>('.cafe-card__expando');
+    setActivePin(entry);
+    const { trigger, expando } = getCardParts(card);
     trigger?.setAttribute('aria-expanded', 'true');
     if (expando) expando.hidden = false;
     expandedCard = card;
@@ -1060,11 +1078,10 @@ for (const l of approved) {
 
   if (listEl) {
     for (const card of Array.from(listEl.children) as HTMLLIElement[]) {
-      const slug = card.dataset.slug;
-      const entry = entries.find((e) => e.location.slug === slug);
+      const entry = entryBySlug(card.dataset.slug);
       if (!entry) continue;
 
-      const trigger = card.querySelector<HTMLButtonElement>('[data-card-trigger]');
+      const { trigger } = getCardParts(card);
       trigger?.addEventListener('click', () => {
         if (card.classList.contains('is-expanded')) collapseCard(card);
         else expandCard(card, entry, { scroll: true });
@@ -1285,7 +1302,7 @@ for (const l of approved) {
 
   function selectHit(slug: string) {
     if (!searchInput || !searchResults) return;
-    const entry = entries.find((e) => e.location.slug === slug);
+    const entry = entryBySlug(slug);
     if (!entry) return;
     // A search hit is an explicit "show me THIS one" signal, so if the
     // target's card is hidden we lift every filter that could be the
@@ -1406,7 +1423,7 @@ for (const l of approved) {
   // the "← Back to the map" link from a detail page brings you back to where
   // you were. If no focus param, fall back to geolocation auto-prompt.
   function focusOnSlug(slug: string): boolean {
-    const entry = entries.find((e) => e.location.slug === slug);
+    const entry = entryBySlug(slug);
     if (!entry) return false;
     mapEffects.focusLocation(map, entry.location);
     // Mirror what a click does: expand the matching card, activate the pin,
