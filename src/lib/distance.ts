@@ -1,14 +1,45 @@
 // Distance math + locale-aware formatting. Pure functions, no DOM.
 
+import { METERS_PER_MILE } from './filterLocations';
+
 interface LatLng {
   lat: number;
   lng: number;
 }
 
+/** Degrees → radians. */
+export const toRad = (deg: number) => (deg * Math.PI) / 180;
+
+/** Meters-per-degree at the equator for latitude. Longitude scales by
+ *  cos(lat) because degrees of longitude shrink as you move away from it.
+ *  111320 is the first-order approximation used throughout — accurate to
+ *  ~0.1% for distances under a few hundred km, which is plenty for the
+ *  scrim/bounds/threshold math that uses it. */
+const METERS_PER_DEG = 111320;
+
+/** Convert a meter offset at a given latitude into lat/lng degree deltas.
+ *  Use when you need to build a geographic circle or bounding box from a
+ *  radius in meters. */
+export function metersToLatLngDelta(meters: number, lat: number): { dLat: number; dLng: number } {
+  return {
+    dLat: meters / METERS_PER_DEG,
+    dLng: meters / (METERS_PER_DEG * Math.cos(toRad(lat))),
+  };
+}
+
+/** Convert a lat/lng degree delta back to a meter offset, using the given
+ *  latitude for the longitude correction. Inverse of metersToLatLngDelta.
+ *  Use for cheap drift checks where haversine precision is overkill. */
+export function latLngDeltaToMeters(dLat: number, dLng: number, lat: number): { dLatM: number; dLngM: number } {
+  return {
+    dLatM: dLat * METERS_PER_DEG,
+    dLngM: dLng * METERS_PER_DEG * Math.cos(toRad(lat)),
+  };
+}
+
 /** Great-circle distance in meters between two lat/lng points. */
 export function haversineMeters(a: LatLng, b: LatLng): number {
   const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);
   const dLng = toRad(b.lng - a.lng);
   const aa =
@@ -30,7 +61,7 @@ export function formatDistance(meters: number, locale: string = navigator.langua
     new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(n);
 
   if (usesImperial(locale)) {
-    const miles = meters / 1609.344;
+    const miles = meters / METERS_PER_MILE;
     if (miles >= 0.1) return `${fmt(miles, 1)} mi`;
     return `${fmt(meters * 3.281, 0)} ft`;
   }

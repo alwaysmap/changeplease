@@ -1,3 +1,5 @@
+import { metersToLatLngDelta } from '../lib/distance';
+
 /** Pure: build a GeoJSON polygon-with-hole Feature that covers everything
  *  OUTSIDE a circle of `radiusMeters` around `center`. MapLibre fills the
  *  outer ring minus the inner ring — so the inside of the circle is clear
@@ -9,14 +11,12 @@ export function radiusScrimFeature(
   steps = 64,
 ): GeoJSON.Feature<GeoJSON.Polygon> {
   const ring: [number, number][] = [];
-  const latRad = (center.lat * Math.PI) / 180;
-  const dLatPerM = 1 / 111320;
-  const dLngPerM = 1 / (111320 * Math.cos(latRad));
+  const { dLat, dLng } = metersToLatLngDelta(radiusMeters, center.lat);
   for (let i = 0; i <= steps; i++) {
     const a = (i / steps) * 2 * Math.PI;
     ring.push([
-      center.lng + Math.sin(a) * radiusMeters * dLngPerM,
-      center.lat + Math.cos(a) * radiusMeters * dLatPerM,
+      center.lng + Math.sin(a) * dLng,
+      center.lat + Math.cos(a) * dLat,
     ]);
   }
   // Outer: inset a hair from ±180/±90 to avoid antimeridian edge cases.

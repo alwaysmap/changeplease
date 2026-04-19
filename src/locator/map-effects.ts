@@ -1,4 +1,5 @@
 import type maplibregl from 'maplibre-gl';
+import { metersToLatLngDelta } from '../lib/distance';
 
 /** Animation timings. Named so every `flyTo`/`panTo` site doesn't pick its
  *  own cocktail — tempo tweaks happen in one place. */
@@ -7,6 +8,8 @@ export const TIMINGS = {
   focus: { duration: 700, zoom: 15 },
   /** Pan to a location, preserving current zoom (expand card). */
   pan: { duration: 600 },
+  /** Pan to a cafe when its popup opens (short, nestled under the map header). */
+  popupPan: { duration: 350 },
   /** Fit-to-radius animation when the user picks a radius. */
   fitRadius: { duration: 600 },
   /** Initial framing animations. */
@@ -37,6 +40,20 @@ export function panToLocation(
   });
 }
 
+/** Ease the map to a cafe when its popup opens. Padding keeps the cafe
+ *  visible below the map header without being pushed off by the popup
+ *  bubble. Called from the `popup.on('open', ...)` handler. */
+export function panToPinOnPopup(
+  map: maplibregl.Map,
+  coords: { lat: number; lng: number },
+): void {
+  map.easeTo({
+    center: [coords.lng, coords.lat],
+    padding: { top: 200, bottom: 60, left: 40, right: 40 },
+    duration: TIMINGS.popupPan.duration,
+  });
+}
+
 /** Fit the map to a circle of `miles` around a given center. */
 export function frameRadius(
   map: maplibregl.Map,
@@ -46,8 +63,7 @@ export function frameRadius(
   metersPerMile: number,
 ): void {
   const meters = miles * metersPerMile * 1.15; // 15% buffer around the edge
-  const dLat = meters / 111320;
-  const dLng = meters / (111320 * Math.cos((center.lat * Math.PI) / 180));
+  const { dLat, dLng } = metersToLatLngDelta(meters, center.lat);
   const bounds = new mapLib.LngLatBounds(
     [center.lng - dLng, center.lat - dLat],
     [center.lng + dLng, center.lat + dLat],

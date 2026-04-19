@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createScrimTracker, type ScrimTrackerState } from './scrim-tracker';
 import { radiusScrimFeature } from './scrim';
 import { METERS_PER_MILE } from '../lib/filterLocations';
+import { latLngDeltaToMeters } from '../lib/distance';
 
 // Minimal fake map. Mirrors the shape in `map-effects.test.ts` — the tracker
 // uses `on` / `off` / `getCenter`, so we stub those and expose a test-only
@@ -101,11 +102,8 @@ describe('createScrimTracker', () => {
       const vs = inner.slice(0, -1);
       const cLng = vs.reduce((acc, p) => acc + p[0], 0) / vs.length;
       const cLat = vs.reduce((acc, p) => acc + p[1], 0) / vs.length;
-      // Convert lat/lng drift to meters using the same first-order approx
-      // radiusScrimFeature uses internally.
-      const dLat = (cLat - centers[i].lat) * 111320;
-      const dLng = (cLng - centers[i].lng) * 111320 * Math.cos((centers[i].lat * Math.PI) / 180);
-      const drift = Math.hypot(dLat, dLng);
+      const { dLatM, dLngM } = latLngDeltaToMeters(cLat - centers[i].lat, cLng - centers[i].lng, centers[i].lat);
+      const drift = Math.hypot(dLatM, dLngM);
       expect(drift).toBeLessThan(1);
     }
   });
