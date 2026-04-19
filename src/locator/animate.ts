@@ -18,14 +18,21 @@ export function animate<T>(opts: {
   const ease = opts.ease ?? easeOutCubic;
   const start = performance.now();
   let raf = 0;
+  // `cancelAnimationFrame` only cancels frames not yet dispatched; a frame
+  // already handed to the browser's callback queue will still fire. The
+  // `cancelled` flag guards `onTick` so a cancelled tween can't write a
+  // stale value after `cancel()` — which was the racy ingredient behind
+  // scrim positions jumping backward on rapid anchor toggles.
+  let cancelled = false;
   const step = (now: number) => {
+    if (cancelled) return;
     const t = Math.min(1, (now - start) / opts.ms);
     const value = opts.lerp(opts.from, opts.to, ease(t));
     opts.onTick(value);
     if (t < 1) raf = requestAnimationFrame(step);
   };
   raf = requestAnimationFrame(step);
-  return { cancel: () => cancelAnimationFrame(raf) };
+  return { cancel: () => { cancelled = true; cancelAnimationFrame(raf); } };
 }
 
 /** LatLng lerp helper — the common case for map-related animations. */

@@ -16,3 +16,6 @@ backups/*.zip
 # Playwright artifacts
 test-results/
 playwright-report/
+
+# compound-engineering ce-review run artifacts
+.context/
