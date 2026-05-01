@@ -7,7 +7,9 @@ topic: sib-production-ready-v1
 
 ## Summary
 
-Migrate the SIB site's data backend from Google Sheets to a self-hosted Directus instance on Fly.io, behind a schema-validated DataSource interface; add a Stories collection in the schema (rendering deferred to v1.5); replace the Apps Script geocoder with a Directus Flow plus editor pin-confirm; ship a nightly off-Fly Postgres backup. v1 stays scoped to the current map-of-SIBs product, deferring distribution work (Rebrandly QR + Umami analytics) and Stories rendering to a follow-up v1.5 milestone, with multi-city expansion as the explicit v2 next step.
+Migrate the SIB site's data backend from Google Sheets to **Directus Cloud General tier** behind a schema-validated DataSource interface, with a **Cloudflare Workers logic tier** (TypeScript in `workers/*.ts`) for transformations like geocoding and deploy-hook debouncing; add a Stories collection in the schema (rendering deferred to v1.5); replace the Apps Script geocoder with a Worker plus editor pin-confirm via Directus's native Map field; ship a quarterly off-vendor age-encrypted export to R2 as the disaster-recovery floor (Directus Cloud handles its own primary backups). v1 stays scoped to the current map-of-SIBs product, deferring distribution work (Rebrandly QR + Umami analytics) and Stories rendering to a follow-up v1.5 milestone, with multi-city expansion as the explicit v2 next step.
+
+> **Architecture-level note.** This requirements doc was originally written against a self-hosted Fly Directus + manual Postgres backup architecture. During plan-time `ce-doc-review` on the implementation plan, that was replaced with Directus Cloud General tier + Cloudflare Workers + quarterly off-vendor export. The requirement IDs below (R1–R26) and their behavioral intent remain valid; specific Fly / self-hosted-Postgres references inside individual requirements are superseded. The current architectural state lives in [`docs/plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md`](../plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md).
 
 ---
 
@@ -30,7 +32,7 @@ The two maintainers are non-technical staff already comfortable with WordPress-a
 
 - A1. **Editor** — non-technical maintainer at WordPress-admin level. Two of them. Adds and updates Locations, drafts Stories in the admin (rendering deferred to v1.5), confirms geocoded pins.
 - A2. **Visitor** — public user landing on the site. Browses the map and opens per-location pages.
-- A3. **Engineer / operator** — performs the migration, owns the Fly machine, runs the pre-launch restore drill, executes cutover, holds (jointly with another named role) the GPG private key.
+- A3. **Engineer / operator** — performs the migration, owns the Directus Cloud + Cloudflare Workers infrastructure, runs the pre-launch off-vendor export drill, executes cutover, holds (jointly with another named role) the `age` private key for off-vendor backup decryption.
 
 ---
 
@@ -52,8 +54,8 @@ The two maintainers are non-technical staff already comfortable with WordPress-a
 
 - F3. **Engineer runs the pre-launch restore drill**
   - **Trigger:** Before DNS cutover, A3 must validate the backup chain.
-  - **Actors:** A3 (plus the second GPG keyholder)
-  - **Steps:** Provision a recovery Fly app → fetch yesterday's encrypted dump from R2 → decrypt with the GPG private key → load into a fresh Postgres → bring up Directus pointed at the recovered DB → log in → edit a test Location → confirm save persists.
+  - **Actors:** A3 (plus the second `age` keyholder)
+  - **Steps:** Trigger a Directus Cloud export → encrypt with `age` → upload to R2. Then provision a fresh Directus Cloud project → fetch the encrypted export from R2 → decrypt with the `age` private key on a developer laptop → re-import via Cloud's import tool → log in → verify a representative Location's data round-trips correctly. Tear down the recovery project.
   - **Outcome:** Restore completes end-to-end; A3 documents elapsed time and any improvisation.
   - **Covered by:** R9, R20, R21
 
@@ -66,7 +68,7 @@ The two maintainers are non-technical staff already comfortable with WordPress-a
 - R2. Promote the data-fetch contract in the codebase to an explicit `DataSource` interface with at minimum `fetchLocations()` and `fetchTypes()`; `fetchStories()` is added when the Stories adapter is written. Existing Sheet-backed and fixture-backed code paths become adapters behind the interface; a new Directus adapter joins them. The build calls the adapter; on Directus failure, the build fails loudly. (Cloudflare Pages serves the prior successful deployment on build failure; no separate fallback artifact is needed.)
 
 **Backend CMS**
-- R3. A Directus instance runs self-hosted on Fly.io with an attached Postgres database and persistent volume. The configuration meets a latency budget of ≤ 5 seconds for an editor's first request after up to 4 hours idle; implementation may use `auto_stop_machines = false` with `min_machines_running ≥ 1` (always-on) or scale-to-zero with a fast-restore healthcheck — chosen at planning time. In-machine Postgres vs Fly Managed Postgres is a planning-time decision; both must support the R21 restore-drill procedure.
+- R3. ~~A Directus instance runs self-hosted on Fly.io with an attached Postgres database and persistent volume.~~ **(Superseded by plan)** Directus Cloud General tier hosts the production and staging projects; Cloud handles uptime, primary backups, and Postgres entirely. The latency budget below is no longer an editor-facing concern at v1 scale (Cloud is always-on). Carried-forward intent: editor first-request latency must remain reasonable (≤ 5s); the R21 export-drill procedure (now an off-vendor export drill, not a restore drill) is the disaster-recovery floor.
 - R4. The Directus schema mirrors today's data shape: a Locations collection covering the existing Sheet field set, a Types collection covering the existing taxonomy, and a new Stories collection. No Organization, Member, or Event entity is introduced in v1. The status migration mapping below preserves the four states from `src/services/sheets.ts:72`:
 
   | Source status | Directus status | Visual treatment | Re-geocode behavior |
@@ -83,7 +85,7 @@ The two maintainers are non-technical staff already comfortable with WordPress-a
 - R6. MFA (TOTP, natively supported in Directus) is required for the administrator account and recommended for editor accounts at first login. Rate limiting on the Directus login endpoint is in place via Fly ingress configuration or Cloudflare Access in front of the admin subdomain — chosen at planning time.
 - R7. The read-only build token is stored only in Cloudflare Pages environment variables and is bound to a Directus role with read access scoped to non-Pending records and a published-fields allowlist. Token rotation is triggered on staff departure or suspected exposure.
 - R8. The R2 access model uses signed URLs for upload via Directus and either Cloudflare-Access-gated public-read or signed URLs for delivery — chosen at planning time and documented before launch (not at deploy time).
-- R9. The GPG private key used to encrypt nightly backups (R20) has at least two named-by-role holders. Both holders participate in the pre-launch restore drill (R21). A documented escrow procedure covers the case where one holder leaves.
+- R9. The `age` private key used to encrypt off-vendor backups (R20) has at least two named-by-role holders. Both holders participate in the pre-launch off-vendor export drill (R21). A documented escrow procedure covers the case where one holder leaves. *(Plan-time pivot: `age` replaced GPG — smaller keys, AEAD, simpler escrow.)*
 
 **Geocoding**
 - R10. A Directus Flow geocodes addresses on Location create or update when latitude/longitude are not yet set, calls the existing MapTiler key, and writes the resulting coordinates back to the row. Editors override the geocoded coordinates by dragging a pin on the Map field within the Location admin form; the override sets a `geocode_locked` flag that prevents the Flow from overwriting it on subsequent unrelated edits.
@@ -106,8 +108,8 @@ The two maintainers are non-technical staff already comfortable with WordPress-a
 - R19. Revisions are enabled on Locations, Types, and Stories collections, with retention of at least 90 days. The revert action is available to editor accounts (not just the administrator) in the Directus UI.
 
 **Operational baseline and cutover**
-- R20. A nightly job on the Fly machine (sidecar cron in the Directus container, a separate Fly scheduled machine, or external scheduler — chosen at planning time) performs `pg_dump` of the Postgres instance, encrypts with the GPG public key (R9), and uploads to Cloudflare R2 (or equivalent off-Fly object storage). Retention is 30 daily, 12 monthly, and 5 yearly copies. **R20 is not a Directus Flow** — Flows cannot run shell commands.
-- R21. **(Pre-launch restore drill, conditional)** Before DNS cutover, an engineer (with the second GPG keyholder participating) stands up a recovery Fly app, restores from the previous night's off-Fly dump, logs in to the recovered Directus, edits a test Location, and confirms the save persists. The drill must complete end-to-end and the engineer documents elapsed time plus any improvisation needed.
+- R20. ~~A nightly job on the Fly machine performs `pg_dump`...~~ **(Superseded by plan)** Directus Cloud handles primary backups + uptime SLA. As a disaster-recovery floor, a quarterly off-vendor export of the Directus Cloud project is encrypted with `age` (replaces GPG per plan-time decision) using the public key from R9 and uploaded to Cloudflare R2. Retention is 30 daily / 12 monthly / 5 yearly. The 30-daily cadence is satisfied by Cloud's built-in backups; the off-vendor copies are the cross-vendor recovery layer.
+- R21. **(Pre-launch off-vendor export drill, conditional)** Before DNS cutover, an engineer (with the second `age`-keyholder participating) triggers a Directus Cloud export, encrypts with `age`, uploads to R2, then provisions a fresh Directus Cloud project, decrypts the export on a developer laptop, re-imports via Cloud's import tool, and verifies a representative Location's data round-trips correctly. The drill must complete end-to-end and the engineer documents elapsed time plus any improvisation needed.
 - R22. **(Pre-launch editor-validation gate, conditional)** Before DNS cutover, both editors complete F1 (add a Location end-to-end) on staging without engineer help, in under 15 minutes each. Cutover is blocked if either editor cannot complete the flow.
 - R23. At cutover: the public site DNS resolves to the build that reads from Directus; the Apps Script geocoder is disabled; the Google Sheet is set to read-only and retained as a historical reference for at least 30 days post-cutover.
 
@@ -134,7 +136,11 @@ The two maintainers are non-technical staff already comfortable with WordPress-a
 
 ## Architecture (visual)
 
+> Plan-time pivot replaced self-hosted Fly Directus with Directus Cloud + a Cloudflare Workers logic tier. The current diagram lives in the implementation plan (`Architecture (visual)` section); the version below is preserved for historical context but is **superseded**. See [`docs/plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md`](../plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md#architecture-visual) for the current shape.
+
 ```
+[SUPERSEDED — original brainstorm-time architecture; see plan for current]
+
 Editors  →  admin.<host>  ──→  Directus on Fly.io (~$5–15/mo, latency-budget config)
                                   │
                                   ├── Locations collection      (3 real records at launch)
@@ -147,23 +153,6 @@ Editors  →  admin.<host>  ──→  Directus on Fly.io (~$5–15/mo, latency-
 Backups  →  Nightly Fly job (sidecar cron / scheduled machine — chosen at planning)
                 pg_dump | gpg --encrypt | upload to R2
                 30 daily / 12 monthly / 5 yearly retention
-
-Files    →  Cloudflare R2 (~$0.30/mo)
-                signed-URL upload via Directus
-                public-read delivery gated per R8
-
-Build    →  CF Pages runs Astro build:
-                read admin.<host>/items/* (token-gated, R7)
-                validate against Zod schemas (R1)
-                emit static HTML for ~50 fixture-or-real Locations
-                fail loudly on schema mismatch
-                CF Pages serves last-good deploy on build failure (platform default)
-
-Public   →  visitor.example.com → CF Pages CDN (static HTML + JS + R2 image refs)
-                no runtime Fly hops in v1 (Umami deferred to v1.5)
-
-Tracking →  Cloudflare Web Analytics in v1 (free, no UTM parsing)
-            full UTM-grammar QR analytics with Umami land in v1.5 distribution milestone
 ```
 
 ---
@@ -172,9 +161,9 @@ Tracking →  Cloudflare Web Analytics in v1 (free, no UTM parsing)
 
 - **Editors can independently maintain the site.** Either editor can add a new Location, edit an existing one, and revert a bad save via Directus revisions, without engineer help, end-to-end, in a single session.
 - **The site survives schema-shape errors and Fly outages.** Schema validation catches type/shape errors at build time; Cloudflare Pages serves the last successful deployment on build failure. Semantic editor errors (e.g., a wrong address typed) remain editor responsibility, mitigated by revisions and the address-change re-geocode behavior (R12).
-- **The site survives Fly mistakes.** A simulated catastrophic loss of the Fly machine is recoverable from the prior night's off-Fly encrypted dump, demonstrated by the pre-launch restore drill (R21) with both GPG keyholders participating.
+- **The site survives vendor outages.** Directus Cloud handles its own SLA; the off-vendor age-encrypted export to R2 (validated in R21) is the disaster-recovery floor for vendor-level loss.
 - **The published site is unchanged in shape.** Existing visitors see the same per-location URLs, the same CSS, and the same map behaviors enumerated in `docs/expectations.md`. No regressions in `npm run verify`.
-- **Total monthly cost stays under $20** at v1 scale (3 real Locations + ~50 fixture rows for testing) — well within the ~$100/month envelope, leaving headroom for the v1.5 distribution milestone.
+- **Total monthly cost stays under $40** at v1 scale (~$30 Directus Cloud + R2 + MapTiler tile usage unchanged from today) — well within the ~$100/month envelope, leaving headroom for the v1.5 distribution milestone.
 - **The handoff to planning is clean.** `ce-plan` should be able to consume this document and produce a sequenced implementation plan without needing to invent product behavior, scope boundaries, or success criteria.
 
 ---
@@ -183,7 +172,7 @@ Tracking →  Cloudflare Web Analytics in v1 (free, no UTM parsing)
 
 **Deferred to v1.5 (concrete follow-up milestones, dependencies named):**
 - **Stories rendering on public pages.** Schema lands in v1 (R15) so editors can begin drafting; rendering ships in a v1.5 "Stories launch" milestone gated on editorial pipeline and employee-consent workflow being in place.
-- **Distribution analytics: Rebrandly QR links + Umami self-hosted + UTM grammar implementation.** v1 ships with Cloudflare Web Analytics for basic visitor counts; v1.5 adds Rebrandly short links per Location, the canonical UTM grammar (`utm_source=qr&utm_medium=<placement>&utm_campaign=<slug>&utm_content=<location-slug>`), Umami self-hosted on the same Fly machine, and the Rebrandly QR endpoint pre-launch spike.
+- **Distribution analytics: Rebrandly QR links + Umami + UTM grammar implementation.** v1 ships with Cloudflare Web Analytics for basic visitor counts; v1.5 adds Rebrandly short links per Location, the canonical UTM grammar (`utm_source=qr&utm_medium=<placement>&utm_campaign=<slug>&utm_content=<location-slug>`), Umami (hosting decided at v1.5 time — likely Umami Cloud given the v1 pivot away from self-hosted Fly), and the Rebrandly QR endpoint pre-launch spike.
 - **Suggest-an-edit form re-enable.** Form already exists at `src/pages/suggest.astro` (hidden); v1.5 wires it to a Directus Flow webhook with Cloudflare Turnstile.
 - **Two-stage publish gate.** Directus revisions (R19) cover record-level undo at v1 scale; the staging-then-promote gate ships when scale or editorial review needs warrant it.
 - **Written ops manuals (full set).** R18 ships an editor cookbook in v1; full operations manuals (Rebrandly key rotation, Postgres restore detailed runbook, Directus upgrade discipline) land after v1 has lived a few weeks so real failure modes inform content.
@@ -215,7 +204,7 @@ Tracking →  Cloudflare Web Analytics in v1 (free, no UTM parsing)
 ## Key Decisions
 
 - **Premise re-anchoring.** The original framing of "an accidental sheet hiccup can take the public site down" was contradicted by `docs/MAINTENANCE.md` (the existing pipeline already serves the prior good build on build failure). The migration is justified instead by: no record-level undo, no editor self-service for column changes, the manual right-click geocoding loop, no home for rich content, and the future Association trajectory.
-- **Directus self-hosted on Fly.io, not Sanity SaaS or Pocketbase.** Self-host on Fly fits the budget, gives full data sovereignty, and the relational CMS choice is itself the future-compatibility move toward an Association platform. Directus's Flows automation engine ships free with self-hosting — this resolves the geocoding-on-save constraint that previously killed Airtable.
+- ~~**Directus self-hosted on Fly.io, not Sanity SaaS or Pocketbase.**~~ **(Superseded by plan)** Plan-time pivot to **Directus Cloud General tier (~$30/mo)** removed 4–6 implementation units of self-host ops surface. Logic that would have lived in Directus Flow Run Script steps moves to a **Cloudflare Workers logic tier** (TypeScript in `workers/*.ts`, version-controlled and tested), avoiding the Apps-Script-reborn anti-pattern. Tradeoffs: data lives in Directus's infra (mitigated by quarterly off-vendor `age`-encrypted export to R2). The relational CMS argument for the Association-future trajectory still holds.
 - **Stories split: schema in v1, public render in v1.5.** Editors can begin drafting in the admin from day one; the public Stories section ships when editorial process and employee-consent workflow exist. Avoids shipping a dead public surface or content that hasn't passed consent review.
 - **Distribution analytics deferred to v1.5.** Rebrandly + Umami solve a different problem (campaign measurement) from production-readiness (editor brittleness + data resilience). Bundling them into v1 added the riskiest software surface in the bundle (the Rebrandly QR endpoint + custom-extension fallback risk) for a goal v1 does not need to deliver.
 - **Cutover style: big-bang with non-rollback acknowledged.** Once the first editor saves to Directus post-cutover, a clean rollback to the Sheet is data-lossy. Mitigation: cutover at a low-traffic time, 24-hour engineer monitoring, forward-fix posture for any cutover-day issues. Documented as accepted risk, not deferred to planning.
@@ -232,8 +221,8 @@ Tracking →  Cloudflare Web Analytics in v1 (free, no UTM parsing)
 
 - MapTiler API key is available; current usage stays within free tier through v1 (verified during pre-launch). License compatibility for storing geocode results under the new architecture (Fly-hosted server-side calls + Postgres storage + public artifact emission) verified before launch.
 - A Cloudflare R2 bucket can be provisioned on the existing Cloudflare account; Cloudflare Pages remains free at v1 scale.
-- A Fly.io account with billing set up for ~$10–15/month.
-- A GPG public/private keypair is generated; the private key has two named-by-role holders, both stored in a shared credentials manager separate from Fly.
+- A Directus Cloud account on the General tier (~$30/month for 2 editor seats + 1 admin); a Cloudflare account with Workers Free tier (or Paid at +$5/mo if usage exceeds the free limits — unlikely at v1 scale).
+- An `age` public/private keypair is generated (replaces GPG per plan-time pivot); the private key has two named-by-role holders, both stored in a shared credentials manager.
 - The current `docs/expectations.md` test suite is enforceable from CI (verify during R25 implementation).
 
 ---
@@ -246,7 +235,7 @@ Tracking →  Cloudflare Web Analytics in v1 (free, no UTM parsing)
 
 ### Deferred to planning
 
-- [Affects R3][Technical] Specific Fly machine size, Postgres add-on choice (Fly Managed Postgres vs in-machine Postgres on the same volume), and `auto_stop_machines` config to meet the R3 latency budget.
+- ~~[Affects R3][Technical] Specific Fly machine size, Postgres add-on choice...~~ **Resolved by plan-time pivot:** Directus Cloud General tier replaces self-host entirely; no Fly machine sizing or Postgres add-on choice remains.
 - [Affects R4, R5, R6][Technical] Specific Directus role and permission structure for the two editor accounts vs the administrator account — which fields are hidden, which are read-only post-publish, which status transitions are role-gated, and the MFA enrollment workflow.
 - [Affects R8, R16][Technical] R2 bucket layout and the chosen access policy (signed URLs for upload + signed URLs for delivery, or signed URLs for upload + Cloudflare-Access-gated public-read for delivery).
 - [Affects R9, R20][Operational] Specific encryption tooling (GPG vs age vs alternative), the keypair generation procedure, and the named-by-role escrow workflow for the private key.
