@@ -16,9 +16,11 @@
     "a11y:built": "pa11y-ci dist/index.html dist/suggest/index.html dist/location/*/index.html",
     "setup:cloudflare": "node scripts/setup-cloudflare.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "test": "npm run test:unit",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:visual": "playwright test",
+    "prepare": "git config core.hooksPath .githooks || true",
     "preview:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro preview",
     "build:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro build"
   },
