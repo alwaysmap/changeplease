@@ -1,11 +1,14 @@
 ---
 import Base from '../../layouts/Base.astro';
 import MiniMap from '../../components/MiniMap.astro';
-import { fetchLocations, fetchTypes } from '../../services/sheets';
+import { dataSource } from '../../services';
 import { resolveTypeStyle } from '../../lib/type-styles';
 
 export async function getStaticPaths() {
-  const [locations, types] = await Promise.all([fetchLocations(), fetchTypes()]);
+  const [locations, types] = await Promise.all([
+    dataSource.fetchLocations(),
+    dataSource.fetchTypes(),
+  ]);
   // Render Approved AND Hidden — keeps shared links working after a location closes.
   return locations.map((location) => ({
     params: { slug: location.slug },

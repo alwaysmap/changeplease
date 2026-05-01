@@ -1,10 +1,15 @@
 ---
 import Base from '../layouts/Base.astro';
 import Locator from '../components/Locator.astro';
-import { fetchLocations, fetchTypes } from '../services/sheets';
+import { dataSource } from '../services';
 
-// Run the two sheet reads in parallel — they're independent and network-bound.
-const [locations, types] = await Promise.all([fetchLocations(), fetchTypes()]);
+// Run the two reads in parallel — they're independent and (for SheetSource /
+// future DirectusSource) network-bound. The chooser in src/services/index.ts
+// picks the adapter from env (DATA_SOURCE / USE_FIXTURES).
+const [locations, types] = await Promise.all([
+  dataSource.fetchLocations(),
+  dataSource.fetchTypes(),
+]);
 ---
 <Base
   title="Social Impact Businesses"
