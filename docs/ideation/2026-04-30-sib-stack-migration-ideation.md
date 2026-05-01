@@ -7,6 +7,8 @@ mode: repo-grounded
 
 # Ideation: SIB Stack Migration off Google Sheets
 
+> **Outcome / chain**: This ideation pass produced the brainstorm at [`docs/brainstorms/sib-production-ready-v1-requirements.md`](../brainstorms/sib-production-ready-v1-requirements.md), which produced the implementation plan at [`docs/plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md`](../plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md). Several leading options surveyed below (notably "Directus self-hosted on Fly.io") were superseded by plan-time pivots — Directus Cloud General tier replaced self-hosting; a Cloudflare Workers logic tier replaced Directus Flow Run Script for transformation logic. The current architectural state lives in the plan, not here. This doc is preserved as historical exploration.
+
 ## Grounding Context
 
 ### Project shape
