@@ -271,3 +271,21 @@ The Apps Script has **its own** copies in Project Settings → Script Properties
 - `CLOUDFLARE_DEPLOY_HOOK_URL` — full webhook URL. Rotate carefully; see Failure modes.
 
 **These are NOT synced automatically from `.env`.** If you rotate either, update both places.
+
+---
+
+## 10. Pre-push hooks
+
+A pre-push hook at `.githooks/pre-push` gates pushes against `npm run verify` + `npm run test:unit` unconditionally, plus `npm run test:visual` (Playwright) when changed paths touch UI surfaces (`src/components/`, `src/pages/`, `tests/`, `src/styles/`, or any `.css` file).
+
+The hook is wired up by the `prepare` script in `package.json`, which runs `git config core.hooksPath .githooks` automatically on `npm install` / `npm ci`. **No husky or other dependency.**
+
+If a fresh clone misses the wiring (some environments skip lifecycle scripts), run:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+once, manually. Verify with `git config --get core.hooksPath`.
+
+To bypass the hook in a genuine emergency (CI is wedged, docs-only push needed urgently): `git push --no-verify`. Use sparingly; the hook compensates for branch protection being unavailable on the GitHub Free tier private-repo setup.
