@@ -37,7 +37,7 @@ describe('parseTypesFromCsv', () => {
     const rows = [['test-type', 'Test', '#112233', 'zebra']];
     const csv = buildCsv(HEADERS, rows);
     expect(() => parseTypesFromCsv(csv)).toThrowError(
-      /Unknown icon slug "zebra" in Types row 2/
+      /Types row 2.*icon.*zebra/
     );
   });
 
@@ -45,7 +45,7 @@ describe('parseTypesFromCsv', () => {
     const rows = [['test-type', 'Test', 'red', 'coffee']];
     const csv = buildCsv(HEADERS, rows);
     expect(() => parseTypesFromCsv(csv)).toThrowError(
-      /Invalid hex color "red" in Types row 2/
+      /Types row 2.*color.*#RRGGBB/
     );
   });
 
