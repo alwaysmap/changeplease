@@ -1,6 +1,6 @@
-import type { Location, LocationStatus, LocationType } from './types';
+import type { Location, LocationType } from './types';
 import { loadFixtures, loadTypesFixture } from './fixtures';
-import { hasIcon } from '../lib/location-type-icons';
+import { LocationSchema, LocationTypeSchema } from './schemas';
 
 // Read via Google Sheets' public CSV export. Requires the sheet to be
 // "Anyone with the link → Viewer". No API key, no service account — the
@@ -80,7 +80,7 @@ export async function fetchLocations(): Promise<Location[]> {
     const photoUrl = (row[cols['Photo URL']] ?? '').trim();
     const featuredRaw = (row[cols.Featured] ?? '').trim().toLowerCase();
 
-    locations.push({
+    const candidate = {
       id: slug,
       name,
       slug,
@@ -97,8 +97,22 @@ export async function fetchLocations(): Promise<Location[]> {
       type,
       featured: featuredRaw === 'true' || featuredRaw === 'yes',
       lastModified: (row[cols['Last Modified']] ?? '').trim() || null,
-      status: statusRaw as LocationStatus,
-    });
+      status: statusRaw,
+    };
+
+    // Schema gate: per-row safeParse so a single bad row warns and is skipped,
+    // not the whole sheet. Structural shape errors (missing headers) already
+    // threw at the REQUIRED_HEADERS check above; this catches per-row
+    // semantic issues (bad slug format, unknown status, type mismatches).
+    const parsed = LocationSchema.safeParse(candidate);
+    if (parsed.success) {
+      locations.push(parsed.data);
+    } else {
+      const fields = parsed.error.issues
+        .map((iss) => `${iss.path.join('.')}: ${iss.message}`)
+        .join('; ');
+      console.warn(`[sheets] row ${r + 1} ("${name}") failed schema validation; skipping. ${fields}`);
+    }
   }
 
   return ensureUniqueSlugs(locations);
@@ -161,8 +175,6 @@ export function parseCsv(text: string): string[][] {
 // ---------------------------------------------------------------------------
 
 const TYPES_REQUIRED_HEADERS = ['key', 'label', 'color', 'icon'] as const;
-
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 export async function fetchTypes(): Promise<LocationType[]> {
   if (process.env.USE_FIXTURES) {
@@ -233,26 +245,27 @@ export function parseTypesFromCsv(csv: string, sheetTab: string = 'Types'): Loca
     const keyRaw = (row[cols.key] ?? '').trim();
     if (!keyRaw) continue; // skip empty rows silently
 
-    const key = keyRaw.toLowerCase();
-    const label = (row[cols.label] ?? '').trim();
-    const color = (row[cols.color] ?? '').trim();
-    const icon = (row[cols.icon] ?? '').trim();
+    const candidate = {
+      key: keyRaw.toLowerCase(),
+      label: (row[cols.label] ?? '').trim(),
+      color: (row[cols.color] ?? '').trim(),
+      icon: (row[cols.icon] ?? '').trim(),
+    };
 
-    if (!HEX_COLOR_RE.test(color)) {
+    // Schema gate: Types are reference data — a bad row breaks downstream
+    // rendering for every Location of that type, so fail loudly rather than
+    // skipping. Surface the row index and field details in the message.
+    const parsed = LocationTypeSchema.safeParse(candidate);
+    if (!parsed.success) {
+      const fields = parsed.error.issues
+        .map((iss) => `${iss.path.join('.')}: ${iss.message}`)
+        .join('; ');
       throw new Error(
-        `[sheets] Invalid hex color "${color}" in Types row ${r + 1}. ` +
-        `Expected format: #RRGGBB (e.g. #5d4037).`
+        `[sheets] Types row ${r + 1} (key="${candidate.key}") failed schema validation: ${fields}`
       );
     }
 
-    if (!hasIcon(icon)) {
-      throw new Error(
-        `[sheets] Unknown icon slug "${icon}" in Types row ${r + 1}. ` +
-        `Check src/lib/location-type-icons.ts for available slugs.`
-      );
-    }
-
-    types.push({ key, label, color, icon });
+    types.push(parsed.data);
   }
 
   return types;
