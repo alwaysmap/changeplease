@@ -65,6 +65,8 @@ All 26 requirements from the origin brainstorm doc are in scope (see origin: `do
 - Cloudflare Workers Builds migration — Pages stays for v1; revisit at v2
 - Astro 6 Live Content Collections — stay on build-time collections only
 - Custom Directus extensions — Directus Cloud doesn't support them anyway; logic lives in Cloudflare Workers
+- **Map drag → text-select fallback fix** ([#8](https://github.com/alwaysmap/changeplease/issues/8)) — `.map-wrap` in `src/styles/global.css` is missing `user-select: none` on the mouse side (touch is already protected via `touch-action: none !important`). Two-line CSS fix; lands as a focused PR after v1 cutover. Out of v1 critical path; surfaced during U1 push when the Playwright webkit-desktop flake prompted closer inspection.
+- **Playwright webkit-desktop flake mitigation** — residual flakiness under WebGL load that gets past existing `workers: 2 + timeout: 8000ms` mitigation. Options: bump expect timeout to 6-8s for webkit-only, add `test.retries(1)` for that project, or drop webkit-desktop from the local pre-push hook and keep it in CI only. Decide post-v1 once we have data on how often it surfaces.
 
 ---
 
