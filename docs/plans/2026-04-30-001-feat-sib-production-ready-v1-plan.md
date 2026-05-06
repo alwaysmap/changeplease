@@ -10,7 +10,93 @@ origin: docs/brainstorms/sib-production-ready-v1-requirements.md
 
 ## Summary
 
-Land the SIB migration in 10 implementation units across 5 phases (Foundation → Provisioning → Integration → Editor enablement → Pre-launch + cutover), shipping each as an independent PR. Architecture: Directus Cloud General tier as the canonical CMS ($30/mo, no self-hosted ops), Cloudflare Workers as the logic tier (geocoding, future Rebrandly + analytics handlers — TypeScript in `workers/*.ts`, version-controlled and tested), Astro static site stays on Cloudflare Pages. Pin-confirm uses Directus's native Map field; geocoding stays as a Worker so transformation logic lives in the codebase, not in a Directus Flow's Run Script step. Astro 5→6 upgrade ships as the last post-cutover unit so the cutover migrates against the version currently in production.
+Land the SIB migration in 9 implementation units across 5 phases (Foundation → Provisioning → Integration → Editor enablement → Pre-launch + cutover), shipping each as an independent PR. Architecture: Directus Cloud General tier as the canonical CMS ($30/mo, no self-hosted ops), Cloudflare Workers as the logic tier (geocoding handler — TypeScript in `workers/*.ts`, version-controlled and tested), Astro static site stays on Cloudflare Pages. Pin-confirm uses Directus's native Map field; geocoding stays as a Worker so transformation logic lives in the codebase, not in a Directus Flow's Run Script step. Astro 5→6 upgrade is now a separate follow-up bet (was U10), removed from this plan during the 2026-05-05 doc-review pass — see the post-doc-review changes section below.
+
+> **Post-doc-review revision marker (2026-05-05).** This plan was reviewed by seven persona reviewers on 2026-05-05 against [STRATEGY.md](../../STRATEGY.md) and the 60-hour user-time budget. Ten top decisions (T1–T10) were resolved with best-judgment auto-routing. The "Post-doc-review changes" section near the top records each resolution and supersedes any conflicting prose in the body. P2/P3 findings are listed in the new "Open Questions — 2026-05-05 doc-review batch" section near the bottom and are not gating for cutover.
+
+---
+
+## Post-doc-review changes (2026-05-05)
+
+This section captures the resolutions of the ten top findings (T1–T10) from the seven-persona review on 2026-05-05. It supersedes any conflicting prose elsewhere in the body. P2/P3 findings are batched into "Open Questions — 2026-05-05 doc-review batch" near the bottom of this doc.
+
+### T1 — U10 Astro 5→6 upgrade removed from v1
+
+**Resolution:** U10 is removed from this plan entirely and becomes a separate follow-up bet to be scoped after v1 lives. The original "isolate migration risk from upgrade" rationale does not survive scrutiny against a 60-hour appetite — the upgrade for a 3-page static site does not need ±5% bundle-size gates and screenshot-diff infrastructure that does not exist today. The v1 plan now stops at U9 cutover; the framework upgrade gets its own bet later. **Affects:** Summary, Implementation Units, Phased Delivery sections (all to be read as if Phase 6 / U10 were absent). **Source:** scope-guardian SG-001, product-lens PL-8, adversarial adv-009.
+
+### T2 — Directus Cloud capability mismatches corrected
+
+**Three concrete corrections supersede the body:**
+
+1. **Schema export uses REST, not CLI.** `directus schema snapshot` CLI does not work on Directus Cloud (no shell access). Replace U4 file `directus/snapshot.yml` with `directus/snapshot.json`, produced by `GET /schema/snapshot` and applied via `POST /schema/apply` after diffing with `POST /schema/diff`. Document a small wrapper script in `scripts/directus-schema.mjs`.
+2. **Flows export is separate.** Flows live in the `directus_flows` and `directus_operations` system collections. They are NOT included in `/schema/snapshot`. Add a parallel artifact `directus/flows.json` produced via `GET /flows` plus `GET /operations`. Document the apply order: schema first, flows second. Flow secrets are environment-specific and must not be checked in.
+3. **AE1 pin-confirm save-block is unimplementable on Directus Cloud.** The plan's "the editor must re-confirm the new pin before save can complete" gate cannot be enforced — the native Map field has no save-block hook and Directus Cloud disallows custom extensions. AE1 is rewritten as: *the editor changes the address, the geocode_locked flag clears, the next save fires the geocode Worker which writes new lat/lng, and the editor sees the new pin in the Map field. The save itself completes without explicit re-confirmation. The editor cookbook (U7) instructs editors to re-open the record after an address change to verify pin placement.* The behavioral intent is preserved; the enforcement mechanism is honest about platform limits.
+
+**Source:** feasibility F1 + F2, design-lens DL-002.
+
+### T3 — LocationSchema lat/lng widened to nullable
+
+**Resolution:** U6 must include a modification to `src/services/schemas.ts`: widen `lat` and `lng` from `z.number().finite(...)` to `z.number().finite(...).nullable()`, with a refinement that they are present together (both null or both finite). Without this, the first production fetch of a `hidden` row without coordinates throws Zod, the build dies, and last-good deploy holds — but on a fresh cutover there is no last-good deploy. The U4 Filter Hook still enforces "approved/soon must have coordinates" at write time so the public artifact never carries an approved record without coordinates. Add this to U6 Files: `Modify: src/services/schemas.ts`. Add a unit test in `src/services/schemas.test.ts` that parses a hidden record with null coordinates. **Source:** feasibility F3.
+
+### T4 — Cut-list if 60-hour appetite runs out
+
+**Resolution:** Shape Up posture requires a named cut-list. If the budget runs short, units drop in this order (most to least cuttable):
+
+1. `docs/operations/ci-policy.md` (U6) — advisory CI for a one-engineer project; collapses to a one-paragraph note in `docs/MAINTENANCE.md`.
+2. Per-PR staging-build CI workflow (U6) — advisory only because branch protection is unavailable; the U1 pre-push hook is the actual gate.
+3. `docs/operations/directus-setup.md` (U4) — collapses to README sections + inline comments in the wrapper script.
+4. `docs/operations/workers.md` (U5) — collapses to comments in `wrangler.toml` + a one-paragraph note in `docs/MAINTENANCE.md`.
+5. R21 off-vendor restore drill (U8) — defers to first quarterly cycle post-launch (still required, just not a cutover gate). R22 editor-validation gate stays; it protects the persona the strategy serves.
+
+R22 (editor-validation), the curation rubric (David's), and the partnership-outreach gate (T6) are NOT cuttable. **Source:** scope-guardian SG-001+SG-005, product-lens PL-4, feasibility F4, adversarial adv-002.
+
+### T5 — Minimum-records gate hardened for the 3-record launch
+
+**Resolution:** With 3 real businesses at launch, a default threshold of 1 detects only total wipe. Replace U6 minimum-records gate with: `MUST_EXIST_SLUGS` is mandatory at cutover (set to all 3 launch slugs in CF Pages env); threshold defaults to `max(1, len(MUST_EXIST_SLUGS) - 1)` so a single record being legitimately edited mid-build does not trip the gate but losing 2 of 3 does. Update U6 verification: a deliberately-broken staging dataset that hides 2 of 3 must-exist slugs trips the gate. Document the workflow for adding/removing real businesses in the editor cookbook (must update `MUST_EXIST_SLUGS` in CF Pages env when the canonical slug list changes). **Source:** adversarial adv-001, scope-guardian RR-003.
+
+### T6 — Partnership-outreach gate added
+
+**Resolution:** Partnership outreach is a parallel non-technical track named in STRATEGY.md but not represented in this plan's units. Add a third pre-launch gate alongside R21 + R22:
+
+> **Partnership-outreach gate (pre-cutover).** ≥3 confirmed real businesses, each with: (a) verbal or written agreement to be listed; (b) photo asset cleared for use; (c) one-sentence mission text reviewed by the business; (d) consent for any optional Story drafted in admin (T9). Andy and David own this. Cutover is blocked if fewer than 3 confirmed businesses meet the bar.
+
+Update Risks & Dependencies to add a "partnership-outreach completion" row to the verify-before-launch table. **Source:** product-lens PL-1.
+
+### T7 — Cutover mid-failure modes documented
+
+**Resolution:** The U9 cutover sequence pins ordering as load-bearing but provides no mid-cutover failure plan beyond "forward-fix posture." Add to U9 Approach a "Mid-cutover failure modes" subsection naming:
+
+- **Verification step between every cutover hop.** After Apps Script trigger disable, query the trigger list to confirm. After deploy-hook rename, GET both old (expect 404) and new URLs. After CF env update, confirm DATA_SOURCE=directus is live before triggering a build.
+- **"Last reversible point" marker.** Cutover is fully reversible until the first editor save lands in production Directus. Editors are explicitly instructed not to write to Directus until cutover step 6 (Sheet → read-only) completes; this is the lock-in moment.
+- **Decision tree for partial setup-script failure.** If `setup-cloudflare.mjs` deletes the old hook but fails to create the new one, the procedure is: re-run script with the create step only; if that fails, manually create via CF Pages dashboard; do NOT proceed to cutover step 3 until both old (404) and new (200) URLs are verified.
+- **Decision tree for first-build failure.** If the first production build fails the minimum-records gate (T5) because of a slug typo during manual entry, the procedure is: fix the typo in Directus, trigger another build via the new deploy-hook URL, verify, proceed. Do not edit `MUST_EXIST_SLUGS` to work around a typo.
+
+**Source:** adversarial adv-003.
+
+### T8 — Geocode Worker recursion-break normalizes before compare
+
+**Resolution:** The U5 geocode Worker compares `last_geocoded_address` and `address` as raw strings. This produces false positives on whitespace-only or case-only edits — which wipe the editor's confirmed pin and burn MapTiler quota. Add a normalization step: lowercase, trim, collapse internal whitespace before storing and comparing. Add a Vitest case in `workers/geocode.test.ts` for case-only and whitespace-only edits — the Worker must no-op. **Source:** adversarial adv-006.
+
+### T9 — Stories collection adds consent capture
+
+**Resolution:** The Stories collection lands in v1 (schema only) but already permits editors to draft. Subjects are people in recovery and reentry communities. Add to U4 Stories schema:
+
+- `consent_obtained` (boolean, required, default false)
+- `consent_notes` (text, optional — who gave consent, on what date, via what channel)
+- `subject_can_request_removal` (boolean, default true)
+
+Update U7 editor cookbook to require: no Story may be saved with `consent_obtained = true` without a recorded consent note. Document a deletion procedure: when a subject requests removal, the editor deletes the Story record, removes any uploaded photos from Directus Files, and notes the deletion in `consent_notes` of any related records. This does not block v1 cutover but is in place before editors begin drafting. **Source:** security-lens SL-007, design-lens DL-006.
+
+### T10 — R8 R2 access model resolved
+
+**Resolution:** For v1: **Directus Cloud built-in asset storage** is the runtime store for all Location and Story photos. **R2 is used only for the quarterly off-vendor age-encrypted backup.** R2 bucket access policy: private bucket with no public access; uploads via signed URLs only (the off-vendor export workflow). Photo delivery via R2 is deferred to v1.5 when public Stories rendering ships, at which point the access model decision (signed URL vs Cloudflare-Access-gated public-read) reopens. Update Architecture section accordingly. Update verify-before-launch to remove R8 since it is now resolved. **Source:** security-lens SL-001, scope-guardian SG-006.
+
+### Also resolved as part of this pass
+
+- **U5 deploy-hook debouncer:** pivot from "Workers Durable Object or KV TTL" to **Directus Flow Sleep+Condition**. The deploy-hook handler has no transformation logic; a Flow Sleep is simpler and removes the Workers infrastructure decision from U5. The geocode Worker remains as a Worker. Reduces U5 to one Worker + one Flow chain. **Source:** scope-guardian SG-002.
+- **U1/U2/U3 status:** these units are already shipped on this branch (commits `feat(U1)`, `feat(U2)`, `feat(U3)`). The plan body still presents them as remaining; they are not. **Source:** scope-guardian SG-007.
+- **U1 hook tooling:** plan says Husky; merged code uses `.githooks/` + `git config core.hooksPath`. The merged approach is simpler and requires no Husky dep. Read U1 with that substitution. **Source:** feasibility F9.
+- **AE2 "Soon" pin variant:** AE2 promises a visual variant that no unit implements and that conflicts with R24 (zero new public-facing CSS). Soften AE2 to: *the per-location page is reachable, the map pin renders identically to Approved (visual differentiation deferred to v1.5), and the Location is included in the public artifact.* **Source:** feasibility F6.
 
 ---
 
@@ -209,7 +295,7 @@ CI        →  GitHub Actions:
 
 ## Implementation Units
 
-The 10 units land as 10 independent PRs. Phases 1–4 are codebase + infra changes; Phase 5 is execution gates + cutover. Phase 6 is the post-cutover Astro upgrade.
+The 9 units land as 9 independent PRs across 5 phases. Phases 1–4 are codebase + infra changes; Phase 5 is execution gates + cutover. (The Astro 5→6 upgrade was a tenth unit in the original plan — see T1 in the post-doc-review changes section above for the rationale for moving it out.)
 
 ### Phase 1: Foundation
 
@@ -606,43 +692,9 @@ The 10 units land as 10 independent PRs. Phases 1–4 are codebase + infra chang
 
 ---
 
-### Phase 6: Post-cutover
+### Phase 6: Removed
 
-- U10. **Astro 5.18 → 6.x upgrade**
-
-**Goal:** With production stable on Directus Cloud + Astro 5.18, upgrade to Astro 6.x as a focused, isolated change. Risk is contained: cutover already succeeded against the working version; if U10 surfaces a regression, revert is one PR.
-
-**Requirements:** R24, R25, R26 (preservation requirements must hold across the upgrade)
-
-**Dependencies:** U9 (cutover stable for at least 1 week before starting)
-
-**Files:**
-- Modify: `package.json` — bump `astro` to 6.x; bump `@astrojs/check` to the matching Astro-6-compatible version (verify via `npm view` at upgrade time)
-- Modify: `package-lock.json`
-- Modify: `astro.config.mjs` — apply v6 config-shape changes per the upgrade guide
-- Modify: `tsconfig.json` if needed
-- Test: existing Playwright suite is the regression gate; existing Vitest suite covers unit-level
-
-**Approach:**
-- Read the Astro v5→v6 upgrade guide. Apply each codemod / config shift in a single PR.
-- Confirm `getStaticPaths` semantics unchanged for static output.
-- Do NOT enable Live Content Collections (`live: true`) — v1 stays build-time only.
-- Pre-upgrade: capture a baseline of full-page screenshots and bundle-size metrics on the production-equivalent build.
-- Post-upgrade: compare via Playwright's screenshot-diff for at least the homepage and one location detail page (visual regression).
-- Pin `astro` to the specific minor version chosen.
-
-**Test scenarios:**
-- Happy path: `npm run verify` exits 0 against fixtures
-- Happy path: full Playwright suite passes against post-upgrade `dist/` served via `npx serve dist -l 4322`
-- Happy path: production build against Directus Cloud passes the minimum-records gate
-- Edge case: visual regression diff on homepage and location detail page is empty (R24/R25 preservation)
-- Integration: production deploy of post-upgrade build serves identical UX to pre-upgrade (no map flash, no layout shifts, no Lighthouse regressions)
-
-**Verification:**
-- All E1–E11 expectations pass
-- Visual regression diffs empty
-- `git diff src/styles/` empty
-- Bundle size delta within ±5% of pre-upgrade
+The Astro 5.18 → 6.x upgrade (originally U10) is no longer part of this plan. It is a separate follow-up bet to be scoped after v1 lives. See T1 in the post-doc-review changes section above for the rationale.
 
 ---
 
@@ -749,11 +801,60 @@ Build-status indicator; revisions config; editor cookbook. Editors can begin sha
 
 ### Phase 5: Pre-launch + cutover (U8–U9)
 
-R21 + R22 gates; on success, U9 flips DNS / env / Apps Script.
+R21 + R22 + partnership-outreach gate (T6); on success, U9 flips DNS / env / Apps Script.
 
-### Phase 6: Post-cutover (U10)
+### Phase 6: Removed
 
-Astro 5.18 → 6.x upgrade. After v1 has been stable on Directus Cloud for at least 1 week.
+The Astro 5.18 → 6.x upgrade has been moved out of this plan. See T1 in the post-doc-review changes section.
+
+---
+
+## Open Questions — 2026-05-05 doc-review batch
+
+P2/P3 findings from the seven-persona doc-review on 2026-05-05. These are not gating for cutover. They are recorded here so they are not lost; resolve as the budget allows or defer to v1.5 follow-up.
+
+### Plan corrections (small, mechanical)
+
+- **DirectusSource shape transforms.** U6 needs an explicit per-field transform table: `populations_served` CSV string → string array; if Directus Map field stores GeoJSON Point, extract `lat`/`lng` from `geometry.coordinates`; null-safe defaulting for nullable strings. The plan says "validated to array via Zod" — Zod validates an array, it does not split a CSV. *(feasibility F8)*
+- **Worker–Directus auth shape.** Default to HMAC with a shared secret in `WEBHOOK_SHARED_SECRET` for v1 (Workers verifier, Flow header). Static token has bigger blast radius. Document this choice in U5 Key Technical Decisions, not as an open question. *(feasibility F7)*
+- **MapTiler key restriction strategy.** "Restrict to Worker egress domain" does not apply to server-to-server Workers (Cloudflare's egress pool has no stable Referer/Origin). Replace with: Worker-only secret via `wrangler secret put`, rotate on suspicion of leak, optionally use MapTiler IP-allowlist if their tier supports it. Drop the egress-domain claim from the runbook. *(feasibility F5)*
+- **Build-status indicator semantics.** `last_deploy_triggered_at` answers "we asked CF to rebuild," not "the site is updated." Either own that semantic gap explicitly in R17's acceptance ("editor sees when their save was sent to CF"), or add a small step to U9: the build emits `dist/build-stamp.txt` with the commit, and a separate field `last_deploy_succeeded_at` is updated by a GHA post-deploy step. Two fields, both honest. *(adversarial adv-007)*
+- **U6 unbundling.** Split U6 into two PRs: (a) DirectusSource adapter + minimum-records gate (load-bearing); (b) GHA CI workflow (optional, advisory). Drop `docs/operations/ci-policy.md` per the cut-list (T4). *(scope-guardian SG-003+SG-005)*
+- **24h monitoring window.** Replace "24h engineer monitoring" framing with a concrete attention budget: 4h active monitoring at cutover + automated CF Pages build-failure alerts + 7-day daily synthetic uptime check on the 3 launch slugs + editor-pause request for first 48h. *(adversarial adv-004)*
+- **`@astrojs/check` Astro 6 compatibility.** When the Astro upgrade follow-up bet starts, run `npm view @astrojs/check versions --json` first; defer the upgrade if no Astro-6-compatible version exists. *(feasibility F10)*
+- **Verify-before-launch items assigned to units.** Directus Innovation Grant eligibility check → U4. MapTiler ToS classification → U4. Age-keyholder identification + escrow setup → U8. License-attestation file creation → U4. *(scope-guardian SG-008)*
+
+### Operational/security additions
+
+- **HMAC shared-secret rotation procedure.** Document in `docs/operations/workers.md` (U5 deliverable): generate new secret, update Directus Flow webhook config first, deploy Worker secret immediately after, accept brief 401 window, verify via Workers logs. *(security-lens SL-003)*
+- **DIRECTUS_PATCH_TOKEN scope.** Define a "worker-service" Directus role in U4 with PATCH permission scoped to the Locations collection only and only the fields Workers actually write (`lat`, `lng`, `geocoded_address`, `last_geocoded_address`, `geocode_locked`, `last_deploy_triggered_at`). *(security-lens SL-004)*
+- **Rate limiting on admin login.** R6's only viable path with Directus Cloud General is Cloudflare Access in front of `admin.<host>` or a Cloudflare WAF rate-limit rule. Add as one explicit step to U4 Approach. Add to verify-before-launch. *(security-lens SL-005)*
+- **MFA recovery procedure.** Add to editor cookbook (U7): editor contacts admin via pre-agreed out-of-band channel; admin verifies identity via second channel; admin disables MFA; editor re-enrolls; admin re-enables. *(security-lens SL-002)*
+- **Age key rotation across full retention period.** When a keyholder leaves, re-encrypt ALL retained exports (12 monthly + 5 yearly), not just the last 3 months — OR add the old private key to time-bounded secure escrow. The off-vendor-export.md runbook (U8) names which approach is chosen. *(security-lens SL-006)*
+- **Branch-protection language consistency.** The Architecture diagram says "branch protection requires Playwright + staging-build CI green before merge" but Key Technical Decisions says branch protection is unavailable on private repo Free tier. Fix the diagram to match: "CI advisory (not gating); local pre-push hook is the quality gate." *(security-lens SL-008)*
+
+### Design / consumer surface
+
+- **Sparse 3-pin map day-one experience.** Decide before cutover: empty-state messaging, "more coming," default zoom, behavior when filters match 0 of 3 records. Either ship a "first 3 verified — pipeline of N more in review" indicator OR commit to 5–10 real businesses at launch. The current "3 pins where ~47 fixture pins were" is a perception regression for partner outreach. *(design-lens DL-001, adversarial adv-012)*
+- **Hidden-location closed-banner.** Specify content ("This location has closed"), position (top of page above the fold? inline replacing the map?), and content-suppression rules (do Directions / Photo / Mission still render?). *(design-lens DL-004)*
+- **Editor cookbook IA.** Specify format (numbered steps + screenshots), what screenshots are required, and the failure-escalation path for "site doesn't update within 2 minutes." Cookbook is the R22 gate; its content cannot stay deferred. *(design-lens DL-003)*
+- **Stories admin UX in v1.** Add a Directus form-layout note (or admin notice) communicating to editors that publishing a Story has no public effect in v1 — visible label in the Stories form. *(design-lens DL-006)*
+- **Build-status display edges.** Specify what `last_deploy_triggered_at` displays for: a brand-new Location (null state); the window between save and Worker PATCH (async lag); a `pending` save (no update). *(design-lens DL-007)*
+
+### Strategic premise observations (FYI — anchor 50)
+
+These do not require a decision before cutover. They are recorded so they are not forgotten:
+
+- **v1 is an internal-tooling milestone with public-launch dressing.** Production already runs on fixtures; visitor-facing change at cutover is small (and may be perceived as a regression from ~47 fixture pins to 3 real ones). Either set funder/partner expectations honestly, or stage the launch differently. *(adversarial adv-011 + adv-012)*
+- **v1 success criteria are editor-centric; STRATEGY's primary persona is the on-the-ground consumer.** This is a defensible split if v1 is named as "the migration that unblocks v1.5 distribution work" rather than "a consumer-facing launch." *(product-lens PL-2)*
+- **v1 cannot measure 3 of the 5 strategy-named metrics.** "What does v1 teach?" is open. The two v1 metrics (verified-listings-live, location-page-sessions) provide a thin baseline. *(product-lens PL-3)*
+- **Identity bet on $30/mo paid SaaS for 3 records is implicit.** If the Directus MSCL Innovation Grant doesn't apply, the $30/mo becomes load-bearing on the $40/mo cost envelope. Confirm SIB's eligibility (revenue + employees) before relying on free-tier pricing. *(product-lens PL-7, adversarial adv-005)*
+- **"Keep the Sheet, layer Zod + DataSource only" was not evaluated as a v1 endpoint.** The migration's five named justifications can be partly addressed without a CMS swap (Sheet revisions for undo, Zod for schema, etc.). The team accepted this tradeoff implicitly; making it explicit would help future similar decisions. *(adversarial adv-010)*
+- **Workers tier introduces a runtime the team has zero experience with.** Allocate a 2–4-hour de-risking spike (deploy a hello-world Worker, exercise `wrangler tail`, rotate a secret) before U5 begins. Documentation is not the same as practiced operation. *(adversarial adv-005)*
+
+### Cleanup
+
+- **Tombstone `docs/brainstorms/impact-cafes-requirements.md` and `docs/plans/impact-cafes-plan.md`** (2026-04-12 Airtable-era; superseded). Add front-matter or a top-of-file note indicating supersession by the 2026-04-30 set + STRATEGY.md. *(product-lens PL-6)*
 
 ---
 

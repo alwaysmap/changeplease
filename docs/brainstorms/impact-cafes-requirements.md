@@ -1,6 +1,12 @@
 # Coffee + Impact Cafes — Requirements
 
-**Status:** Approved
+> **⚠️ Superseded (2026-04-30).** This document is the pre-pivot Airtable-era requirements doc. It has been superseded by:
+> - [`docs/brainstorms/sib-production-ready-v1-requirements.md`](sib-production-ready-v1-requirements.md) (Directus Cloud + Cloudflare Workers architecture)
+> - [`STRATEGY.md`](../../STRATEGY.md) (durable product strategy with v1/v1.5/v2 phasing)
+>
+> The product was renamed from "Impact Cafes" to "Social Impact Businesses" (broader scope: bookstores, restaurants, etc., not cafes only). The CMS choice was changed from Airtable to Directus Cloud. Read this doc only for historical context; do not action its requirements.
+
+**Status:** Superseded (was: Approved)
 **Date:** 2026-04-12
 **Author:** brainstorm w/ Andy
 

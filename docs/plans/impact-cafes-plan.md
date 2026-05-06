@@ -1,6 +1,8 @@
 # Coffee + Impact Cafes — Implementation Plan
 
-**Status:** Approved
+> **⚠️ Superseded (2026-04-30).** This is the pre-pivot Airtable-era plan. It has been superseded by [`docs/plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md`](2026-04-30-001-feat-sib-production-ready-v1-plan.md) (Directus Cloud + Cloudflare Workers). The Airtable choice was rejected during the 2026-04-30 ideation pass because Airtable's update-triggered scripting requires a paid tier outside the budget. Read this doc for historical context only; do not action its steps.
+
+**Status:** Superseded (was: Approved)
 **Date:** 2026-04-12
 **Requirements:** `docs/brainstorms/impact-cafes-requirements.md`
 
