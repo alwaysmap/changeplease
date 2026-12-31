@@ -76,7 +76,7 @@ test.describe('Official Security Regression Suite', () => {
       () => (window as unknown as { __xss?: number }).__xss ?? null,
     );
     expect(xssFlag).toBeNull();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(xssName);
+    await expect(page.locator('article.cafe-page h1')).toContainText(xssName);
 
     // Clean up (undo)
     const delResp = await page.request.delete('/api/denver/admin/locations', {

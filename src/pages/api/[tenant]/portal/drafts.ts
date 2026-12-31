@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { assertSameOrigin } from '../../../../lib/security';
 import { resolveTenantId } from '../../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../../services/admin';
 import { AuthError, assertTenantRole, canEditLocationDraft } from '../../../../services/auth/rbac';
@@ -15,6 +16,7 @@ function json(body: unknown, status = 200) {
 export const POST: APIRoute = async ({ params, request }) => {
   const tenantId = resolveTenantId(params.tenant);
   try {
+    assertSameOrigin(request);
     const user = assertTenantRole(await getSessionFromRequest(request), tenantId, 'portal');
     const body = (await request.json()) as Record<string, unknown>;
     const store = await getAdminStore();
