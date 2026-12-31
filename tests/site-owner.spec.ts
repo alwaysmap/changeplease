@@ -103,7 +103,7 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
 
     // 2. Sign out -> Sign in as Portland business owner -> pick the business and opt into Denver
     await page.getByRole('button', { name: /sign out/i }).click();
-    await page.goto('/portland-arts/login');
+    await expect(page).toHaveURL(/\/portland-arts\/login/);
     await page.getByRole('button', { name: /business owner/i }).click();
     await expect(page).toHaveURL(/\/portland-arts\/portal$/);
 
@@ -127,6 +127,7 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
 
     // 3. Sign out -> Sign in as Denver Organization Admin -> approve the join request
     await page.getByRole('button', { name: /sign out/i }).click();
+    await expect(page).toHaveURL(/\/portland-arts\/login/);
     await page.goto('/denver/login');
     await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin$/);
