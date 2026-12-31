@@ -85,6 +85,10 @@ export const TenantSchema = z.looseObject({
   }),
   defaultZoom: z.number().min(1).max(20).default(11),
   releaseChannel: ReleaseChannelSchema.default('stable'),
+  listedPublicly: z.boolean().default(false),
+  aboutText: z.string().default(''),
+  websiteUrl: z.string().nullable().default(null),
+  heroGraphic: z.object({ url: z.string() }).nullable().default(null),
   createdAt: z.string().nullable().default(null),
 });
 

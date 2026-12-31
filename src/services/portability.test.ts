@@ -19,6 +19,10 @@ const TENANT: Tenant = {
   defaultCenter: { lat: 39.7392, lng: -104.9903 },
   defaultZoom: 11,
   releaseChannel: 'stable',
+  listedPublicly: false,
+  aboutText: '',
+  websiteUrl: null,
+  heroGraphic: null,
   createdAt: '2026-01-01T00:00:00Z',
 };
 

@@ -61,6 +61,7 @@ export interface UpsertLocationInput {
   mission?: string;
   populationsServed?: string[];
   hiringModel?: string | null;
+  photo?: { url: string } | null;
   type?: string;
   featured?: boolean;
   status?: LocationStatus;
@@ -80,6 +81,7 @@ export interface SubmitDraftInput {
   mission?: string;
   populationsServed?: string[];
   hiringModel?: string | null;
+  photo?: { url: string } | null;
   type?: string;
   note?: string;
 }
@@ -265,7 +267,7 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
           input.hiringModel !== undefined
             ? (input.hiringModel === null ? null : sanitizePlainText(input.hiringModel, 200))
             : (existing?.hiringModel ?? null),
-        photo: existing?.photo ?? null,
+        photo: input.photo !== undefined ? input.photo : (existing?.photo ?? null),
         type: input.type ?? existing?.type ?? 'coffee-shop',
         featured: input.featured ?? existing?.featured ?? false,
         lastModified: new Date().toISOString(),

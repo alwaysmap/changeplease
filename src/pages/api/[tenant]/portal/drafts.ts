@@ -44,6 +44,12 @@ export const POST: APIRoute = async ({ params, request }) => {
           : undefined,
       mission: typeof body.mission === 'string' ? body.mission : undefined,
       type: typeof body.type === 'string' && body.type.trim() ? body.type.trim() : undefined,
+      photo:
+        body.photoUrl === null
+          ? null
+          : typeof body.photoUrl === 'string' && body.photoUrl.trim()
+            ? { url: body.photoUrl.trim() }
+            : undefined,
       note: typeof body.note === 'string' ? body.note.trim() : undefined,
     });
 

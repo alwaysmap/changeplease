@@ -393,6 +393,28 @@ const initialEmbedSnippet = buildEmbedSnippet({
             </select>
           </label>
         </div>
+        <label>
+          <span>About Page Text</span>
+          <textarea name="aboutText" rows="3" placeholder="Tell visitors about your coalition or directory">{tenant.aboutText}</textarea>
+        </label>
+        <label>
+          <span>Main Organization Website URL</span>
+          <input type="url" name="websiteUrl" placeholder="https://example.org" value={tenant.websiteUrl ?? ''} />
+        </label>
+        <label>
+          <span>About Page Graphic (JPEG, PNG, or WebP, max 5 MB)</span>
+          <input type="file" id="tenant-hero-input" accept="image/jpeg,image/png,image/webp" />
+        </label>
+        <input type="hidden" name="heroGraphicUrl" id="tenant-hero-url" value={tenant.heroGraphic?.url ?? ''} />
+        <p id="tenant-hero-status" class="admin-sub" role="status"></p>
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            name="listedPublicly"
+            checked={tenant.listedPublicly}
+          />
+          <span>List this organization publicly on the platform home page</span>
+        </label>
         <button type="submit" class="btn-primary">Save settings</button>
         <p id="settings-status" class="admin-status" role="status" hidden></p>
       </form>
@@ -561,11 +583,36 @@ const initialEmbedSnippet = buildEmbedSnippet({
   scopeSelect?.addEventListener('change', updateEmbedSnippet);
   sizingSelect?.addEventListener('change', updateEmbedSnippet);
 
-  // ---- Org settings ----
+  // ---- Org settings & About page graphic ----
+  const heroInput = document.getElementById('tenant-hero-input') as HTMLInputElement | null;
+  const heroUrlInput = document.getElementById('tenant-hero-url') as HTMLInputElement | null;
+  const heroStatus = document.getElementById('tenant-hero-status');
+
+  heroInput?.addEventListener('change', async () => {
+    const file = heroInput.files?.[0];
+    if (!file || !heroUrlInput) return;
+    const uploadForm = new FormData();
+    uploadForm.append('locationId', 'tenant-about');
+    uploadForm.append('file', file);
+    const res = await fetch(`/api/${tenantId}/media/upload`, {
+      method: 'POST',
+      body: uploadForm,
+    });
+    const data = (await res.json()) as { media?: { url: string }; error?: string };
+    if (res.ok && data.media?.url) {
+      heroUrlInput.value = data.media.url;
+      if (heroStatus) heroStatus.textContent = 'Graphic uploaded — click Save settings.';
+    } else if (heroStatus) {
+      heroStatus.textContent = data.error ?? 'Graphic upload failed.';
+    }
+  });
+
   const settingsForm = document.getElementById('settings-form') as HTMLFormElement | null;
   settingsForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(settingsForm);
+    const websiteRaw = String(fd.get('websiteUrl') ?? '').trim();
+    const heroRaw = String(fd.get('heroGraphicUrl') ?? '').trim();
     const res = await fetch(`/api/${tenantId}/admin/settings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -573,6 +620,10 @@ const initialEmbedSnippet = buildEmbedSnippet({
         displayName: String(fd.get('displayName') ?? ''),
         mode: String(fd.get('mode') ?? 'coalition'),
         releaseChannel: String(fd.get('releaseChannel') ?? 'stable'),
+        listedPublicly: fd.get('listedPublicly') === 'on',
+        aboutText: String(fd.get('aboutText') ?? ''),
+        websiteUrl: websiteRaw || null,
+        heroGraphicUrl: heroRaw || null,
       }),
     });
     if (settingsStatus) {
