@@ -31,11 +31,40 @@ resource "google_project_service" "enabled" {
 }
 
 # Dedicated Artifact Registry repo for Cloud Run container images
+# Cleanup policies prevent old container images from accumulating storage charges.
 resource "google_artifact_registry_repository" "app" {
-  location      = var.region
-  repository_id = var.service_name
-  format        = "DOCKER"
-  depends_on    = [google_project_service.enabled]
+  location               = var.region
+  repository_id          = var.service_name
+  format                 = "DOCKER"
+  cleanup_policy_dry_run = false
+
+  cleanup_policies {
+    id     = "keep-recent-releases"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 5
+    }
+  }
+
+  cleanup_policies {
+    id     = "delete-old-untagged"
+    action = "DELETE"
+    condition {
+      tag_state  = "UNTAGGED"
+      older_than = "604800s" # 7 days
+    }
+  }
+
+  cleanup_policies {
+    id     = "delete-old-tagged"
+    action = "DELETE"
+    condition {
+      tag_state  = "TAGGED"
+      older_than = "2592000s" # 30 days (KEEP policy above always preserves latest 5)
+    }
+  }
+
+  depends_on = [google_project_service.enabled]
 }
 
 # Cloud Firestore Native database (free tier eligible)
@@ -102,14 +131,23 @@ resource "google_secret_manager_secret_iam_member" "runtime_secret_accessor" {
   member    = "serviceAccount:${google_service_account.runtime.email}"
 }
 
-# Scale-to-zero Cloud Run v2 service
+# Scale-to-zero Cloud Run v2 service (free-tier friendly; never bills idle or old revisions)
 resource "google_cloud_run_v2_service" "app" {
   name     = var.service_name
   location = var.region
   ingress  = "INGRESS_TRAFFIC_ALL"
 
+  # Always route 100% of default traffic to the latest revision so old revisions
+  # are never left pinned in a traffic split.
+  traffic {
+    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+    percent = 100
+  }
+
   template {
     service_account = google_service_account.runtime.email
+    # Revision-level min_instance_count MUST stay 0: any non-zero value causes
+    # every serving or traffic-tagged revision to hold warm idle instances and bill 24/7.
     scaling {
       min_instance_count = 0
       max_instance_count = var.max_instances
@@ -118,6 +156,10 @@ resource "google_cloud_run_v2_service" "app" {
       image = var.container_image
       ports {
         container_port = 8080
+      }
+      resources {
+        # Explicit request-based billing: throttle CPU when idle (never always-allocated).
+        cpu_idle = true
       }
       env {
         name  = "MEDIA_BUCKET"

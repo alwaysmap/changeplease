@@ -39,18 +39,56 @@ jobs:
 
       - name: Deploy Cloud Run Revision with Release Channel Tag
         env:
+          SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}
+          REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           IMAGE: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}/app:${{ github.ref_name }}
           IS_PRERELEASE: ${{ contains(github.ref_name, '-') }}
         run: |
           if [ "$IS_PRERELEASE" = "true" ]; then
-            gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}" \
+            gcloud run deploy "$SERVICE" \
               --image "$IMAGE" \
-              --region "${{ vars.GCP_REGION || 'us-central1' }}" \
+              --region "$REGION" \
+              --min-instances=0 \
+              --cpu-throttling \
               --no-traffic \
               --tag latest
           else
-            gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}" \
+            gcloud run deploy "$SERVICE" \
               --image "$IMAGE" \
-              --region "${{ vars.GCP_REGION || 'us-central1' }}" \
+              --region "$REGION" \
+              --min-instances=0 \
+              --cpu-throttling \
               --tag stable
+            gcloud run services update-traffic "$SERVICE" \
+              --region "$REGION" \
+              --to-latest
           fi
+
+      - name: Prune Old Cloud Run Revisions
+        env:
+          SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}
+          REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+        run: |
+          set -euo pipefail
+          # Collect every revision currently receiving traffic or holding a release tag (stable/latest)
+          ACTIVE_REVS=$(gcloud run services describe "$SERVICE" \
+            --region "$REGION" \
+            --format="value(status.traffic[].revisionName)" | tr ';,' '\n' | sort -u)
+
+          # Delete all older unreferenced revisions (keeping at most 1 extra unreferenced revision for instant rollback)
+          KEPT_INACTIVE=0
+          for REV in $(gcloud run revisions list \
+            --service "$SERVICE" \
+            --region "$REGION" \
+            --sort-by="~metadata.creationTimestamp" \
+            --format="value(metadata.name)"); do
+            if echo "$ACTIVE_REVS" | grep -Fxq "$REV"; then
+              continue
+            fi
+            if [ "$KEPT_INACTIVE" -lt 1 ]; then
+              KEPT_INACTIVE=$((KEPT_INACTIVE + 1))
+              continue
+            fi
+            echo "Deleting old unreferenced Cloud Run revision: $REV"
+            gcloud run revisions delete "$REV" --region "$REGION" --quiet
+          done
