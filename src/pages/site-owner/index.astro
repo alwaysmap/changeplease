@@ -1,0 +1,239 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getAdminStore } from '../../services/admin';
+import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../services/auth/session';
+
+for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
+  Astro.response.headers.set(k, v);
+}
+
+const user = await getSessionFromRequest(Astro.request);
+if (!user) {
+  return Astro.redirect('/denver/login?next=%2Fsite-owner');
+}
+if (user.role !== 'super_admin') {
+  return new Response('Forbidden: Site Owner access is required.', {
+    status: 403,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', ...ADMIN_SECURITY_HEADERS },
+  });
+}
+
+const store = await getAdminStore();
+const [tenants, enrollments] = await Promise.all([
+  store.listTenants(),
+  store.listEnrollments(),
+]);
+---
+
+<Base
+  title="Site Owner Dashboard"
+  description="Manage organization enrollments, directories, and full-platform exports."
+>
+  <section class="owner-shell">
+    <header class="owner-header">
+      <div>
+        <h1>Site Owner Dashboard</h1>
+        <p class="owner-sub">Signed in as <strong>{user.displayName}</strong> ({user.email})</p>
+      </div>
+      <div class="owner-actions">
+        <a href="/platform">Platform Hub</a>
+        <a class="btn-outline" href="/api/site-owner/export">Export Full Platform JSON</a>
+        <button type="button" id="owner-sign-out" class="btn-outline">Sign out</button>
+      </div>
+    </header>
+
+    <section class="owner-panel" aria-labelledby="enrollments-heading">
+      <h2 id="enrollments-heading">Pending Enrollment Requests ({enrollments.length})</h2>
+      {enrollments.length === 0 ? (
+        <p class="owner-sub">No pending enrollment requests.</p>
+      ) : (
+        <table id="enrollments-table" class="owner-table">
+          <thead>
+            <tr>
+              <th>Organization</th>
+              <th>Slug</th>
+              <th>Contact</th>
+              <th>Public?</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {enrollments.map((enr) => (
+              <tr data-enrollment-id={enr.id}>
+                <td>{enr.displayName}</td>
+                <td><code>{enr.slug}</code></td>
+                <td>{enr.contactEmail}</td>
+                <td>{enr.listedPublicly ? 'Yes' : 'No'}</td>
+                <td class="row-actions">
+                  <button
+                    type="button"
+                    class="btn-sm btn-primary"
+                    data-enrollment-action="approve"
+                    data-enrollment-id={enr.id}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sm btn-danger"
+                    data-enrollment-action="reject"
+                    data-enrollment-id={enr.id}
+                  >
+                    Reject
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+
+    <section class="owner-panel" aria-labelledby="tenants-heading">
+      <h2 id="tenants-heading">Active Directories ({tenants.length})</h2>
+      <table id="tenants-table" class="owner-table">
+        <thead>
+          <tr>
+            <th>Directory</th>
+            <th>Slug</th>
+            <th>Mode</th>
+            <th>Public?</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tenants.map((t) => (
+            <tr data-tenant-slug={t.slug}>
+              <td><a href={`/${encodeURIComponent(t.slug)}`}>{t.displayName}</a></td>
+              <td><code>{t.slug}</code></td>
+              <td>{t.mode}</td>
+              <td>{t.listedPublicly ? 'Yes' : 'Unlisted'}</td>
+              <td class="row-actions">
+                <a href={`/${encodeURIComponent(t.slug)}/admin`}>Admin</a>
+                <button
+                  type="button"
+                  class="btn-sm btn-danger"
+                  data-delete-tenant={t.slug}
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  </section>
+</Base>
+
+<script>
+  document.getElementById('owner-sign-out')?.addEventListener('click', async () => {
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    window.location.assign('/denver/login');
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-enrollment-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.enrollmentAction;
+      const id = btn.dataset.enrollmentId;
+      const res = await fetch('/api/site-owner/enrollments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, id }),
+      });
+      if (res.ok) window.location.reload();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-delete-tenant]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const slug = btn.dataset.deleteTenant;
+      const res = await fetch('/api/site-owner/tenants', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug }),
+      });
+      if (res.ok) btn.closest('tr')?.remove();
+    });
+  });
+</script>
+
+<style>
+  .owner-shell {
+    max-width: 960px;
+    margin: 1.5rem auto 3rem;
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .owner-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .owner-header h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+  .owner-sub { margin: 0; color: var(--muted); font-size: 0.92rem; }
+  .owner-actions, .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .owner-panel {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+  .owner-panel h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
+  .owner-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  .owner-table th, .owner-table td {
+    text-align: left;
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .btn-outline, .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: inherit; }
+  .btn-primary { background: var(--accent, #2c5e3b); color: #fff; border: none; }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-danger { background: #fff; color: #b42318; border: 1px solid #f0b4ae; }
+  @media (max-width: 640px) {
+    .owner-table thead { display: none; }
+    .owner-table, .owner-table tbody, .owner-table tr, .owner-table td {
+      display: block;
+      width: 100%;
+    }
+    .owner-table tr {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      margin-bottom: 0.6rem;
+    }
+    .owner-table td { border-bottom: none; padding: 0.2rem 0; word-break: break-word; }
+  }
+</style>
