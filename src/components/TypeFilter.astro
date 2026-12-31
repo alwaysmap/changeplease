@@ -42,6 +42,7 @@
 // by name in prose.)
 
 import type { LocationType } from '../services/types';
+import { serializeJsonForScript } from '../lib/html';
 
 export interface Props {
   types: LocationType[];
@@ -123,13 +124,13 @@ const { types, counts = {} } = Astro.props as Props;
 
   {/* Server-emitted initial state. The runtime hydrates pills + options from
       these on first paint; later updates flow through setSelected/setCounts. */}
-  <script type="application/json" is:inline data-type-filter-types set:html={JSON.stringify(types)} />
-  <script type="application/json" is:inline data-type-filter-counts set:html={JSON.stringify(counts)} />
+  <script type="application/json" is:inline data-type-filter-types set:html={serializeJsonForScript(types)} />
+  <script type="application/json" is:inline data-type-filter-counts set:html={serializeJsonForScript(counts)} />
 </div>
 
 <script>
   import { sortTypesByCount, shouldShowClearAll } from '../locator/type-filter';
-  import { resolveTypeStyle } from '../lib/type-styles';
+  import { resolveTypeStyle, sanitizeCssColor } from '../lib/type-styles';
   import { escapeHtml } from '../lib/html';
   import type { LocationType } from '../services/types';
 
@@ -176,7 +177,7 @@ const { types, counts = {} } = Astro.props as Props;
         li.className = 'type-filter__pill';
         li.dataset.key = key;
         li.innerHTML =
-          `<span class="type-filter__pill-dot" style="background:${t.color}" aria-hidden="true"></span>` +
+          `<span class="type-filter__pill-dot" style="background:${sanitizeCssColor(t.color)}" aria-hidden="true"></span>` +
           `<span class="type-filter__pill-label">${escapeHtml(t.label)}</span>` +
           `<button type="button" class="type-filter__pill-remove" aria-label="Remove ${escapeHtml(t.label)} filter">` +
             `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l8 8M10 2L2 10"/></svg>` +
@@ -206,7 +207,7 @@ const { types, counts = {} } = Astro.props as Props;
         const count = counts[t.key] ?? 0;
         const countLabel = count === 1 ? '1 location' : `${count} locations`;
         li.innerHTML =
-          `<span class="type-filter__option-dot" style="background:${t.color}" aria-hidden="true"></span>` +
+          `<span class="type-filter__option-dot" style="background:${style.color}" aria-hidden="true"></span>` +
           `<span class="type-filter__option-icon" aria-hidden="true">` +
             `<svg viewBox="0 0 24 24" width="16" height="16"><path d="${style.svgPath}" fill="currentColor"/></svg>` +
           `</span>` +

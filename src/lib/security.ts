@@ -184,3 +184,67 @@ export function assertSameOrigin(request: Request): void {
     throw new AuthError(403, 'Forbidden: cross-origin CSRF request rejected.');
   }
 }
+
+const TENANT_MEDIA_PATH_RE = /^\/api\/([a-z0-9-]+)\/media\/([a-zA-Z0-9._/-]+)$/;
+
+/**
+ * Validate a photo or hero graphic URL. Allows only safe http(s) URLs or
+ * relative tenant media API paths (`/api/<slug>/media/...`) with no path
+ * traversal (`..`) or control characters. Rejects `javascript:` and `data:`.
+ */
+function hasControlOrBackslash(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f || code === 0x5c) return true;
+  }
+  return false;
+}
+
+export function sanitizeMediaUrl(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || hasControlOrBackslash(trimmed)) return null;
+  if (trimmed.startsWith('/api/')) {
+    if (trimmed.includes('..') || !TENANT_MEDIA_PATH_RE.test(trimmed)) return null;
+    return trimmed;
+  }
+  try {
+    return sanitizeHttpUrl(trimmed);
+  } catch {
+    return null;
+  }
+}
+
+function safeKeySegment(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80) || 'item';
+}
+
+/**
+ * Extract and verify that a media key (or `/api/<tenant>/media/<key>` URL)
+ * strictly lives under `locations/<safeLocationId>/` within `tenantId` with
+ * no `..` traversal or backslash segments. Returns the normalized key or null.
+ */
+export function parseOwnedMediaKey(
+  tenantId: string,
+  locationId: string,
+  keyOrUrl: string | null | undefined,
+): string | null {
+  if (typeof keyOrUrl !== 'string' || !locationId.trim()) return null;
+  let key = keyOrUrl.trim();
+  if (!key || key.includes('\\') || key.includes('..')) return null;
+
+  const urlPrefix = `/api/${encodeURIComponent(tenantId)}/media/`;
+  if (key.startsWith(urlPrefix)) {
+    key = key.slice(urlPrefix.length);
+  }
+  const tenantPrefix = `tenants/${tenantId}/`;
+  if (key.startsWith(tenantPrefix)) {
+    key = key.slice(tenantPrefix.length);
+  }
+
+  const segments = key.split('/');
+  if (segments.some((s) => !s || s === '.' || s === '..')) return null;
+
+  const expectedPrefix = `locations/${safeKeySegment(locationId)}/`;
+  return key.startsWith(expectedPrefix) ? key : null;
+}

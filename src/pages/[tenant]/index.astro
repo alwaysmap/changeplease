@@ -38,7 +38,7 @@ if (tenant && tenantParam === 'example' && locations.length === 0) {
     tenantSlug={tenantParam}
     brandName={tenant.displayName}
   >
-    <Locator locations={locations} types={types} tenantSlug={tenantParam} />
+    <Locator locations={locations} types={types} tenantId={tenantParam} />
   </Base>
 ) : (
   <NotFound

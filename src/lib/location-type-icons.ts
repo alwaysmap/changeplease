@@ -61,5 +61,5 @@ export const LOCATION_TYPE_ICONS: Record<string, { svgPath: string }> = {
 
 /** Returns true when the catalog contains an icon for the given bare slug. */
 export function hasIcon(slug: string): boolean {
-  return slug in LOCATION_TYPE_ICONS;
+  return Object.hasOwn(LOCATION_TYPE_ICONS, slug);
 }
