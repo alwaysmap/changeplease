@@ -10,8 +10,8 @@ export default defineConfig({
   // without masking real failures. The previous 4s cap was tight enough
   // that multi-step tests (anchor toggle, radius lift + pin click) flaked
   // under parallel-worker CPU contention even though they passed isolated.
-  timeout: 15_000,
-  expect: { timeout: 5_000 },
+  timeout: process.env.CI ? 25_000 : 15_000,
+  expect: { timeout: process.env.CI ? 8_000 : 5_000 },
   fullyParallel: true,
   // Each test spins up a browser context that runs MapLibre (WebGL) plus
   // DOM rendering. The per-test execution time (~1-2s) is the bottleneck,
@@ -20,7 +20,7 @@ export default defineConfig({
   // waiting for map renders that are starved for cycles). workers=2 drops
   // the flake rate to <1% with no runtime penalty.
   workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 2,
-  retries: 1,
+  retries: process.env.CI ? 2 : 1,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:4322',

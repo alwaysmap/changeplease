@@ -59,5 +59,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium webkit
-      - run: pnpm exec playwright test --project=${{ matrix.project }} --max-failures=1
+      - name: Install Playwright browser for ${{ matrix.project }}
+        run: |
+          if [[ "${{ matrix.project }}" == webkit* ]]; then
+            pnpm exec playwright install --with-deps webkit
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
+      - name: Run Playwright E2E (${{ matrix.project }})
+        run: |
+          if [[ "${{ matrix.project }}" == webkit* ]]; then
+            pnpm exec playwright test --project=${{ matrix.project }} --workers=1 --max-failures=1
+          else
+            pnpm exec playwright test --project=${{ matrix.project }} --max-failures=1
+          fi
