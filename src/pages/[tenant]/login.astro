@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { sanitizeRedirectPath } from '../../lib/security';
 import { resolveTenantId } from '../../lib/tenant-slugs';
 import { getAdminStore } from '../../services/admin';
 import {
@@ -16,11 +17,11 @@ const tenantId = resolveTenantId(Astro.params.tenant);
 const store = await getAdminStore();
 const tenant = await store.getTenant(tenantId);
 const fixtureMode = isFixtureAuthMode();
-const rawNext = Astro.url.searchParams.get('next') ?? '';
-const safeNext =
-  rawNext.startsWith(`/${tenantId}/`) && !rawNext.startsWith('//')
-    ? rawNext
-    : `/${tenantId}/admin`;
+const safeNext = sanitizeRedirectPath(
+  Astro.url.searchParams.get('next'),
+  tenantId,
+  `/${tenantId}/admin`,
+);
 
 const existingUser = await getSessionFromRequest(Astro.request);
 if (existingUser) {

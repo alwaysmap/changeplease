@@ -3,6 +3,7 @@
 // pre-migration snapshot builder.
 
 import { CampaignSchema, CURRENT_SCHEMA_VERSION } from './schemas';
+import { neutralizeCsvFormula } from '../lib/security';
 import { upcastLocation, upcastLocationType, upcastTenant } from './migrations/upcast';
 import type { Campaign, Location, LocationType, Tenant } from './types';
 
@@ -50,7 +51,7 @@ const CSV_HEADERS = [
 
 function csvEscape(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const str = String(value);
+  const str = neutralizeCsvFormula(String(value));
   if (/[",;\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

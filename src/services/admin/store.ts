@@ -6,6 +6,7 @@
 //   - Read-time upcasting & Zod validation on all inputs/imports
 //   - Seeded from local fixtures when running offline (`USE_FIXTURES=1`)
 
+import { sanitizeHttpUrl, sanitizePlainText } from '../../lib/security';
 import {
   DEFAULT_TENANT_ID,
   generateUniqueSlug,
@@ -247,18 +248,23 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
       const record = LocationSchema.parse({
         schemaVersion: CURRENT_SCHEMA_VERSION,
         id,
-        name: input.name,
+        name: sanitizePlainText(input.name, 200),
         slug,
-        address: input.address ?? existing?.address ?? '',
-        city: input.city ?? existing?.city ?? '',
-        state: input.state ?? existing?.state ?? '',
+        address: sanitizePlainText(input.address ?? existing?.address ?? '', 300),
+        city: sanitizePlainText(input.city ?? existing?.city ?? '', 100),
+        state: sanitizePlainText(input.state ?? existing?.state ?? '', 100),
         lat,
         lng,
-        website: input.website !== undefined ? input.website : (existing?.website ?? null),
-        mission: input.mission ?? existing?.mission ?? '',
+        website:
+          input.website !== undefined
+            ? sanitizeHttpUrl(input.website)
+            : (existing?.website ?? null),
+        mission: sanitizePlainText(input.mission ?? existing?.mission ?? '', 2000),
         populationsServed: input.populationsServed ?? existing?.populationsServed ?? [],
         hiringModel:
-          input.hiringModel !== undefined ? input.hiringModel : (existing?.hiringModel ?? null),
+          input.hiringModel !== undefined
+            ? (input.hiringModel === null ? null : sanitizePlainText(input.hiringModel, 200))
+            : (existing?.hiringModel ?? null),
         photo: existing?.photo ?? null,
         type: input.type ?? existing?.type ?? 'coffee-shop',
         featured: input.featured ?? existing?.featured ?? false,
@@ -314,6 +320,13 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
       const bucket = ensureBucket(tenantId);
       const parsed = LocationDraftSchema.parse({
         ...input,
+        name: input.name !== undefined ? sanitizePlainText(input.name, 200) : undefined,
+        address: input.address !== undefined ? sanitizePlainText(input.address, 300) : undefined,
+        city: input.city !== undefined ? sanitizePlainText(input.city, 100) : undefined,
+        state: input.state !== undefined ? sanitizePlainText(input.state, 100) : undefined,
+        website: input.website !== undefined ? sanitizeHttpUrl(input.website) : undefined,
+        mission: input.mission !== undefined ? sanitizePlainText(input.mission, 2000) : undefined,
+        note: input.note !== undefined ? sanitizePlainText(input.note, 500) : undefined,
         submittedAt: new Date().toISOString(),
       });
       bucket.drafts.set(parsed.locationId, parsed);

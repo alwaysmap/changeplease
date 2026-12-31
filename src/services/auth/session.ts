@@ -9,6 +9,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { BASE_SECURITY_HEADERS } from '../../lib/security';
 import type { SessionUser } from './rbac';
 
 export const SESSION_COOKIE_NAME = '__session';
@@ -147,6 +148,8 @@ export async function getSessionFromRequest(
 }
 
 export const ADMIN_SECURITY_HEADERS: Record<string, string> = {
+  ...BASE_SECURITY_HEADERS,
   'Content-Security-Policy': "frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY',
   'Cache-Control': 'no-store',
 };
