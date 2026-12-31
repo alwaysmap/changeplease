@@ -25,9 +25,11 @@
     "test:unit:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:rules": "npx -y firebase-tools@13.35.1 emulators:exec --only auth,firestore --project demo-sib-rules \"pnpm exec vitest run --config vitest.rules.config.ts\"",
+    "test:security": "vitest run src/lib/security.test.ts src/services/auth/rbac.test.ts src/services/auth/session.test.ts",
     "test:visual": "playwright test",
     "tdd:check": "node scripts/check-tdd-history.mjs",
     "ci:tdd-and-lint": "pnpm tdd:check && pnpm lint && pnpm check",
+    "ci:security": "pnpm test:security && pnpm test:rules",
     "ci:unit-and-rules": "vitest run --coverage --bail=1 && pnpm test:rules",
     "ci:e2e-and-a11y": "pnpm verify && playwright test --project=chromium-mobile-small --project=webkit-mobile --max-failures=1",
     "prepare": "git config core.hooksPath .githooks || true"
