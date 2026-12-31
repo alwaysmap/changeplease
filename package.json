@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "astro dev",
     "dev:fast": "USE_FIXTURES=1 astro dev",
+    "dev:empty": "USE_FIXTURES=1 EMPTY_SEED=1 astro dev",
+    "dev:emulators": "npx -y firebase-tools@13.35.1 emulators:exec --only auth,firestore --project demo-sib-local \"pnpm emulators:seed && pnpm dev\"",
     "dev:bigdata": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro dev",
     "build": "USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json astro build",
     "build:fast": "USE_FIXTURES=1 astro build",

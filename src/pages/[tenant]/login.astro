@@ -57,6 +57,19 @@ if (existingUser) {
           >
             Continue with Apple — Business Owner
           </button>
+          <button
+            type="button"
+            class="btn-auth"
+            data-demo-role="super_admin"
+            data-provider="google"
+          >
+            Continue with Google — Site Owner
+          </button>
+          <p class="auth-badge">
+            Switch test tenant:{' '}
+            <a href="/denver/login">/denver</a> ·{' '}
+            <a href="/portland-arts/login">/portland-arts</a>
+          </p>
         </div>
       ) : (
         <div class="auth-stack">
