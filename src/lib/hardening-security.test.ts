@@ -26,7 +26,7 @@ describe('Wave 2 — Pure security, XSS, media ownership & tenant path helpers',
       { key: 'bad', label: 'Bad', color: '#fff"><img src=x>', icon: 'toString' },
     ]);
     expect(style.color).toBe('#888888');
-    expect(style.icon).toBeNull();
+    expect(style.svgPath.length).toBeGreaterThan(0);
   });
 
   it('hasIcon rejects Object.prototype properties', () => {

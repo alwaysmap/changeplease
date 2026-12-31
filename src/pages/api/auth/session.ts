@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
+import { assertSameOrigin } from '../../../lib/security';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
-import { resolvePostLoginRedirect, type SessionUser } from '../../../services/auth/rbac';
+import { AuthError, resolvePostLoginRedirect, type SessionUser } from '../../../services/auth/rbac';
 import {
   ADMIN_SECURITY_HEADERS,
   createFixtureSessionToken,
@@ -27,6 +28,12 @@ export const GET: APIRoute = async ({ request }) => {
 };
 
 export const POST: APIRoute = async ({ request }) => {
+  try {
+    assertSameOrigin(request);
+  } catch (err) {
+    if (err instanceof AuthError) return jsonResponse({ error: err.message }, err.status);
+    return jsonResponse({ error: 'Forbidden' }, 403);
+  }
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -96,7 +103,13 @@ export const POST: APIRoute = async ({ request }) => {
   );
 };
 
-export const DELETE: APIRoute = async () => {
+export const DELETE: APIRoute = async ({ request }) => {
+  try {
+    assertSameOrigin(request);
+  } catch (err) {
+    if (err instanceof AuthError) return jsonResponse({ error: err.message }, err.status);
+    return jsonResponse({ error: 'Forbidden' }, 403);
+  }
   const isProd = process.env.NODE_ENV === 'production' && !isFixtureAuthMode();
   const cookieOpts = createSessionCookieOptions(isProd);
   return jsonResponse(
