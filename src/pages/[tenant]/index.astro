@@ -11,19 +11,21 @@ if (!isValidTenantSlug(tenantParam)) {
   return new Response('Tenant not found', { status: 404 });
 }
 
+const store = await getAdminStore();
+const tenant = await store.getTenant(tenantParam);
+
 const [locations, types] = isFixtureAuthMode()
-  ? await (async () => {
-      const store = await getAdminStore();
-      return Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)]);
-    })()
+  ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
   : await Promise.all([
       dataSource.fetchLocations(tenantParam),
       dataSource.fetchTypes(tenantParam),
     ]);
 ---
 <Base
-  title="Social Impact Businesses"
-  description="A directory of social impact businesses — places that train and employ people in recovery, reentry, and other under-served communities."
+  title={`${tenant.displayName} — Directory Map`}
+  description={tenant.aboutText || `Interactive directory map of organizations in ${tenant.displayName}.`}
+  tenantSlug={tenantParam}
+  brandName={tenant.displayName}
 >
   <Locator locations={locations} types={types} />
 </Base>

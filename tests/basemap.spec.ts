@@ -151,7 +151,7 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
 }
 
 test('renders geospatial basemap tiles and features in the background', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   // Wait for MapLibre to finish loading style + initial vector tiles.
@@ -190,7 +190,7 @@ test('detects missing geospatial data when tile requests fail', async ({ page })
   // the app HTML, JS, and DOM pins still load normally.
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
 
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   const status = await inspectBasemap(page);
