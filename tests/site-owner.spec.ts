@@ -8,10 +8,19 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     const newSlug = `oakland-${tag}`;
     const newName = `Oakland Community Hub ${tag}`;
 
-    // 1. /platform lists denver (listedPublicly=true) and hides portland-arts (listedPublicly=false)
-    await page.goto('/platform');
+    // 1. Root / is the Platform Landing Page (no default tenant map), has platform nav,
+    //    lists denver (listedPublicly=true), and hides portland-arts (listedPublicly=false)
+    await page.goto('/');
+    await expect(page.locator('#map')).toHaveCount(0);
+    await expect(page.locator('header.site nav a[href="/enroll"]')).toBeVisible();
+    await expect(page.locator('header.site nav a[href="/login"]')).toBeVisible();
     await expect(page.getByText('Denver Social Impact Coalition')).toBeVisible();
     await expect(page.getByText('Portland Community Arts Alliance')).toHaveCount(0);
+
+    // Top-level /login works without a hardcoded tenant prefix
+    const loginResp = await page.goto('/login');
+    expect(loginResp?.status()).toBe(200);
+    await expect(page.getByRole('heading', { name: /sign in/i })).toBeVisible();
 
     // 2. Submit a public enrollment request on /enroll
     await page.goto('/enroll');
