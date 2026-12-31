@@ -18,6 +18,7 @@ export default [
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...astro.configs.recommended,
+  ...astro.configs['flat/jsx-a11y-recommended'],
   {
     languageOptions: {
       globals: {

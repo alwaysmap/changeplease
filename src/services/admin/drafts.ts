@@ -21,6 +21,7 @@ export const LocationDraftSchema = z
     mission: z.string().optional(),
     populationsServed: z.array(z.string()).optional(),
     hiringModel: z.string().nullable().optional(),
+    photo: z.object({ url: z.string() }).nullable().optional(),
     type: z.string().min(1).optional(),
     note: z.string().max(500).optional(),
     submittedAt: z.string().optional(),
@@ -55,6 +56,7 @@ const DIFF_FIELDS: ReadonlyArray<{ key: keyof LocationDraft & keyof Location; la
   { key: 'mission', label: 'Mission' },
   { key: 'hiringModel', label: 'Hiring Model' },
   { key: 'populationsServed', label: 'Populations Served' },
+  { key: 'photo', label: 'Business Photo' },
   { key: 'lat', label: 'Latitude' },
   { key: 'lng', label: 'Longitude' },
 ];
@@ -62,6 +64,9 @@ const DIFF_FIELDS: ReadonlyArray<{ key: keyof LocationDraft & keyof Location; la
 function formatValue(val: unknown): string | null {
   if (val === null || val === undefined) return null;
   if (Array.isArray(val)) return val.join(', ');
+  if (typeof val === 'object' && 'url' in (val as Record<string, unknown>)) {
+    return String((val as { url: unknown }).url);
+  }
   return String(val);
 }
 
@@ -104,7 +109,7 @@ export function applyDraftToLocation(
     mission: draft.mission ?? live?.mission ?? '',
     populationsServed: draft.populationsServed ?? live?.populationsServed ?? [],
     hiringModel: draft.hiringModel !== undefined ? draft.hiringModel : (live?.hiringModel ?? null),
-    photo: live?.photo ?? null,
+    photo: draft.photo !== undefined ? draft.photo : (live?.photo ?? null),
     type: draft.type ?? live?.type ?? 'coffee-shop',
     featured: live?.featured ?? false,
     lastModified: nowIso,

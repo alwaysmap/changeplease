@@ -73,3 +73,54 @@ export function assertTenantRole(
   }
   return user;
 }
+
+/**
+ * Return the most logical home page for a signed-in user based on their role:
+ *   - Site Owner (`super_admin`) -> `/site-owner`
+ *   - Organization Admin (`tenant_admin`) -> `/<tenantId>/admin`
+ *   - Business Owner (`business_owner`) -> `/<tenantId>/portal`
+ */
+export function getDefaultLandingPath(user: SessionUser): string {
+  if (user.role === 'super_admin') return '/site-owner';
+  const tenantId = resolveTenantId(user.tenantId ?? undefined);
+  if (user.role === 'tenant_admin') return `/${tenantId}/admin`;
+  return `/${tenantId}/portal`;
+}
+
+/**
+ * Resolve where to send a user right after sign-in: honor `requestedNext` only
+ * when it is a safe relative path that the user's role is actually authorized
+ * to view; otherwise fall back to `getDefaultLandingPath(user)`.
+ */
+export function resolvePostLoginRedirect(
+  user: SessionUser,
+  requestedNext: string | null | undefined,
+): string {
+  const fallback = getDefaultLandingPath(user);
+  if (!requestedNext) return fallback;
+  const trimmed = requestedNext.trim();
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.includes('\\') ||
+    trimmed.includes('..')
+  ) {
+    return fallback;
+  }
+
+  const adminMatch = /^\/([a-z0-9-]+)\/admin(?:\/|$|\?)/.exec(trimmed);
+  if (adminMatch) {
+    return canAccessAdmin(user, adminMatch[1]) ? trimmed : fallback;
+  }
+
+  const portalMatch = /^\/([a-z0-9-]+)\/portal(?:\/|$|\?)/.exec(trimmed);
+  if (portalMatch) {
+    return canAccessPortal(user, portalMatch[1]) ? trimmed : fallback;
+  }
+
+  if (trimmed.startsWith('/site-owner')) {
+    return user.role === 'super_admin' ? trimmed : fallback;
+  }
+
+  return fallback;
+}
