@@ -21,6 +21,8 @@ export const POST: APIRoute = async ({ request }) => {
       displayName: String(body.displayName ?? ''),
       mode: body.mode === 'single' ? 'single' : 'coalition',
       contactEmail: String(body.contactEmail ?? ''),
+      websiteUrl: typeof body.websiteUrl === 'string' ? body.websiteUrl : null,
+      region: typeof body.region === 'string' ? body.region : '',
       listedPublicly: Boolean(body.listedPublicly),
       note: typeof body.note === 'string' ? body.note : '',
     });
