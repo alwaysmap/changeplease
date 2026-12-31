@@ -1,0 +1,22 @@
+---
+import Base from '../../layouts/Base.astro';
+import Locator from '../../components/Locator.astro';
+import { dataSource } from '../../services';
+import { isValidTenantSlug } from '../../lib/tenant-slugs';
+
+const tenantParam = Astro.params.tenant ?? '';
+if (!isValidTenantSlug(tenantParam)) {
+  return new Response('Tenant not found', { status: 404 });
+}
+
+const [locations, types] = await Promise.all([
+  dataSource.fetchLocations(tenantParam),
+  dataSource.fetchTypes(tenantParam),
+]);
+---
+<Base
+  title="Social Impact Businesses"
+  description="A directory of social impact businesses — places that train and employ people in recovery, reentry, and other under-served communities."
+>
+  <Locator locations={locations} types={types} />
+</Base>

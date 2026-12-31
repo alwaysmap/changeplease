@@ -4,33 +4,20 @@ import MiniMap from '../../components/MiniMap.astro';
 import { dataSource } from '../../services';
 import { resolveTypeStyle } from '../../lib/type-styles';
 
-export async function getStaticPaths() {
-  const [locations, types] = await Promise.all([
-    dataSource.fetchLocations(),
-    dataSource.fetchTypes(),
-  ]);
-  // Render Approved AND Hidden — keeps shared links working after a location closes.
-  return locations.map((location) => ({
-    params: { slug: location.slug },
-    // Pass the full types array so MiniMap can resolve this location's
-    // pin color + icon. Alternatives considered: pre-resolve the single
-    // LocationType at build and pass only that. Rejected because MiniMap
-    // already uses the array shape and the extra data is a few hundred
-    // bytes per page.
-    props: { location, types },
-  }));
+const slug = Astro.params.slug;
+const [locations, types] = await Promise.all([
+  dataSource.fetchLocations(),
+  dataSource.fetchTypes(),
+]);
+
+const location = locations.find((l) => l.slug === slug);
+if (!location) {
+  return new Response('Location not found', { status: 404 });
 }
 
-const { location, types } = Astro.props;
-
-// Resolve the type's color + human label for the pill. Uses the same
-// fallback path as the map pin styling (`resolveTypeStyle`), so a
-// location whose `type` key has drifted off the Types tab renders as
-// "Other" rather than breaking the page.
 const typeStyle = resolveTypeStyle(location.type, types);
-
 const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-  `${location.address}, ${location.city}, ${location.state}`
+  `${location.address}, ${location.city}, ${location.state}`,
 )}`;
 ---
 <Base
@@ -94,8 +81,5 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
     {location.status === 'Approved' && location.lat != null && location.lng != null && (
       <MiniMap location={location} types={types} />
     )}
-
-    {/* TODO: restore "Suggest an edit" link once the /suggest form flow works.
-        Hiding for now so visitors don't see a broken CTA. */}
   </article>
 </Base>

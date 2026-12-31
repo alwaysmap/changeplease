@@ -571,7 +571,7 @@ body:has(.locator) footer.site {
   letter-spacing: 0.06em;
   color: var(--fg);
 }
-.cafe-card__meta-sep { color: var(--border); }
+.cafe-card__meta-sep { color: var(--muted); }
 
 /* Full address is only shown when the card is expanded; collapsed cards
    use the compact meta line above. */
@@ -626,7 +626,7 @@ body:has(.locator) footer.site {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
-.cafe-page .meta__sep { color: var(--border); }
+.cafe-page .meta__sep { color: var(--muted); }
 /* Type pill on the location detail page. Mirrors the visual language of
    the filter pills (color dot + human label) so the connection to the
    Types tab reads at a glance. Uses a CSS custom property so the author

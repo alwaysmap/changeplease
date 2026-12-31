@@ -23,7 +23,10 @@ const FEATURED_CAP = 1;
 const featuredSlugs = selectFeaturedSlugs(locations, FEATURED_CAP);
 
 const approved = locations
-  .filter((c) => c.status === 'Approved' || c.status === 'Soon')
+  .filter(
+    (c): c is Location & { lat: number; lng: number } =>
+      (c.status === 'Approved' || c.status === 'Soon') && c.lat != null && c.lng != null,
+  )
   .map((c) => ({
     slug: c.slug,
     name: c.name,
