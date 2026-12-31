@@ -15,13 +15,20 @@ if (!isValidTenantSlug(tenantParam)) {
   return new Response('Tenant not found', { status: 404 });
 }
 
-const store = isFixtureAuthMode() ? await getAdminStore() : null;
-const [locations, types] = store
+const store = isFixtureAuthMode() || tenantParam === 'example' ? await getAdminStore() : null;
+let [locations, types] = isFixtureAuthMode() && store
   ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
   : await Promise.all([
       dataSource.fetchLocations(tenantParam),
       dataSource.fetchTypes(tenantParam),
     ]);
+
+if (tenantParam === 'example' && store && locations.length === 0) {
+  [locations, types] = await Promise.all([
+    store.listLocations(tenantParam),
+    store.listTypes(tenantParam),
+  ]);
+}
 
 const location = locations.find((l) => l.slug === slug);
 if (!location) {
