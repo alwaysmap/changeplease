@@ -225,6 +225,7 @@ const defaultZoom = initialZoom ?? (singleMode ? 14 : 11);
             closeButton: false,
             closeOnClick: true,
             closeOnMove: false,
+            focusAfterOpen: false,
             maxWidth: '260px',
           }).setHTML(
             `<div id="embed-card" class="popup">` +
@@ -256,10 +257,6 @@ const defaultZoom = initialZoom ?? (singleMode ? 14 : 11);
             closeBtn?.addEventListener('click', (e) => {
               e.stopPropagation();
               popup.remove();
-            });
-            requestAnimationFrame(() => {
-              const a = document.activeElement as HTMLElement | null;
-              if (a && a.classList.contains('popup__name')) a.blur();
             });
           });
 
