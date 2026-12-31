@@ -3,6 +3,7 @@
 // Enforces:
 //   - Strict tenant key prefixing (`tenants/{tenantId}/locations/{locationId}/...`)
 //   - MIME allowlist (JPEG/PNG/WebP only — never SVG) + magic-byte sniffing + 5 MB cap
+//   - Bounded LRU memory cap (`maxEntries` / `maxTotalBytes`) in the in-memory adapter
 //   - Platform read-only freeze via `assertWritable(env)`
 //   - Cross-tenant read & delete isolation
 
@@ -37,7 +38,12 @@ export interface MediaStore {
 
 export interface MemoryMediaStoreOptions {
   env?: Record<string, string | undefined>;
+  maxEntries?: number;
+  maxTotalBytes?: number;
 }
+
+const DEFAULT_MAX_ENTRIES = 200;
+const DEFAULT_MAX_TOTAL_BYTES = 50 * 1024 * 1024; // 50 MB
 
 function tenantPrefix(tenantId: string): string {
   return `tenants/${resolveTenantId(tenantId)}/`;
@@ -49,9 +55,41 @@ function safeSegment(raw: string): string {
   return cleaned;
 }
 
+/**
+ * Pure helper that normalizes a media key under `tenants/<tenantId>/` while
+ * strictly rejecting path traversal (`..`, `.`), backslashes, and empty segments.
+ */
+export function normalizeTenantMediaKey(tenantId: string, rawKey: string): string | null {
+  const trimmed = rawKey.trim();
+  if (!trimmed || trimmed.includes('\\')) return null;
+  const prefix = tenantPrefix(tenantId);
+  const relative = trimmed.startsWith(prefix)
+    ? trimmed.slice(prefix.length)
+    : trimmed.replace(/^\/+/, '');
+  if (!relative) return null;
+  const segments = relative.split('/');
+  if (segments.some((seg) => !seg || seg === '.' || seg === '..')) {
+    return null;
+  }
+  return `${prefix}${segments.join('/')}`;
+}
+
 export function createMemoryMediaStore(options: MemoryMediaStoreOptions = {}): MediaStore {
   const objects = new Map<string, StoredMediaObject>();
+  const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
+  const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES;
+  let totalBytes = 0;
   const getEnv = () => options.env ?? process.env;
+
+  function evictIfNeeded() {
+    while (objects.size > maxEntries || totalBytes > maxTotalBytes) {
+      const oldestKey = objects.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = objects.get(oldestKey);
+      if (oldest) totalBytes -= oldest.bytes.byteLength;
+      objects.delete(oldestKey);
+    }
+  }
 
   return {
     async uploadLocationPhoto(
@@ -68,11 +106,19 @@ export function createMemoryMediaStore(options: MemoryMediaStoreOptions = {}): M
       const relativePath = `locations/${locSeg}/${token}.${validated.ext}`;
       const key = `tenants/${resolved}/${relativePath}`;
 
+      const copy = new Uint8Array(bytes);
+      const prev = objects.get(key);
+      if (prev) {
+        totalBytes -= prev.bytes.byteLength;
+        objects.delete(key);
+      }
       objects.set(key, {
         key,
-        bytes: new Uint8Array(bytes),
+        bytes: copy,
         mimeType: validated.mimeType,
       });
+      totalBytes += copy.byteLength;
+      evictIfNeeded();
 
       return {
         key,
@@ -83,17 +129,23 @@ export function createMemoryMediaStore(options: MemoryMediaStoreOptions = {}): M
     },
 
     async getObject(tenantId: string, key: string): Promise<StoredMediaObject | null> {
-      const prefix = tenantPrefix(tenantId);
-      const normalized = key.startsWith(prefix) ? key : `${prefix}${key.replace(/^\/+/, '')}`;
-      if (!normalized.startsWith(prefix)) return null;
-      return objects.get(normalized) ?? null;
+      const normalized = normalizeTenantMediaKey(tenantId, key);
+      if (!normalized) return null;
+      const found = objects.get(normalized);
+      if (!found) return null;
+      // Refresh LRU insertion order on read
+      objects.delete(normalized);
+      objects.set(normalized, found);
+      return found;
     },
 
     async deleteObject(tenantId: string, key: string): Promise<boolean> {
       assertWritable(getEnv());
-      const prefix = tenantPrefix(tenantId);
-      const normalized = key.startsWith(prefix) ? key : `${prefix}${key.replace(/^\/+/, '')}`;
-      if (!normalized.startsWith(prefix)) return false;
+      const normalized = normalizeTenantMediaKey(tenantId, key);
+      if (!normalized) return false;
+      const found = objects.get(normalized);
+      if (!found) return false;
+      totalBytes -= found.bytes.byteLength;
       return objects.delete(normalized);
     },
   };
