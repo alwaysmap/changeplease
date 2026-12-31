@@ -1,0 +1,56 @@
+name: Release (Cloud Run Stable / Latest)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    name: Fail-Fast Pre-Release Gate
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Build & Deploy Cloud Run Revision
+    needs: verify
+    runs-on: ubuntu-latest
+    if: vars.GCP_PROJECT_ID != '' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build & Push Container Image
+        env:
+          IMAGE: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}/app:${{ github.ref_name }}
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Deploy Cloud Run Revision with Release Channel Tag
+        env:
+          IMAGE: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}/app:${{ github.ref_name }}
+          IS_PRERELEASE: ${{ contains(github.ref_name, '-') }}
+        run: |
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}" \
+              --image "$IMAGE" \
+              --region "${{ vars.GCP_REGION || 'us-central1' }}" \
+              --no-traffic \
+              --tag latest
+          else
+            gcloud run deploy "${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}" \
+              --image "$IMAGE" \
+              --region "${{ vars.GCP_REGION || 'us-central1' }}" \
+              --tag stable
+          fi
