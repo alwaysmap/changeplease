@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getAdminStore } from './index';
+import { createMemoryAdminStore } from './store';
 
 describe('Multi-tenant dev seed isolation (denver vs portland-arts)', () => {
   it('seeds two unrelated tenants with distinct domains, visibility opt-in, and zero overlapping organizations', async () => {
@@ -23,5 +24,16 @@ describe('Multi-tenant dev seed isolation (denver vs portland-arts)', () => {
       expect(denverNames.has(loc.name)).toBe(false);
       expect(loc.state).toBe('OR');
     }
+  });
+
+  it('supports a completely empty first-run environment with zero seeded data and listedPublicly=false', async () => {
+    const empty = createMemoryAdminStore();
+    const tenant = await empty.getTenant('fresh-org');
+    expect(tenant.listedPublicly).toBe(false);
+    expect(await empty.listLocations('fresh-org')).toEqual([]);
+    expect(await empty.listTypes('fresh-org')).toEqual([]);
+    expect(await empty.listMembers('fresh-org')).toEqual([]);
+    expect(await empty.listCampaigns('fresh-org')).toEqual([]);
+    expect(await empty.listDrafts('fresh-org')).toEqual([]);
   });
 });
