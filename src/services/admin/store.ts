@@ -143,6 +143,7 @@ export interface AdminStore {
   approveEnrollment(id: string): Promise<Tenant>;
   rejectEnrollment(id: string): Promise<boolean>;
   exportPlatform(): Promise<PlatformExportBundle>;
+  findTenant(tenantId: string): Promise<Tenant | null>;
   getTenant(tenantId: string): Promise<Tenant>;
   updateTenantSettings(tenantId: string, patch: Partial<Tenant>): Promise<Tenant>;
   listLocations(tenantId: string): Promise<Location[]>;
@@ -329,6 +330,10 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
         ),
       );
       return exportPlatformBundle(tenantBundles);
+    },
+
+    async findTenant(tenantId: string): Promise<Tenant | null> {
+      return buckets.get(tenantId)?.tenant ?? null;
     },
 
     async getTenant(tenantId: string): Promise<Tenant> {
