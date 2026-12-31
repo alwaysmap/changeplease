@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import CollectiveDiagram from '../components/CollectiveDiagram.astro';
 import { getAdminStore } from '../services/admin';
 
 const store = await getAdminStore();
@@ -13,38 +14,41 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
   <section class="landing-shell">
     <div class="hero">
       <p class="eyebrow">Free Community Directory Platform</p>
-      <h1>Put your community's mission-driven organizations on the map</h1>
+      <h1>Put your community's mission-driven businesses on the map</h1>
       <p class="hero__lead">
-        Create a dedicated interactive map for your regional coalition, nonprofit network, or local
-        organization — complete with printable QR flyers, privacy-first event visit tracking, an
-        easy map you can drop onto your own website, and 1-click full data backups.
+        Whether you run a local collective of businesses or a single shop customers can visit,
+        launch an interactive map with printable QR flyers, cookie-free visit tracking, an easy
+        drop-in map for your own website, and 1-click full backups.
       </p>
       <div class="hero__actions">
-        <a class="btn-primary" href="/enroll">Request to Enroll Your Organization</a>
+        <a class="btn-primary" href="/enroll">Request to Enroll</a>
+        <a class="btn-outline" href="/help">How It Works</a>
         <a class="btn-outline" href="/login">Sign In</a>
       </div>
     </div>
 
+    <CollectiveDiagram />
+
     <section class="features" aria-label="Platform capabilities">
       <div class="feature-card">
-        <h2>Dedicated Organization Maps</h2>
+        <h2>Shared or Solo Maps</h2>
         <p>
-          Every coalition or organization gets its own clean web address (<code>/your-org</code>),
-          custom About page, and an easy drop-in map for your existing website.
+          Group multiple member businesses under one clean web address (<code>/your-group</code>),
+          or publish a focused map for your own storefront — ready to drop into your existing site.
         </p>
       </div>
       <div class="feature-card">
         <h2>Printable QR Flyers &amp; Tracking</h2>
         <p>
           Generate print-ready QR posters for storefronts and events with lightweight, cookie-free
-          visit tracking that rolls up scans to each organization.
+          visit tracking that rolls up scans to each business.
         </p>
       </div>
       <div class="feature-card">
         <h2>You Own Your Data</h2>
         <p>
           Download a complete backup of your directory and photos anytime — no lock-in, and built
-          to run at zero idle cost.
+          to run at zero idle cost. <a href="/help">Read the Help Guide →</a>
         </p>
       </div>
     </section>
