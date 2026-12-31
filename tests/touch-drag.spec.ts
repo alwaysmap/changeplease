@@ -159,7 +159,7 @@ for (const vp of viewports) {
       const okProjects = new Set(['chromium-mobile', 'webkit-desktop']);
       test.skip(!okProjects.has(testInfo.project.name),
         'touch-drag matrix runs once per engine');
-      await page.goto('/');
+      await page.goto('/denver');
       await waitForMapReady(page);
     });
 
