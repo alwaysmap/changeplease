@@ -1,0 +1,386 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { resolveTenantId } from '../../../lib/tenant-slugs';
+import { getAdminStore } from '../../../services/admin';
+import { canAccessAdmin } from '../../../services/auth/rbac';
+import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../../services/auth/session';
+
+for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
+  Astro.response.headers.set(k, v);
+}
+
+const tenantId = resolveTenantId(Astro.params.tenant);
+const user = await getSessionFromRequest(Astro.request);
+if (!user) {
+  return Astro.redirect(`/${tenantId}/login?next=${encodeURIComponent(`/${tenantId}/admin`)}`);
+}
+if (!canAccessAdmin(user, tenantId)) {
+  return new Response('Forbidden: Regional Admin access is required for this tenant.', {
+    status: 403,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', ...ADMIN_SECURITY_HEADERS },
+  });
+}
+
+const store = await getAdminStore();
+const [tenant, locations, drafts] = await Promise.all([
+  store.getTenant(tenantId),
+  store.listLocations(tenantId),
+  store.listDrafts(tenantId),
+]);
+---
+
+<Base
+  title={`Regional Admin — ${tenant.displayName}`}
+  description={`Regional Admin Dashboard for ${tenant.displayName}.`}
+>
+  <section class="admin-shell" data-tenant-id={tenantId}>
+    <header class="admin-header">
+      <div>
+        <h1>Regional Admin Dashboard</h1>
+        <p class="admin-sub">
+          {tenant.displayName} (<code>/{tenantId}</code>) · Signed in as{' '}
+          <strong>{user.displayName}</strong>
+        </p>
+      </div>
+      <div class="admin-actions">
+        <a href={`/${tenantId}`}>View Map</a>
+        <a href={`/${tenantId}/portal`}>Owner Portal</a>
+        <button type="button" id="admin-sign-out" class="btn-outline">Sign out</button>
+      </div>
+    </header>
+
+    <section class="admin-panel" aria-labelledby="drafts-heading">
+      <h2 id="drafts-heading">Pending Drafts &amp; Submissions ({drafts.length})</h2>
+      <p id="draft-action-status" class="admin-status" role="status" hidden></p>
+      {drafts.length === 0 ? (
+        <p class="admin-sub">No pending business-owner edits right now.</p>
+      ) : (
+        <ul class="draft-list">
+          {drafts.map((item) => (
+            <li class="draft-card" data-draft-id={item.locationId}>
+              <div class="draft-card__head">
+                <strong>{item.live?.name ?? item.draft.name ?? item.locationId}</strong>
+                {item.draft.note && <span class="draft-note">Note: {item.draft.note}</span>}
+              </div>
+              <table class="diff-table">
+                <thead>
+                  <tr>
+                    <th>Field</th>
+                    <th>Current</th>
+                    <th>Proposed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {item.diff.map((d) => (
+                    <tr>
+                      <td>{d.label}</td>
+                      <td class="diff-before">{d.before ?? '—'}</td>
+                      <td class="diff-after">{d.after ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div class="draft-card__actions">
+                <button
+                  type="button"
+                  class="btn-primary"
+                  data-draft-action="approve"
+                  data-location-id={item.locationId}
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  class="btn-outline"
+                  data-draft-action="reject"
+                  data-location-id={item.locationId}
+                >
+                  Reject
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="admin-panel" aria-labelledby="locations-heading">
+      <h2 id="locations-heading">Businesses ({locations.length})</h2>
+      <div class="table-wrap">
+        <table class="loc-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Slug</th>
+              <th>City</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {locations.map((loc) => (
+              <tr>
+                <td>
+                  <a href={`/${tenantId}/location/${loc.slug}`}>{loc.name}</a>
+                </td>
+                <td><code>{loc.slug}</code></td>
+                <td>{loc.city}</td>
+                <td>{loc.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="portability-heading">
+      <h2 id="portability-heading">Data Safety: Export &amp; Import</h2>
+      <p class="admin-sub">
+        Download a lossless JSON archive or CSV spreadsheet of your directory at any time.
+      </p>
+      <div class="export-row">
+        <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=json`}>Export JSON</a>
+        <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=csv`}>Export CSV</a>
+      </div>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="settings-heading">
+      <h2 id="settings-heading">Organization Settings</h2>
+      <form id="settings-form" class="settings-form">
+        <label>
+          <span>Display Name</span>
+          <input type="text" name="displayName" value={tenant.displayName} required />
+        </label>
+        <div class="settings-grid">
+          <label>
+            <span>Tenant Mode</span>
+            <select name="mode">
+              <option value="coalition" selected={tenant.mode === 'coalition'}>
+                Coalition (Multiple Businesses)
+              </option>
+              <option value="single" selected={tenant.mode === 'single'}>
+                Single Business
+              </option>
+            </select>
+          </label>
+          <label>
+            <span>Release Channel</span>
+            <select name="releaseChannel">
+              <option value="stable" selected={tenant.releaseChannel === 'stable'}>
+                Stable (Recommended)
+              </option>
+              <option value="latest" selected={tenant.releaseChannel === 'latest'}>
+                Latest (Early Access)
+              </option>
+            </select>
+          </label>
+        </div>
+        <button type="submit" class="btn-primary">Save settings</button>
+        <p id="settings-status" class="admin-status" role="status" hidden></p>
+      </form>
+    </section>
+  </section>
+</Base>
+
+<script>
+  const shell = document.querySelector<HTMLElement>('.admin-shell');
+  const tenantId = shell?.dataset.tenantId ?? 'denver';
+  const draftStatus = document.getElementById('draft-action-status');
+  const settingsStatus = document.getElementById('settings-status');
+
+  document.getElementById('admin-sign-out')?.addEventListener('click', async () => {
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    window.location.assign(`/${tenantId}/login`);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-draft-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.draftAction;
+      const locationId = btn.dataset.locationId;
+      const res = await fetch(`/api/${tenantId}/admin/drafts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, locationId }),
+      });
+      if (draftStatus) {
+        draftStatus.hidden = false;
+        if (res.ok) {
+          draftStatus.textContent =
+            action === 'approve' ? 'Draft approved and published.' : 'Draft rejected.';
+          btn.closest('.draft-card')?.remove();
+        } else {
+          const data = (await res.json()) as { error?: string };
+          draftStatus.textContent = data.error ?? 'Action failed.';
+        }
+      }
+    });
+  });
+
+  const settingsForm = document.getElementById('settings-form') as HTMLFormElement | null;
+  settingsForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(settingsForm);
+    const res = await fetch(`/api/${tenantId}/admin/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: String(fd.get('displayName') ?? ''),
+        mode: String(fd.get('mode') ?? 'coalition'),
+        releaseChannel: String(fd.get('releaseChannel') ?? 'stable'),
+      }),
+    });
+    if (settingsStatus) {
+      settingsStatus.hidden = false;
+      settingsStatus.textContent = res.ok ? 'Settings saved.' : 'Could not save settings.';
+    }
+  });
+</script>
+
+<style>
+  .admin-shell {
+    max-width: 960px;
+    margin: 1.5rem auto 3rem;
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .admin-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .admin-header h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.5rem;
+  }
+  .admin-sub {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .admin-actions,
+  .export-row,
+  .draft-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .admin-panel {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+  .admin-panel h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.15rem;
+  }
+  .draft-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .draft-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .draft-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .draft-note {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  .diff-table,
+  .loc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    margin-bottom: 0.75rem;
+  }
+  .diff-table th,
+  .diff-table td,
+  .loc-table th,
+  .loc-table td {
+    text-align: left;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .diff-before {
+    color: #9a3412;
+  }
+  .diff-after {
+    color: #166534;
+    font-weight: 500;
+  }
+  .settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 560px;
+  }
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+  .settings-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .settings-form input,
+  .settings-form select {
+    font: inherit;
+    font-weight: 400;
+    min-height: 40px;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .btn-primary,
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.55rem 1rem;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border: none;
+    align-self: flex-start;
+  }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: inherit;
+  }
+  .admin-status {
+    margin: 0.5rem 0;
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+  }
+</style>

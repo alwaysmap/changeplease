@@ -1,0 +1,105 @@
+import type { APIRoute } from 'astro';
+import { resolveTenantId } from '../../../lib/tenant-slugs';
+import type { SessionUser } from '../../../services/auth/rbac';
+import {
+  ADMIN_SECURITY_HEADERS,
+  createFixtureSessionToken,
+  createSessionCookieOptions,
+  formatSetCookieHeader,
+  getSessionFromRequest,
+  isFixtureAuthMode,
+} from '../../../services/auth/session';
+
+function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      ...ADMIN_SECURITY_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+export const GET: APIRoute = async ({ request }) => {
+  const user = await getSessionFromRequest(request);
+  return jsonResponse({ user });
+};
+
+export const POST: APIRoute = async ({ request }) => {
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON request body.' }, 400);
+  }
+
+  const isProd = process.env.NODE_ENV === 'production' && !isFixtureAuthMode();
+  const cookieOpts = createSessionCookieOptions(isProd);
+
+  if (isFixtureAuthMode()) {
+    const demoRole = body.demoRole;
+    const tenantId = resolveTenantId(typeof body.tenantId === 'string' ? body.tenantId : undefined);
+    const provider = body.provider === 'apple' ? 'apple' : 'google';
+
+    let user: SessionUser;
+    if (demoRole === 'tenant_admin') {
+      user = {
+        uid: `demo-admin-${tenantId}`,
+        email: `admin@${tenantId}.example.org`,
+        displayName: 'Regional Admin',
+        provider,
+        role: 'tenant_admin',
+        tenantId,
+      };
+    } else if (demoRole === 'super_admin') {
+      user = {
+        uid: 'demo-super-admin',
+        email: 'steward@example.org',
+        displayName: 'Platform Steward',
+        provider,
+        role: 'super_admin',
+        tenantId: null,
+      };
+    } else if (demoRole === 'business_owner') {
+      user = {
+        uid: 'demo-owner-1',
+        email: `owner@${tenantId}.example.org`,
+        displayName: 'Business Owner',
+        provider,
+        role: 'business_owner',
+        tenantId,
+      };
+    } else {
+      return jsonResponse({ error: 'Unsupported demoRole.' }, 400);
+    }
+
+    const token = createFixtureSessionToken(user);
+    return jsonResponse(
+      { user },
+      200,
+      { 'Set-Cookie': formatSetCookieHeader(token, cookieOpts) },
+    );
+  }
+
+  // Production Firebase Auth ID token exchange path
+  const idToken = typeof body.idToken === 'string' ? body.idToken : '';
+  if (!idToken) {
+    return jsonResponse({ error: 'Missing Firebase idToken.' }, 400);
+  }
+
+  return jsonResponse(
+    { error: 'Firebase Admin Auth is not configured in this environment.' },
+    501,
+  );
+};
+
+export const DELETE: APIRoute = async () => {
+  const isProd = process.env.NODE_ENV === 'production' && !isFixtureAuthMode();
+  const cookieOpts = createSessionCookieOptions(isProd);
+  return jsonResponse(
+    { ok: true },
+    200,
+    { 'Set-Cookie': formatSetCookieHeader('', cookieOpts, true) },
+  );
+};

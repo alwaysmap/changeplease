@@ -3,7 +3,9 @@ import {
   SESSION_COOKIE_NAME,
   createFixtureSessionToken,
   createSessionCookieOptions,
+  formatSetCookieHeader,
   getSessionFromRequest,
+  isFixtureAuthMode,
   parseCookieHeader,
   verifyFixtureSessionToken,
 } from './session';
@@ -63,5 +65,36 @@ describe('Session cookie serialization and verification', () => {
     expect(
       await getSessionFromRequest(anonReq, { fixtureMode: true, secret: 'dev-secret' }),
     ).toBeNull();
+  });
+
+  it('formats Set-Cookie headers for both setting and clearing sessions', () => {
+    const prodOpts = createSessionCookieOptions(true);
+    const setHeader = formatSetCookieHeader('tok.1', prodOpts);
+    expect(setHeader).toContain(`${SESSION_COOKIE_NAME}=tok.1`);
+    expect(setHeader).toContain('HttpOnly');
+    expect(setHeader).toContain('Secure');
+    expect(setHeader).toContain('SameSite=Lax');
+
+    const clearHeader = formatSetCookieHeader('', createSessionCookieOptions(false), true);
+    expect(clearHeader).toContain('Max-Age=0');
+    expect(clearHeader).not.toContain('Secure');
+  });
+
+  it('detects fixture auth mode from env and delegates to Firebase verifier in prod mode', async () => {
+    expect(isFixtureAuthMode({ USE_FIXTURES: '1' })).toBe(true);
+    expect(isFixtureAuthMode({ AUTH_MODE: 'fixture' })).toBe(true);
+    expect(isFixtureAuthMode({})).toBe(false);
+
+    const req = new Request('http://localhost:4321/denver/admin', {
+      headers: { cookie: `${SESSION_COOKIE_NAME}=firebase-cookie-value` },
+    });
+    const verified = await getSessionFromRequest(req, {
+      fixtureMode: false,
+      verifyFirebaseSessionCookie: async (cookie) =>
+        cookie === 'firebase-cookie-value' ? sampleUser : null,
+    });
+    expect(verified).toEqual(sampleUser);
+
+    expect(await getSessionFromRequest(req, { fixtureMode: false })).toBeNull();
   });
 });

@@ -13,7 +13,9 @@ test.describe('Phase 2 — Auth, Business Owner Portal & Regional Admin Dashboar
 
   test('business owner submits a draft in portal and regional admin reviews diff and approves it', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const uniqueMission = `Updated community mission (${testInfo.project.name}-${testInfo.retry}).`;
+
     // 1. Sign in as Business Owner (Apple) in fixture mode
     await page.goto('/denver/login?next=/denver/portal');
     await page.getByRole('button', { name: /business owner/i }).click();
@@ -27,10 +29,10 @@ test.describe('Phase 2 — Auth, Business Owner Portal & Regional Admin Dashboar
     await page.goto('/denver/portal');
     const missionInput = page.locator('textarea[name="mission"]');
     await expect(missionInput).toBeVisible();
-    await missionInput.fill('Updated community mission submitted via Owner Portal.');
+    await missionInput.fill(uniqueMission);
     await page.locator('input[name="note"]').fill('Refreshed our mission statement');
     await page.getByRole('button', { name: /submit for approval/i }).click();
-    await expect(page.getByText(/pending approval/i)).toBeVisible();
+    await expect(page.locator('#portal-status')).toContainText(/pending approval/i);
 
     // 4. Sign out and sign in as Regional Admin (Google)
     await page.getByRole('button', { name: /sign out/i }).click();
@@ -39,9 +41,9 @@ test.describe('Phase 2 — Auth, Business Owner Portal & Regional Admin Dashboar
     await expect(page).toHaveURL(/\/denver\/admin/);
 
     // 5. Inspect the diff view and approve the draft
-    await expect(page.getByText('Updated community mission submitted via Owner Portal.')).toBeVisible();
+    await expect(page.getByText(uniqueMission)).toBeVisible();
     await page.getByRole('button', { name: /approve/i }).first().click();
-    await expect(page.getByText(/approved/i).first()).toBeVisible();
+    await expect(page.locator('#draft-action-status')).toContainText(/approved/i);
 
     // 6. Verify org settings & export endpoints are accessible to admin
     await expect(page.locator('select[name="releaseChannel"]')).toBeVisible();

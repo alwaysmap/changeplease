@@ -122,6 +122,40 @@ describe('Tenant-scoped AdminStore', () => {
     expect(plan.locationCount).toBeGreaterThanOrEqual(1);
   });
 
+  it('supports location deletion, type CRUD, and full import apply', async () => {
+    const store = createMemoryAdminStore({
+      seed: {
+        tenantId: 'denver',
+        types: [{ key: 'coffee-shop', label: 'Coffee Shop', color: '#8b4513', icon: 'coffee' }],
+      },
+    });
+    expect((await store.listTypes('denver')).map((t) => t.key)).toEqual(['coffee-shop']);
+
+    await store.upsertType('denver', {
+      key: 'bakery',
+      label: 'Bakery',
+      color: '#d2691e',
+      icon: 'coffee',
+    });
+    expect(await store.listTypes('denver')).toHaveLength(2);
+    expect(await store.deleteType('denver', 'bakery')).toBe(true);
+
+    const loc = await store.upsertLocation('denver', {
+      name: 'Temp Cafe',
+      city: 'Denver',
+      state: 'CO',
+    });
+    expect(await store.deleteLocation('denver', loc.id)).toBe(true);
+    await expect(store.approveDraft('denver', 'missing-id')).rejects.toThrow(/No pending draft/);
+
+    const badImport = await store.importTenant('denver', '{invalid json', { dryRun: true });
+    expect(badImport.valid).toBe(false);
+
+    const exported = await store.exportTenant('denver', 'json');
+    const applied = await store.importTenant('denver', exported, { dryRun: false });
+    expect(applied.valid).toBe(true);
+  });
+
   it('blocks all mutations when PLATFORM_READ_ONLY is active', async () => {
     const store = createMemoryAdminStore({ env: { PLATFORM_READ_ONLY: '1' } });
     await expect(

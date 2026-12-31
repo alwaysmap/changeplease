@@ -199,10 +199,19 @@ export function isPlatformReadOnly(env: NodeJS.ProcessEnv = process.env): boolea
   return flag === '1' || flag === 'true';
 }
 
+export class PlatformReadOnlyError extends Error {
+  constructor(
+    message = 'Platform is currently in read-only maintenance mode for export/migration.',
+  ) {
+    super(message);
+    this.name = 'PlatformReadOnlyError';
+  }
+}
+
 /** Guard any mutation handler; throws if the platform is frozen in read-only mode. */
 export function assertWritable(env: NodeJS.ProcessEnv = process.env): void {
   if (isPlatformReadOnly(env)) {
-    throw new Error('Platform is currently in read-only maintenance mode for export/migration.');
+    throw new PlatformReadOnlyError();
   }
 }
 

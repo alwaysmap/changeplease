@@ -1,0 +1,354 @@
+// Tenant-scoped AdminStore for Regional Admin Dashboard & Business Owner Portal.
+//
+// Enforces:
+//   - Strict tenant scoping via `resolveTenantId(tenantId)` (zero cross-tenant reads/writes)
+//   - Platform read-only freeze via `assertWritable(env)`
+//   - Read-time upcasting & Zod validation on all inputs/imports
+//   - Seeded from local fixtures when running offline (`USE_FIXTURES=1`)
+
+import { DEFAULT_TENANT_ID, generateUniqueSlug, resolveTenantId } from '../../lib/tenant-slugs';
+import {
+  assertWritable,
+  exportLocationsCsv,
+  exportTenantBundle,
+  planTenantImport,
+  type TenantImportPlan,
+} from '../portability';
+import {
+  CURRENT_SCHEMA_VERSION,
+  LocationSchema,
+  LocationTypeSchema,
+  TenantSchema,
+  type Location,
+  type LocationStatus,
+  type LocationType,
+  type Story,
+  type Tenant,
+} from '../schemas';
+import {
+  LocationDraftSchema,
+  applyDraftToLocation,
+  computeDraftDiff,
+  type DraftDiffEntry,
+  type LocationDraft,
+} from './drafts';
+
+export interface PendingDraftView {
+  locationId: string;
+  live: Location | null;
+  draft: LocationDraft;
+  diff: DraftDiffEntry[];
+}
+
+export interface UpsertLocationInput {
+  id?: string;
+  name: string;
+  slug?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  lat?: number | null;
+  lng?: number | null;
+  website?: string | null;
+  mission?: string;
+  populationsServed?: string[];
+  hiringModel?: string | null;
+  type?: string;
+  featured?: boolean;
+  status?: LocationStatus;
+  ownerUid?: string | null;
+}
+
+export interface SubmitDraftInput {
+  locationId: string;
+  ownerUid: string;
+  name?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  lat?: number | null;
+  lng?: number | null;
+  website?: string | null;
+  mission?: string;
+  populationsServed?: string[];
+  hiringModel?: string | null;
+  type?: string;
+  note?: string;
+}
+
+export interface AdminStore {
+  getTenant(tenantId: string): Promise<Tenant>;
+  updateTenantSettings(tenantId: string, patch: Partial<Tenant>): Promise<Tenant>;
+  listLocations(tenantId: string): Promise<Location[]>;
+  upsertLocation(tenantId: string, input: UpsertLocationInput): Promise<Location>;
+  deleteLocation(tenantId: string, id: string): Promise<boolean>;
+  listTypes(tenantId: string): Promise<LocationType[]>;
+  upsertType(tenantId: string, input: LocationType): Promise<LocationType>;
+  deleteType(tenantId: string, key: string): Promise<boolean>;
+  listDrafts(tenantId: string): Promise<PendingDraftView[]>;
+  submitDraft(tenantId: string, input: SubmitDraftInput): Promise<LocationDraft>;
+  approveDraft(tenantId: string, locationId: string): Promise<Location>;
+  rejectDraft(tenantId: string, locationId: string): Promise<boolean>;
+  exportTenant(tenantId: string, format: 'json' | 'csv'): Promise<string>;
+  importTenant(
+    tenantId: string,
+    bundle: unknown,
+    opts?: { dryRun?: boolean },
+  ): Promise<{ valid: boolean; locationCount: number; plan?: TenantImportPlan; error?: string }>;
+}
+
+interface TenantBucket {
+  tenant: Tenant;
+  locations: Map<string, Location>;
+  types: Map<string, LocationType>;
+  stories: Map<string, Story>;
+  drafts: Map<string, LocationDraft>;
+}
+
+export interface MemoryAdminStoreOptions {
+  env?: Record<string, string | undefined>;
+  seed?: {
+    tenantId?: string;
+    locations?: Location[];
+    types?: LocationType[];
+    stories?: Story[];
+  };
+}
+
+function defaultTenantRecord(tenantId: string): Tenant {
+  return TenantSchema.parse({
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    slug: tenantId,
+    displayName: `${tenantId.charAt(0).toUpperCase()}${tenantId.slice(1)} Social Impact Directory`,
+    mode: 'coalition',
+    defaultCenter: { lat: 39.7392, lng: -104.9903 },
+    defaultZoom: 11,
+    releaseChannel: 'stable',
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): AdminStore {
+  const buckets = new Map<string, TenantBucket>();
+  const getEnv = () => options.env ?? process.env;
+
+  function ensureBucket(rawTenantId: string): TenantBucket {
+    const tenantId = resolveTenantId(rawTenantId);
+    let bucket = buckets.get(tenantId);
+    if (!bucket) {
+      bucket = {
+        tenant: defaultTenantRecord(tenantId),
+        locations: new Map(),
+        types: new Map(),
+        stories: new Map(),
+        drafts: new Map(),
+      };
+      buckets.set(tenantId, bucket);
+    }
+    return bucket;
+  }
+
+  if (options.seed) {
+    const seedBucket = ensureBucket(options.seed.tenantId ?? DEFAULT_TENANT_ID);
+    for (const loc of options.seed.locations ?? []) {
+      seedBucket.locations.set(loc.id, loc);
+    }
+    for (const t of options.seed.types ?? []) {
+      seedBucket.types.set(t.key, t);
+    }
+    for (const s of options.seed.stories ?? []) {
+      seedBucket.stories.set(s.id, s);
+    }
+  }
+
+  return {
+    async getTenant(tenantId: string): Promise<Tenant> {
+      return ensureBucket(tenantId).tenant;
+    },
+
+    async updateTenantSettings(tenantId: string, patch: Partial<Tenant>): Promise<Tenant> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      const merged = TenantSchema.parse({
+        ...bucket.tenant,
+        ...patch,
+        slug: bucket.tenant.slug,
+      });
+      bucket.tenant = merged;
+      return merged;
+    },
+
+    async listLocations(tenantId: string): Promise<Location[]> {
+      return [...ensureBucket(tenantId).locations.values()];
+    },
+
+    async upsertLocation(tenantId: string, input: UpsertLocationInput): Promise<Location> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      const id = input.id?.trim() || `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const existing = bucket.locations.get(id);
+      const existingSlugs = new Set(
+        [...bucket.locations.values()].filter((l) => l.id !== id).map((l) => l.slug),
+      );
+      const cityVal = input.city ?? existing?.city ?? '';
+      const slugBase = cityVal ? `${input.name} ${cityVal}` : input.name;
+      const slug =
+        input.slug ??
+        existing?.slug ??
+        generateUniqueSlug(slugBase, existingSlugs);
+
+      const lat = input.lat !== undefined ? input.lat : (existing?.lat ?? null);
+      const lng = input.lng !== undefined ? input.lng : (existing?.lng ?? null);
+
+      const record = LocationSchema.parse({
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        id,
+        name: input.name,
+        slug,
+        address: input.address ?? existing?.address ?? '',
+        city: input.city ?? existing?.city ?? '',
+        state: input.state ?? existing?.state ?? '',
+        lat,
+        lng,
+        website: input.website !== undefined ? input.website : (existing?.website ?? null),
+        mission: input.mission ?? existing?.mission ?? '',
+        populationsServed: input.populationsServed ?? existing?.populationsServed ?? [],
+        hiringModel:
+          input.hiringModel !== undefined ? input.hiringModel : (existing?.hiringModel ?? null),
+        photo: existing?.photo ?? null,
+        type: input.type ?? existing?.type ?? 'coffee-shop',
+        featured: input.featured ?? existing?.featured ?? false,
+        lastModified: new Date().toISOString(),
+        status: input.status ?? existing?.status ?? 'Approved',
+        ownerUid: input.ownerUid !== undefined ? input.ownerUid : (existing?.ownerUid ?? null),
+        pendingDraft: null,
+      });
+
+      bucket.locations.set(id, record);
+      return record;
+    },
+
+    async deleteLocation(tenantId: string, id: string): Promise<boolean> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      bucket.drafts.delete(id);
+      return bucket.locations.delete(id);
+    },
+
+    async listTypes(tenantId: string): Promise<LocationType[]> {
+      return [...ensureBucket(tenantId).types.values()];
+    },
+
+    async upsertType(tenantId: string, input: LocationType): Promise<LocationType> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      const parsed = LocationTypeSchema.parse(input);
+      bucket.types.set(parsed.key, parsed);
+      return parsed;
+    },
+
+    async deleteType(tenantId: string, key: string): Promise<boolean> {
+      assertWritable(getEnv());
+      return ensureBucket(tenantId).types.delete(key);
+    },
+
+    async listDrafts(tenantId: string): Promise<PendingDraftView[]> {
+      const bucket = ensureBucket(tenantId);
+      return [...bucket.drafts.values()].map((draft) => {
+        const live = bucket.locations.get(draft.locationId) ?? null;
+        return {
+          locationId: draft.locationId,
+          live,
+          draft,
+          diff: computeDraftDiff(live, draft),
+        };
+      });
+    },
+
+    async submitDraft(tenantId: string, input: SubmitDraftInput): Promise<LocationDraft> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      const parsed = LocationDraftSchema.parse({
+        ...input,
+        submittedAt: new Date().toISOString(),
+      });
+      bucket.drafts.set(parsed.locationId, parsed);
+      return parsed;
+    },
+
+    async approveDraft(tenantId: string, locationId: string): Promise<Location> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      const draft = bucket.drafts.get(locationId);
+      if (!draft) {
+        throw new Error(`No pending draft found for location "${locationId}".`);
+      }
+      const live = bucket.locations.get(locationId) ?? null;
+      const existingSlugs = new Set(
+        [...bucket.locations.values()].filter((l) => l.id !== locationId).map((l) => l.slug),
+      );
+      const approved = applyDraftToLocation(live, draft, existingSlugs);
+      bucket.locations.set(approved.id, approved);
+      bucket.drafts.delete(locationId);
+      return approved;
+    },
+
+    async rejectDraft(tenantId: string, locationId: string): Promise<boolean> {
+      assertWritable(getEnv());
+      return ensureBucket(tenantId).drafts.delete(locationId);
+    },
+
+    async exportTenant(tenantId: string, format: 'json' | 'csv'): Promise<string> {
+      const resolved = resolveTenantId(tenantId);
+      const bucket = ensureBucket(resolved);
+      const locations = [...bucket.locations.values()];
+      if (format === 'csv') {
+        return exportLocationsCsv(locations);
+      }
+      const bundle = exportTenantBundle(bucket.tenant, [...bucket.types.values()], locations);
+      return JSON.stringify(bundle, null, 2);
+    },
+
+    async importTenant(
+      tenantId: string,
+      bundle: unknown,
+      opts: { dryRun?: boolean } = {},
+    ): Promise<{ valid: boolean; locationCount: number; plan?: TenantImportPlan; error?: string }> {
+      const resolved = resolveTenantId(tenantId);
+      const bucket = ensureBucket(resolved);
+      const rawJson = typeof bundle === 'string' ? bundle : JSON.stringify(bundle);
+      let plan: TenantImportPlan;
+      try {
+        plan = planTenantImport(rawJson, [...bucket.locations.values()]);
+      } catch (err) {
+        return {
+          valid: false,
+          locationCount: 0,
+          error: (err as Error).message,
+        };
+      }
+
+      if (opts.dryRun) {
+        return {
+          valid: true,
+          locationCount: plan.bundle.locations.length,
+          plan,
+        };
+      }
+
+      assertWritable(getEnv());
+      bucket.tenant = { ...plan.bundle.tenant, slug: resolved };
+      for (const loc of plan.bundle.locations) {
+        bucket.locations.set(loc.id, loc);
+      }
+      for (const t of plan.bundle.types) {
+        bucket.types.set(t.key, t);
+      }
+      return {
+        valid: true,
+        locationCount: plan.bundle.locations.length,
+        plan,
+      };
+    },
+  };
+}

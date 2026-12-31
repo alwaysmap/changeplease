@@ -1,0 +1,303 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { resolveTenantId } from '../../../lib/tenant-slugs';
+import { getAdminStore } from '../../../services/admin';
+import { canAccessPortal } from '../../../services/auth/rbac';
+import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../../services/auth/session';
+
+for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
+  Astro.response.headers.set(k, v);
+}
+
+const tenantId = resolveTenantId(Astro.params.tenant);
+const user = await getSessionFromRequest(Astro.request);
+if (!user) {
+  return Astro.redirect(`/${tenantId}/login?next=${encodeURIComponent(`/${tenantId}/portal`)}`);
+}
+if (!canAccessPortal(user, tenantId)) {
+  return new Response('Forbidden: you do not have access to this tenant portal.', {
+    status: 403,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', ...ADMIN_SECURITY_HEADERS },
+  });
+}
+
+const store = await getAdminStore();
+const [tenant, locations, drafts, types] = await Promise.all([
+  store.getTenant(tenantId),
+  store.listLocations(tenantId),
+  store.listDrafts(tenantId),
+  store.listTypes(tenantId),
+]);
+
+const ownedLocation =
+  locations.find((l) => l.ownerUid === user.uid) ?? locations[0] ?? null;
+const activeDraft = ownedLocation
+  ? drafts.find((d) => d.locationId === ownedLocation.id) ?? null
+  : null;
+---
+
+<Base
+  title={`Business Owner Portal — ${tenant.displayName}`}
+  description={`Business Owner Portal for ${tenant.displayName}.`}
+>
+  <section class="portal-shell" data-tenant-id={tenantId}>
+    <header class="portal-header">
+      <div>
+        <h1>Business Owner Portal</h1>
+        <p class="portal-sub">
+          Signed in as <strong>{user.displayName}</strong> ({user.email}) · {tenant.displayName}
+        </p>
+      </div>
+      <div class="portal-actions">
+        <a class="portal-link" href={`/${tenantId}`}>View Map</a>
+        <button type="button" id="sign-out-btn" class="btn-outline">Sign out</button>
+      </div>
+    </header>
+
+    {activeDraft && (
+      <div class="portal-banner" role="status">
+        <strong>Pending approval:</strong> Your latest edits are queued for review by the Regional
+        Admin.
+      </div>
+    )}
+
+    <div class="portal-card">
+      <h2>{ownedLocation ? `Edit ${ownedLocation.name}` : 'Submit your business listing'}</h2>
+      <p class="portal-sub">
+        Changes are saved to a private draft until approved by your Regional Admin.
+      </p>
+
+      <form id="portal-draft-form" class="portal-form">
+        <input type="hidden" name="locationId" value={ownedLocation?.id ?? ''} />
+
+        <label>
+          <span>Business Name</span>
+          <input
+            type="text"
+            name="name"
+            required
+            value={activeDraft?.draft.name ?? ownedLocation?.name ?? ''}
+          />
+        </label>
+
+        <div class="portal-grid">
+          <label>
+            <span>Category</span>
+            <select name="type">
+              {(types.length > 0
+                ? types
+                : [{ key: 'coffee-shop', label: 'Coffee Shop' }]
+              ).map((t) => (
+                <option
+                  value={t.key}
+                  selected={(activeDraft?.draft.type ?? ownedLocation?.type) === t.key}
+                >
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Website</span>
+            <input
+              type="url"
+              name="website"
+              placeholder="https://example.org"
+              value={activeDraft?.draft.website ?? ownedLocation?.website ?? ''}
+            />
+          </label>
+        </div>
+
+        <label>
+          <span>Street Address</span>
+          <input
+            type="text"
+            name="address"
+            value={activeDraft?.draft.address ?? ownedLocation?.address ?? ''}
+          />
+        </label>
+
+        <div class="portal-grid">
+          <label>
+            <span>City</span>
+            <input
+              type="text"
+              name="city"
+              value={activeDraft?.draft.city ?? ownedLocation?.city ?? ''}
+            />
+          </label>
+          <label>
+            <span>State</span>
+            <input
+              type="text"
+              name="state"
+              value={activeDraft?.draft.state ?? ownedLocation?.state ?? ''}
+            />
+          </label>
+        </div>
+
+        <label>
+          <span>Social Impact Mission</span>
+          <textarea name="mission" rows="4" required>{
+            activeDraft?.draft.mission ?? ownedLocation?.mission ?? ''
+          }</textarea>
+        </label>
+
+        <label>
+          <span>Note for Regional Admin (optional)</span>
+          <input
+            type="text"
+            name="note"
+            placeholder="e.g., Updated our mission statement"
+            value={activeDraft?.draft.note ?? ''}
+          />
+        </label>
+
+        <button type="submit" class="btn-primary">Submit for approval</button>
+        <p id="portal-status" class="portal-status" role="status" hidden></p>
+      </form>
+    </div>
+  </section>
+</Base>
+
+<script>
+  const shell = document.querySelector<HTMLElement>('.portal-shell');
+  const tenantId = shell?.dataset.tenantId ?? 'denver';
+  const form = document.getElementById('portal-draft-form') as HTMLFormElement | null;
+  const statusEl = document.getElementById('portal-status');
+
+  document.getElementById('sign-out-btn')?.addEventListener('click', async () => {
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    window.location.assign(`/${tenantId}/login`);
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const payload = {
+      locationId: String(fd.get('locationId') ?? ''),
+      name: String(fd.get('name') ?? ''),
+      type: String(fd.get('type') ?? ''),
+      website: String(fd.get('website') ?? ''),
+      address: String(fd.get('address') ?? ''),
+      city: String(fd.get('city') ?? ''),
+      state: String(fd.get('state') ?? ''),
+      mission: String(fd.get('mission') ?? ''),
+      note: String(fd.get('note') ?? ''),
+    };
+    const res = await fetch(`/api/${tenantId}/portal/drafts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (statusEl) {
+      statusEl.hidden = false;
+      if (res.ok) {
+        statusEl.textContent = 'Draft saved — pending approval by Regional Admin.';
+      } else {
+        const data = (await res.json()) as { error?: string };
+        statusEl.textContent = data.error ?? 'Could not save draft.';
+      }
+    }
+  });
+</script>
+
+<style>
+  .portal-shell {
+    max-width: 720px;
+    margin: 1.5rem auto 3rem;
+    padding: 0 1rem;
+  }
+  .portal-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .portal-header h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.5rem;
+  }
+  .portal-sub {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .portal-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .portal-banner {
+    background: #fef7e0;
+    border: 1px solid #e6c665;
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .portal-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+  }
+  .portal-card h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.2rem;
+  }
+  .portal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .portal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+  .portal-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .portal-form input,
+  .portal-form select,
+  .portal-form textarea {
+    font: inherit;
+    font-weight: 400;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    min-height: 40px;
+  }
+  .btn-primary,
+  .btn-outline {
+    min-height: 44px;
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border: none;
+    align-self: flex-start;
+  }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: inherit;
+  }
+  .portal-status {
+    margin: 0;
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+  }
+</style>
