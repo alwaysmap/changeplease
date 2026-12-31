@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // Local waitForMapReady with a more forgiving timeout than helpers.ts —
 // this spec overrides viewport inside describe blocks, and the resulting

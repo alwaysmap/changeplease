@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { waitForMapReady, box, mapSize, noVerticalOverlap } from './helpers';
 
 // Each test asserts one thing. Reduced motion in playwright.config.ts
