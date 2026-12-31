@@ -44,16 +44,37 @@ export function canAccessPortal(user: SessionUser | null, tenantId: string): boo
   return user.role === 'business_owner' && user.tenantId === resolved;
 }
 
+export interface OwnableLocation {
+  ownerUid: string | null;
+  ownerUids?: readonly string[];
+}
+
+export function isLocationOwnedBy(location: OwnableLocation, uid: string): boolean {
+  if (!uid) return false;
+  if (location.ownerUid === uid) return true;
+  return Array.isArray(location.ownerUids) && location.ownerUids.includes(uid);
+}
+
+export function findOwnedLocations<T extends OwnableLocation>(
+  locations: readonly T[],
+  uid: string,
+): T[] {
+  return locations.filter((loc) => isLocationOwnedBy(loc, uid));
+}
+
 export function canEditLocationDraft(
   user: SessionUser | null,
   tenantId: string,
-  location: { ownerUid: string | null },
+  location: OwnableLocation,
 ): boolean {
   if (!user) return false;
   const resolved = resolveTenantId(tenantId);
   if (canAccessAdmin(user, resolved)) return true;
   if (user.role !== 'business_owner' || user.tenantId !== resolved) return false;
-  return location.ownerUid === null || location.ownerUid === user.uid;
+  const hasAnyOwner =
+    location.ownerUid !== null ||
+    (Array.isArray(location.ownerUids) && location.ownerUids.length > 0);
+  return !hasAnyOwner || isLocationOwnedBy(location, user.uid);
 }
 
 export function assertTenantRole(

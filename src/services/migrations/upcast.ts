@@ -43,7 +43,28 @@ export function upcastLocation(raw: unknown): Location {
       doc.lat = null;
       doc.lng = null;
     }
+    if (doc.address === undefined) doc.address = '';
+    if (doc.city === undefined) doc.city = '';
+    if (doc.state === undefined) doc.state = '';
+    if (doc.website === undefined) doc.website = null;
+    if (doc.mission === undefined) doc.mission = '';
+    if (doc.populationsServed === undefined) doc.populationsServed = [];
+    if (doc.hiringModel === undefined) doc.hiringModel = null;
+    if (doc.photo === undefined) doc.photo = null;
+    if (doc.type === undefined) doc.type = 'coffee-shop';
+    if (doc.featured === undefined) doc.featured = false;
+    if (doc.lastModified === undefined) doc.lastModified = null;
+    if (doc.status === undefined) doc.status = 'Approved';
   }
+
+  // Additive multi-owner upcast: preserve ownerUid and ensure ownerUids includes it.
+  const existingOwnerUids = Array.isArray(doc.ownerUids)
+    ? doc.ownerUids.filter((u): u is string => typeof u === 'string' && u.length > 0)
+    : [];
+  if (typeof doc.ownerUid === 'string' && doc.ownerUid.length > 0 && !existingOwnerUids.includes(doc.ownerUid)) {
+    existingOwnerUids.unshift(doc.ownerUid);
+  }
+  doc.ownerUids = existingOwnerUids;
 
   return LocationSchema.parse(doc);
 }
