@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Export', () => {
   test('platform hub lists only opted-in public directories, and Site Owner approves & deletes enrollment via API/UI', async ({
@@ -14,7 +14,7 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     await expect(page.locator('#map')).toHaveCount(0);
     await expect(page.locator('header.site nav a[href="/enroll"]')).toBeVisible();
     await expect(page.locator('header.site nav a[href="/login"]')).toBeVisible();
-    await expect(page.getByText('Denver Social Impact Coalition')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Denver Social Impact Coalition' })).toBeVisible();
     await expect(page.getByText('Portland Community Arts Alliance')).toHaveCount(0);
 
     // Top-level /login works without a hardcoded tenant prefix
