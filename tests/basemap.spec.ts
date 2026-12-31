@@ -199,3 +199,77 @@ test('detects missing geospatial data when tile requests fail', async ({ page })
   expect(status.renderedBasemapFeatureCount).toBe(0);
   expect(status.distinctCanvasColors).toBeLessThanOrEqual(1);
 });
+
+test('embedded map renders geospatial basemap tiles and styled circular pins', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/denver/embed?compact=1');
+
+  const firstPin = page.locator('.embed-pin').first();
+  await expect(firstPin).toBeVisible({ timeout: 10_000 });
+
+  // Pins must be styled circles (~28x28), not unstyled browser-default button slivers.
+  const pinBox = await firstPin.boundingBox();
+  expect(pinBox, 'Expected .embed-pin to have a bounding box').not.toBeNull();
+  expect(pinBox!.width, 'Expected .embed-pin width >= 24px').toBeGreaterThanOrEqual(24);
+  expect(pinBox!.height, 'Expected .embed-pin height >= 24px').toBeGreaterThanOrEqual(24);
+
+  const canvasLocator = page.locator('#embed-map canvas.maplibregl-canvas');
+  await expect(canvasLocator).toBeVisible({ timeout: 10_000 });
+
+  // Poll until the WebGL basemap canvas paints real geospatial tiles (>= 4 quantized colors).
+  await expect
+    .poll(
+      async () => {
+        const pngBuffer = await canvasLocator.screenshot({
+          style: [
+            '.maplibregl-marker,',
+            '.maplibregl-control-container,',
+            '.embed-card {',
+            '  visibility: hidden !important;',
+            '}',
+          ].join('\n'),
+        });
+        const dataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+        return page.evaluate(async (src: string) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          const inset = Math.min(8, Math.floor(Math.min(img.naturalWidth, img.naturalHeight) / 10));
+          const sw = img.naturalWidth - inset * 2;
+          const sh = img.naturalHeight - inset * 2;
+          const w = Math.min(sw, 240);
+          const h = Math.min(sh, 240);
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d');
+          if (!ctx) return 0;
+          ctx.drawImage(img, inset, inset, sw, sh, 0, 0, w, h);
+          const { data } = ctx.getImageData(0, 0, w, h);
+          const colors = new Set<number>();
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i] >> 3;
+            const g = data[i + 1] >> 3;
+            const b = data[i + 2] >> 3;
+            colors.add((r << 10) | (g << 5) | b);
+          }
+          return colors.size;
+        }, dataUrl);
+      },
+      {
+        message: 'Embedded map basemap canvas looks blank / single-color — vector tiles failed to render',
+        timeout: 8_000,
+      },
+    )
+    .toBeGreaterThanOrEqual(4);
+
+  expect(pageErrors, `Unexpected page errors: ${pageErrors.join('; ')}`).toEqual([]);
+  expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+});
+
