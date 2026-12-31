@@ -252,6 +252,12 @@ for (const l of approved) {
   // and serve it from the same origin as the app.
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { resolveTypeStyle } from '../lib/type-styles';
+  import {
+    PIN_MARKER_OPTIONS,
+    POPUP_OFFSET,
+    buildPinSvg,
+    stripNoisyBasemapLayers,
+  } from '../lib/map-visuals';
   import type { LocationType } from '../services/types';
   import { escapeHtml } from '../lib/html';
   import { haversineMeters, formatDistance, latLngDeltaToMeters } from '../lib/distance';
@@ -484,13 +490,8 @@ for (const l of approved) {
   // the radius-scrim source + layer. MapLibre wipes sources/layers when the
   // style is swapped, so this handler must be idempotent — `addSource` /
   // `addLayer` throw if the id already exists, so we check first.
-  const NOISY = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
   map.on('style.load', () => {
-    for (const layer of map.getStyle().layers ?? []) {
-      if (NOISY.some((re) => re.test(layer.id))) {
-        try { map.setLayoutProperty(layer.id, 'visibility', 'none'); } catch {}
-      }
-    }
+    stripNoisyBasemapLayers(map);
     if (!map.getSource('radius-scrim')) {
       map.addSource('radius-scrim', {
         type: 'geojson',
@@ -548,18 +549,7 @@ for (const l of approved) {
     // edges get clipped. The bottom 2px padding means the visual tip is 2px
     // above the element's bottom edge; the Marker constructor compensates
     // with `offset: [0, -2]` so the tip still sits on the lat/lng.
-    btn.innerHTML = `
-      <svg class="cafe-pin__svg" width="48" height="60" viewBox="-2 -2 48 60" aria-hidden="true">
-        <g class="cafe-pin__full">
-          <path d="M22 0C9.85 0 0 9.85 0 22c0 16.5 22 34 22 34s22-17.5 22-34C44 9.85 34.15 0 22 0z"
-                fill="${style.color}" stroke="white" stroke-width="2.5"/>
-          <g transform="translate(13 13) scale(0.75)" fill="white"><path d="${style.svgPath}"/></g>
-        </g>
-        <g class="cafe-pin__dot">
-          <circle cx="22" cy="50" r="6" fill="${style.color}" stroke="white" stroke-width="2"/>
-        </g>
-      </svg>
-    `;
+    btn.innerHTML = buildPinSvg(style);
     return btn;
   }
 
@@ -573,17 +563,7 @@ for (const l of approved) {
       // so a "bottom" anchor (popup above pin) needs ~60px clearance, an
       // "top" anchor (popup below pin) sits at the lat/lng with a small gap,
       // and side anchors split the difference.
-      offset: {
-        bottom: [0, -60],
-        top: [0, 8],
-        left: [16, -28],
-        right: [-16, -28],
-        'bottom-left': [16, -52],
-        'bottom-right': [-16, -52],
-        'top-left': [16, 8],
-        'top-right': [-16, 8],
-        center: [0, 0],
-      },
+      offset: POPUP_OFFSET,
       closeButton: false,        // redundant with closeOnClick + closeOnMove
       closeOnClick: true,
       closeOnMove: false,
@@ -633,7 +613,7 @@ for (const l of approved) {
     // offset [0, -2] nudges the element up 2px so the pin tip — which sits
     // 2px above the bottom of the 60-tall element (the bottom viewBox
     // padding) — lands exactly on the lat/lng.
-    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', offset: [0, -2] })
+    const marker = new maplibregl.Marker({ element: pinEl, ...PIN_MARKER_OPTIONS })
       .setLngLat([c.lng, c.lat])
       .addTo(map);
     const entry: MarkerEntry = { location: c, marker, popup, pinEl };
