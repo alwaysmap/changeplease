@@ -89,4 +89,141 @@ describe('Site Owner APIs — public opt-in listing, enrollment approval, tenant
     expect(await store.findTenant('nonexistent-org')).toBeNull();
     expect((await store.listTenants()).map((t) => t.slug)).toEqual(['denver']);
   });
+
+  it('stores full enrollment details (mode, websiteUrl, region, note) and retrieves them by id for per-request review', async () => {
+    const store = createMemoryAdminStore();
+    const req = await store.requestEnrollment({
+      slug: 'sunrise-roasters',
+      displayName: 'Sunrise Roasters',
+      mode: 'single',
+      contactEmail: 'owner@sunriseroasters.org',
+      websiteUrl: 'https://sunriseroasters.org',
+      region: 'Boulder, CO',
+      listedPublicly: false,
+      note: 'Youth barista training coffee shop.',
+    });
+
+    const fetched = await store.getEnrollment(req.id);
+    expect(fetched).not.toBeNull();
+    expect(fetched?.mode).toBe('single');
+    expect(fetched?.websiteUrl).toBe('https://sunriseroasters.org/');
+    expect(fetched?.region).toBe('Boulder, CO');
+    expect(fetched?.note).toBe('Youth barista training coffee shop.');
+
+    const tenant = await store.approveEnrollment(req.id);
+    expect(tenant.mode).toBe('single');
+    expect(tenant.websiteUrl).toBe('https://sunriseroasters.org/');
+    expect(await store.getEnrollment(req.id)).toBeNull();
+  });
+
+  it('allows a business owner to opt businesses into coalition orgs, requiring org-admin approval before listing', async () => {
+    const store = createMemoryAdminStore();
+    await store.updateTenantSettings('denver', {
+      displayName: 'Denver Coalition',
+      mode: 'coalition',
+      listedPublicly: true,
+    });
+    await store.updateTenantSettings('portland-arts', {
+      displayName: 'Portland Arts Alliance',
+      mode: 'coalition',
+      listedPublicly: true,
+    });
+    await store.updateTenantSettings('solo-shop', {
+      displayName: 'Solo Coffee',
+      mode: 'single',
+      listedPublicly: false,
+    });
+
+    const biz = await store.upsertLocation('solo-shop', {
+      id: 'solo-loc-1',
+      name: 'Solo Coffee Roasters',
+      city: 'Denver',
+      state: 'CO',
+      address: '100 Main St',
+      mission: 'Fair-chance barista training.',
+      ownerUid: 'owner-1',
+    });
+
+    // Cannot join an individual business directory or own tenant
+    await expect(
+      store.requestOrganizationJoin({
+        sourceTenantId: 'solo-shop',
+        sourceLocationId: biz.id,
+        targetTenantId: 'solo-shop',
+        ownerUid: 'owner-1',
+        ownerEmail: 'owner@solo.org',
+        ownerDisplayName: 'Solo Owner',
+      }),
+    ).rejects.toThrow(/already part/i);
+
+    // Request to join both Denver and Portland coalitions
+    const reqDenver = await store.requestOrganizationJoin({
+      sourceTenantId: 'solo-shop',
+      sourceLocationId: biz.id,
+      targetTenantId: 'denver',
+      ownerUid: 'owner-1',
+      ownerEmail: 'owner@solo.org',
+      ownerDisplayName: 'Solo Owner',
+      note: 'We serve Denver neighborhoods.',
+    });
+    const reqPortland = await store.requestOrganizationJoin({
+      sourceTenantId: 'solo-shop',
+      sourceLocationId: biz.id,
+      targetTenantId: 'portland-arts',
+      ownerUid: 'owner-1',
+      ownerEmail: 'owner@solo.org',
+      ownerDisplayName: 'Solo Owner',
+      note: 'We host art nights.',
+    });
+
+    expect(reqDenver.status).toBe('pending');
+    expect(reqPortland.status).toBe('pending');
+
+    // Duplicate pending request is blocked
+    await expect(
+      store.requestOrganizationJoin({
+        sourceTenantId: 'solo-shop',
+        sourceLocationId: biz.id,
+        targetTenantId: 'denver',
+        ownerUid: 'owner-1',
+        ownerEmail: 'owner@solo.org',
+        ownerDisplayName: 'Solo Owner',
+      }),
+    ).rejects.toThrow(/pending request/i);
+
+    // Neither target coalition lists the business before approval
+    expect((await store.listLocations('denver')).map((l) => l.name)).not.toContain(
+      'Solo Coffee Roasters',
+    );
+    expect((await store.listLocations('portland-arts')).map((l) => l.name)).not.toContain(
+      'Solo Coffee Roasters',
+    );
+
+    // Denver org admin approves -> business is added to Denver & owner is added as member
+    const approved = await store.approveOrganizationJoin('denver', reqDenver.id);
+    expect(approved.request.status).toBe('approved');
+    expect(approved.location.name).toBe('Solo Coffee Roasters');
+    expect((await store.listLocations('denver')).map((l) => l.name)).toContain(
+      'Solo Coffee Roasters',
+    );
+    expect(
+      (await store.listMembers('denver')).some(
+        (m) => m.email === 'owner@solo.org' && m.role === 'business_owner',
+      ),
+    ).toBe(true);
+
+    // Portland org admin rejects -> business is NOT added to Portland
+    const rejected = await store.rejectOrganizationJoin('portland-arts', reqPortland.id);
+    expect(rejected.status).toBe('rejected');
+    expect((await store.listLocations('portland-arts')).map((l) => l.name)).not.toContain(
+      'Solo Coffee Roasters',
+    );
+
+    // Owner sees both statuses in their request history
+    const ownerHistory = await store.listOrganizationJoinRequestsByOwner('owner-1', 'solo-shop');
+    expect(ownerHistory.map((r) => `${r.targetTenantId}:${r.status}`).sort()).toEqual([
+      'denver:approved',
+      'portland-arts:rejected',
+    ]);
+  });
 });
