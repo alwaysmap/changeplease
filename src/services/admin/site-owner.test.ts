@@ -81,4 +81,12 @@ describe('Site Owner APIs — public opt-in listing, enrollment approval, tenant
     expect(bundle.assets).toHaveLength(1);
     expect(bundle.assets[0].url).toContain('p1.png');
   });
+
+  it('findTenant returns null for unknown slugs without auto-creating a phantom tenant', async () => {
+    const store = createMemoryAdminStore();
+    await store.updateTenantSettings('denver', { displayName: 'Denver', listedPublicly: true });
+    expect(await store.findTenant('denver')).not.toBeNull();
+    expect(await store.findTenant('nonexistent-org')).toBeNull();
+    expect((await store.listTenants()).map((t) => t.slug)).toEqual(['denver']);
+  });
 });
