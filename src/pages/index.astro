@@ -12,19 +12,42 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
   description="Launch a free, self-owned interactive map and directory for your regional coalition, nonprofit network, or social impact organization."
 >
   <section class="landing-shell">
-    <div class="hero">
-      <p class="eyebrow">Free Community Directory Platform</p>
-      <h1>Put your community's mission-driven businesses on the map</h1>
-      <p class="hero__lead">
-        Whether you run a local collective of businesses or a single shop customers can visit,
-        launch an interactive map with printable QR flyers, cookie-free visit tracking, an easy
-        drop-in map for your own website, and 1-click full backups.
-      </p>
-      <div class="hero__actions">
-        <a class="btn-primary" href="/enroll">Request to Enroll</a>
-        <a class="btn-outline" href="/help">How It Works</a>
-        <a class="btn-outline" href="/login">Sign In</a>
+    <div class="hero-grid">
+      <div class="hero">
+        <p class="eyebrow">Free Community Directory Platform</p>
+        <h1>Put your community's mission-driven businesses on the map</h1>
+        <p class="hero__lead">
+          Whether you run a local collective of businesses or a single shop customers can visit,
+          launch an interactive map with printable QR flyers, cookie-free visit tracking, an easy
+          drop-in map for your own website, and 1-click full backups.
+        </p>
+        <div class="hero__actions">
+          <a class="btn-primary" href="/enroll">Request to Enroll</a>
+          <a class="btn-outline" href="/example">Explore Sample Map</a>
+        </div>
       </div>
+
+      <figure class="sample-map" aria-labelledby="sample-map-caption">
+        <div class="sample-map__bar">
+          <div class="sample-map__label">
+            <span class="badge">Live Sample</span>
+            <span class="slug">/example</span>
+          </div>
+          <a class="sample-map__open" href="/example">Open full map →</a>
+        </div>
+        <div class="sample-map__viewport">
+          <iframe
+            class="sample-map__frame"
+            src="/example/embed?compact=1"
+            title="Live sample directory map for Riverbend Community Network (/example)"
+            loading="eager"
+          ></iframe>
+        </div>
+        <figcaption id="sample-map-caption" class="sample-map__caption">
+          <strong>Riverbend Community Network</strong> — a fictional sample directory at
+          <code>/example</code>. Tap any pin to preview a listing.
+        </figcaption>
+      </figure>
     </div>
 
     <CollectiveDiagram />
@@ -74,7 +97,11 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
             <li class="dir-card">
               <div class="dir-card__meta">
                 <span class="badge">
-                  {org.mode === 'coalition' ? 'Coalition' : 'Organization'}
+                  {org.slug === 'example'
+                    ? 'Sample'
+                    : org.mode === 'coalition'
+                      ? 'Coalition'
+                      : 'Organization'}
                 </span>
                 <span class="slug">/{org.slug}</span>
               </div>
@@ -98,64 +125,133 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
 
 <style>
   .landing-shell {
-    max-width: 960px;
-    margin: 2rem auto 4rem;
-    padding: 0 1.25rem;
+    width: 100%;
+    max-width: 100%;
+    margin: 0.25rem auto 2.5rem;
+    padding: 0;
   }
-  .hero {
-    padding: 1.5rem 0 2.5rem;
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+    padding: 0.25rem 0 1.75rem;
     border-bottom: 1px solid var(--border);
   }
+  .hero {
+    min-width: 0;
+  }
   .eyebrow {
-    margin: 0 0 0.5rem;
-    font-size: 0.82rem;
+    margin: 0 0 0.4rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--accent, #2c5e3b);
   }
   .hero h1 {
-    margin: 0 0 0.85rem;
-    font-size: clamp(1.75rem, 3.8vw, 2.5rem);
-    line-height: 1.15;
+    margin: 0 0 0.65rem;
+    font-size: clamp(1.35rem, 1.05rem + 1.8vw, 2.25rem);
+    line-height: 1.18;
+    letter-spacing: -0.015em;
     max-width: 24ch;
+    text-wrap: balance;
   }
   .hero__lead {
     color: var(--muted);
-    font-size: 1.08rem;
-    line-height: 1.6;
-    max-width: 62ch;
-    margin: 0 0 1.5rem;
+    font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.05rem);
+    line-height: 1.55;
+    max-width: 60ch;
+    margin: 0 0 1.15rem;
+    text-wrap: pretty;
   }
   .hero__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: 0.6rem;
   }
+
+  .sample-map {
+    margin: 0;
+    min-width: 0;
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  }
+  .sample-map__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    font-size: 0.82rem;
+  }
+  .sample-map__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .sample-map__open {
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+    white-space: nowrap;
+  }
+  .sample-map__viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    min-height: 240px;
+    max-height: 380px;
+    background: #f0ede6;
+  }
+  .sample-map__frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .sample-map__caption {
+    padding: 0.6rem 0.8rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+  .sample-map__caption strong {
+    color: var(--fg);
+  }
+
   .features {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 1rem;
-    margin: 2rem 0 2.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 0.9rem;
+    margin: 1.75rem 0 2.25rem;
   }
   .feature-card {
     background: var(--surface, #fff);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 1.25rem;
+    padding: 1.1rem;
+    min-width: 0;
   }
   .feature-card h2 {
-    margin: 0 0 0.45rem;
-    font-size: 1.1rem;
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
   }
   .feature-card p {
     margin: 0;
     color: var(--muted);
-    font-size: 0.94rem;
+    font-size: 0.93rem;
     line-height: 1.55;
   }
   .directories__header {
-    margin-bottom: 1.25rem;
+    margin-bottom: 1rem;
   }
   .directories__header h2 {
     margin: 0 0 0.25rem;
@@ -169,7 +265,7 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
     background: var(--surface, #fff);
     border: 1px dashed var(--border);
     border-radius: var(--radius);
-    padding: 1.5rem;
+    padding: 1.25rem;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -180,17 +276,18 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
     padding: 0;
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 0.9rem;
   }
   .dir-card {
     background: var(--surface, #fff);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 1.25rem;
+    padding: 1.15rem;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.45rem;
+    min-width: 0;
   }
   .dir-card__meta {
     display: flex;
@@ -210,17 +307,19 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
   .slug {
     color: var(--muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-wrap: anywhere;
   }
   .dir-card h3 {
     margin: 0.15rem 0 0;
-    font-size: 1.15rem;
+    font-size: 1.1rem;
   }
   .dir-card__links {
     display: flex;
     align-items: center;
-    gap: 1.1rem;
+    flex-wrap: wrap;
+    gap: 1rem;
     margin-top: auto;
-    padding-top: 0.75rem;
+    padding-top: 0.7rem;
     font-weight: 600;
   }
   .link-primary {
@@ -230,19 +329,48 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
   .btn-outline {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 44px;
-    padding: 0.55rem 1.1rem;
+    padding: 0.5rem 1rem;
     border-radius: var(--radius);
+    font-size: 0.92rem;
     font-weight: 600;
     text-decoration: none;
+    text-align: center;
   }
   .btn-primary {
     background: var(--accent, #2c5e3b);
     color: #fff;
   }
+  .btn-primary:hover {
+    background: var(--accent-hover, #1f452b);
+    color: #fff;
+    text-decoration: none;
+  }
   .btn-outline {
     border: 1px solid var(--border);
     color: inherit;
     background: var(--surface, #fff);
+  }
+  .btn-outline:hover {
+    border-color: var(--accent, #2c5e3b);
+    color: var(--accent, #2c5e3b);
+    text-decoration: none;
+  }
+
+  @media (min-width: 860px) {
+    .landing-shell {
+      margin: 1.25rem auto 3.5rem;
+    }
+    .hero-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 2rem;
+      align-items: center;
+      padding: 1rem 0 2.25rem;
+    }
+    .sample-map__viewport {
+      aspect-ratio: 5 / 4;
+      min-height: 320px;
+    }
   }
 </style>
