@@ -10,14 +10,17 @@ import { sanitizeHttpUrl, sanitizePlainText } from '../../lib/security';
 import {
   DEFAULT_TENANT_ID,
   generateUniqueSlug,
+  isValidTenantSlug,
   resolveTenantId,
   slugifyName,
 } from '../../lib/tenant-slugs';
 import {
   assertWritable,
   exportLocationsCsv,
+  exportPlatformBundle,
   exportTenantBundle,
   planTenantImport,
+  type PlatformExportBundle,
   type TenantImportPlan,
 } from '../portability';
 import {
@@ -112,7 +115,34 @@ export interface UpsertCampaignInput {
   active?: boolean;
 }
 
+export interface EnrollmentRequest {
+  id: string;
+  slug: string;
+  displayName: string;
+  mode: 'single' | 'coalition';
+  contactEmail: string;
+  listedPublicly: boolean;
+  note: string;
+  createdAt: string;
+}
+
+export interface RequestEnrollmentInput {
+  slug: string;
+  displayName: string;
+  mode?: 'single' | 'coalition';
+  contactEmail: string;
+  listedPublicly?: boolean;
+  note?: string;
+}
+
 export interface AdminStore {
+  listTenants(opts?: { onlyPublic?: boolean }): Promise<Tenant[]>;
+  deleteTenant(tenantId: string): Promise<boolean>;
+  requestEnrollment(input: RequestEnrollmentInput): Promise<EnrollmentRequest>;
+  listEnrollments(): Promise<EnrollmentRequest[]>;
+  approveEnrollment(id: string): Promise<Tenant>;
+  rejectEnrollment(id: string): Promise<boolean>;
+  exportPlatform(): Promise<PlatformExportBundle>;
   getTenant(tenantId: string): Promise<Tenant>;
   updateTenantSettings(tenantId: string, patch: Partial<Tenant>): Promise<Tenant>;
   listLocations(tenantId: string): Promise<Location[]>;
@@ -175,6 +205,7 @@ function defaultTenantRecord(tenantId: string): Tenant {
 
 export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): AdminStore {
   const buckets = new Map<string, TenantBucket>();
+  const enrollments = new Map<string, EnrollmentRequest>();
   const getEnv = () => options.env ?? process.env;
 
   function ensureBucket(rawTenantId: string): TenantBucket {
@@ -209,6 +240,97 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
   }
 
   return {
+    async listTenants(opts?: { onlyPublic?: boolean }): Promise<Tenant[]> {
+      const all = [...buckets.values()].map((b) => b.tenant);
+      return opts?.onlyPublic ? all.filter((t) => t.listedPublicly) : all;
+    },
+
+    async deleteTenant(tenantId: string): Promise<boolean> {
+      assertWritable(getEnv());
+      const resolved = resolveTenantId(tenantId);
+      return buckets.delete(resolved);
+    },
+
+    async requestEnrollment(input: RequestEnrollmentInput): Promise<EnrollmentRequest> {
+      assertWritable(getEnv());
+      const slug = slugifyName(input.slug);
+      if (!isValidTenantSlug(slug)) {
+        throw new Error('Please choose a valid lowercase URL slug (e.g., "austin-impact").');
+      }
+      if (buckets.has(slug)) {
+        throw new Error(`Directory slug "${slug}" is already active.`);
+      }
+      const email = input.contactEmail.trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        throw new Error('A valid contact email is required.');
+      }
+      const displayName = sanitizePlainText(input.displayName, 120);
+      if (!displayName) {
+        throw new Error('Organization name is required.');
+      }
+      const id = `enr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const record: EnrollmentRequest = {
+        id,
+        slug,
+        displayName,
+        mode: input.mode === 'single' ? 'single' : 'coalition',
+        contactEmail: email,
+        listedPublicly: Boolean(input.listedPublicly),
+        note: sanitizePlainText(input.note ?? '', 500),
+        createdAt: new Date().toISOString(),
+      };
+      enrollments.set(id, record);
+      return record;
+    },
+
+    async listEnrollments(): Promise<EnrollmentRequest[]> {
+      return [...enrollments.values()];
+    },
+
+    async approveEnrollment(id: string): Promise<Tenant> {
+      assertWritable(getEnv());
+      const req = enrollments.get(id);
+      if (!req) {
+        throw new Error(`Enrollment request "${id}" not found.`);
+      }
+      const bucket = ensureBucket(req.slug);
+      bucket.tenant = TenantSchema.parse({
+        ...bucket.tenant,
+        slug: req.slug,
+        displayName: req.displayName,
+        mode: req.mode,
+        listedPublicly: req.listedPublicly,
+      });
+      const memId = `mem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      bucket.members.set(memId, {
+        id: memId,
+        email: req.contactEmail,
+        displayName: `${req.displayName} Admin`,
+        role: 'tenant_admin',
+        locationIds: [],
+        createdAt: new Date().toISOString(),
+      });
+      enrollments.delete(id);
+      return bucket.tenant;
+    },
+
+    async rejectEnrollment(id: string): Promise<boolean> {
+      assertWritable(getEnv());
+      return enrollments.delete(id);
+    },
+
+    async exportPlatform(): Promise<PlatformExportBundle> {
+      const tenantBundles = [...buckets.values()].map((b) =>
+        exportTenantBundle(
+          b.tenant,
+          [...b.types.values()],
+          [...b.locations.values()],
+          [...b.campaigns.values()],
+        ),
+      );
+      return exportPlatformBundle(tenantBundles);
+    },
+
     async getTenant(tenantId: string): Promise<Tenant> {
       return ensureBucket(tenantId).tenant;
     },

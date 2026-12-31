@@ -78,7 +78,7 @@ describe('Site Owner APIs — public opt-in listing, enrollment approval, tenant
 
     const bundle = await store.exportPlatform();
     expect(bundle.tenants.map((t) => t.tenant.slug).sort()).toEqual(['denver', 'portland-arts']);
-    expect(bundle.assetManifest).toHaveLength(1);
-    expect(bundle.assetManifest[0].url).toContain('p1.png');
+    expect(bundle.assets).toHaveLength(1);
+    expect(bundle.assets[0].url).toContain('p1.png');
   });
 });
