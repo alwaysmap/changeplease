@@ -4,6 +4,7 @@ import {
   PIN_MARKER_OPTIONS,
   POPUP_OFFSET,
   buildPinSvg,
+  createTapGuard,
   stripNoisyBasemapLayers,
 } from './map-visuals';
 
@@ -51,5 +52,31 @@ describe('map-visuals shared helpers', () => {
     expect(setLayoutProperty).toHaveBeenCalledWith('housenumber', 'visibility', 'none');
     expect(setLayoutProperty).toHaveBeenCalledWith('transit_rail', 'visibility', 'none');
     expect(setLayoutProperty).toHaveBeenCalledWith('road_oneway_arrow', 'visibility', 'none');
+  });
+
+  it('distinguishes clean taps and keyboard clicks from map drags', () => {
+    const guard = createTapGuard(8);
+
+    // Clean tap (movement within threshold) is allowed.
+    guard.onStart(100, 100);
+    guard.onMove(103, 104);
+    expect(guard.shouldIgnoreClick(1)).toBe(false);
+
+    // Drag beyond threshold suppresses the synthetic click.
+    guard.onStart(100, 100);
+    guard.onMove(115, 100);
+    expect(guard.shouldIgnoreClick(1)).toBe(true);
+
+    // Keyboard activation (detail === 0) is never blocked by a prior drag.
+    expect(guard.shouldIgnoreClick(0)).toBe(false);
+
+    // Map dragstart suppresses click even if pointermove was small.
+    guard.onStart(50, 50);
+    guard.onDragStart();
+    expect(guard.shouldIgnoreClick(1)).toBe(true);
+
+    // Subsequent clean tap resets the guard immediately.
+    guard.onStart(60, 60);
+    expect(guard.shouldIgnoreClick(1)).toBe(false);
   });
 });

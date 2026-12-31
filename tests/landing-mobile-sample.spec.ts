@@ -77,7 +77,17 @@ test.describe('Landing page mobile layout & live /example sample map', () => {
     await page.locator('.sample-map__open').click();
     await expect(page).toHaveURL(/\/example$/);
     await expect(page.locator('header.site h1 a')).toContainText('Riverbend Community Network');
-    await expect(page.locator('.cafe-card').first()).toBeVisible();
+    const firstCard = page.locator('.cafe-card').first();
+    await expect(firstCard).toBeVisible();
+
+    // Expanding a card and clicking Details must open a real /example/location/<slug> detail page (not 404)
+    await firstCard.locator('.cafe-card__trigger').click();
+    const detailsLink = firstCard.locator('.cafe-card__action--primary');
+    await expect(detailsLink).toHaveAttribute('href', /^\/example\/location\//);
+    const detailHref = await detailsLink.getAttribute('href');
+    const detailResp = await page.goto(detailHref!);
+    expect(detailResp?.status()).toBe(200);
+    await expect(page.locator('article.cafe-page')).toBeVisible();
   });
 
   test('tapping an embedded map pin does not reset or jump parent page vertical scroll', async ({
@@ -113,5 +123,42 @@ test.describe('Landing page mobile layout & live /example sample map', () => {
       Math.abs(scrollYAfter - targetScrollY),
       `Parent scrollY jumped from ${targetScrollY} to ${scrollYAfter} after tapping embedded pin`,
     ).toBeLessThanOrEqual(2);
+  });
+
+  test('embedded map popups toggle and close cleanly and touch-action prevents scroll hijacking', async ({
+    page,
+  }) => {
+    await page.goto('/example/embed?compact=1');
+
+    const mapEl = page.locator('#embed-map');
+    await expect(mapEl).toBeVisible();
+    const touchAction = await mapEl.evaluate((el) => getComputedStyle(el).touchAction);
+    expect(touchAction).toBe('none');
+
+    const pin = page.locator('.cafe-pin.embed-pin').last();
+    await expect(pin).toBeVisible({ timeout: 10_000 });
+
+    // Tapping a pin opens its popup; tapping the same pin again closes it.
+    await pin.click();
+    await expect(page.locator('.maplibregl-popup #embed-card')).toBeVisible();
+    await expect(pin).toHaveClass(/cafe-pin--active/);
+
+    await pin.click();
+    await expect(page.locator('.maplibregl-popup')).toHaveCount(0);
+    await expect(pin).not.toHaveClass(/cafe-pin--active/);
+
+    // Reopen and close via Escape.
+    await pin.click();
+    await expect(page.locator('.maplibregl-popup #embed-card')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.maplibregl-popup')).toHaveCount(0);
+    await expect(pin).not.toHaveClass(/cafe-pin--active/);
+
+    // Reopen and close via the X button.
+    await pin.click();
+    await expect(page.locator('.maplibregl-popup #embed-card')).toBeVisible();
+    await page.locator('.popup__close').click();
+    await expect(page.locator('.maplibregl-popup')).toHaveCount(0);
+    await expect(pin).not.toHaveClass(/cafe-pin--active/);
   });
 });
