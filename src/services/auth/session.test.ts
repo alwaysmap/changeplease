@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import {
+  SESSION_COOKIE_NAME,
+  createFixtureSessionToken,
+  createSessionCookieOptions,
+  getSessionFromRequest,
+  parseCookieHeader,
+  verifyFixtureSessionToken,
+} from './session';
+import type { SessionUser } from './rbac';
+
+const sampleUser: SessionUser = {
+  uid: 'uid-admin-1',
+  email: 'admin@denver.org',
+  displayName: 'Denver Admin',
+  provider: 'google',
+  role: 'tenant_admin',
+  tenantId: 'denver',
+};
+
+describe('Session cookie serialization and verification', () => {
+  it('signs and verifies a fixture session token round-trip', () => {
+    const token = createFixtureSessionToken(sampleUser, 'test-secret');
+    const verified = verifyFixtureSessionToken(token, 'test-secret');
+    expect(verified).toEqual(sampleUser);
+  });
+
+  it('rejects tampered tokens or wrong secrets', () => {
+    const token = createFixtureSessionToken(sampleUser, 'test-secret');
+    expect(verifyFixtureSessionToken(token, 'wrong-secret')).toBeNull();
+    expect(verifyFixtureSessionToken(`${token}tampered`, 'test-secret')).toBeNull();
+    expect(verifyFixtureSessionToken('not-a-valid-token', 'test-secret')).toBeNull();
+  });
+
+  it('parses Cookie headers cleanly', () => {
+    const cookies = parseCookieHeader(`foo=bar; ${SESSION_COOKIE_NAME}=abc.def; theme=light`);
+    expect(cookies[SESSION_COOKIE_NAME]).toBe('abc.def');
+    expect(cookies.foo).toBe('bar');
+    expect(parseCookieHeader(null)).toEqual({});
+  });
+
+  it('builds hardened HttpOnly session cookie options', () => {
+    const prodOpts = createSessionCookieOptions(true);
+    expect(prodOpts.httpOnly).toBe(true);
+    expect(prodOpts.sameSite).toBe('lax');
+    expect(prodOpts.secure).toBe(true);
+    expect(prodOpts.path).toBe('/');
+    expect(prodOpts.maxAge).toBeGreaterThan(0);
+
+    const devOpts = createSessionCookieOptions(false);
+    expect(devOpts.secure).toBe(false);
+  });
+
+  it('reads and verifies a session from an incoming Request in fixture mode', async () => {
+    const token = createFixtureSessionToken(sampleUser, 'dev-secret');
+    const req = new Request('http://localhost:4321/denver/admin', {
+      headers: { cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}` },
+    });
+    const user = await getSessionFromRequest(req, { fixtureMode: true, secret: 'dev-secret' });
+    expect(user).toEqual(sampleUser);
+
+    const anonReq = new Request('http://localhost:4321/denver/admin');
+    expect(
+      await getSessionFromRequest(anonReq, { fixtureMode: true, secret: 'dev-secret' }),
+    ).toBeNull();
+  });
+});
