@@ -79,12 +79,23 @@ import Base from '../layouts/Base.astro';
         <input type="email" name="contactEmail" required placeholder="you@yourgroup.org" />
       </label>
 
+      <div class="enroll-grid">
+        <label>
+          <span>City or Region (optional)</span>
+          <input type="text" name="region" placeholder="e.g., Austin, TX" />
+        </label>
+        <label>
+          <span>Website URL (optional)</span>
+          <input type="url" name="websiteUrl" placeholder="https://yourgroup.org" />
+        </label>
+      </div>
+
       <label>
         <span>Tell us about your community or business (optional)</span>
         <textarea
           name="note"
           rows="3"
-          placeholder="Who you serve, what city or region you're in, or any questions"
+          placeholder="Who you serve, your social impact mission, or any questions"
         ></textarea>
       </label>
 
@@ -117,6 +128,8 @@ import Base from '../layouts/Base.astro';
         slug: String(fd.get('slug') ?? ''),
         mode: String(fd.get('mode') ?? 'coalition'),
         contactEmail: String(fd.get('contactEmail') ?? ''),
+        region: String(fd.get('region') ?? ''),
+        websiteUrl: String(fd.get('websiteUrl') ?? ''),
         note: String(fd.get('note') ?? ''),
         listedPublicly: fd.get('listedPublicly') === 'on',
       }),
@@ -257,8 +270,21 @@ import Base from '../layouts/Base.astro';
     font-size: 0.82rem;
     color: var(--muted);
   }
+  .enroll-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.85rem;
+  }
+  .enroll-grid > label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
   .enroll-form input[type='text'],
   .enroll-form input[type='email'],
+  .enroll-form input[type='url'],
   .enroll-form textarea {
     font: inherit;
     font-weight: 400;

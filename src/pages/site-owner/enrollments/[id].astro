@@ -1,0 +1,403 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { getAdminStore } from '../../../services/admin';
+import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../../services/auth/session';
+
+for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
+  Astro.response.headers.set(k, v);
+}
+
+const enrollmentId = Astro.params.id ?? '';
+const user = await getSessionFromRequest(Astro.request);
+if (!user) {
+  return Astro.redirect(
+    `/denver/login?next=${encodeURIComponent(`/site-owner/enrollments/${enrollmentId}`)}`,
+  );
+}
+if (user.role !== 'super_admin') {
+  return new Response('Forbidden: Site Owner access is required.', {
+    status: 403,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', ...ADMIN_SECURITY_HEADERS },
+  });
+}
+
+const store = await getAdminStore();
+const [enrollment, allEnrollments] = await Promise.all([
+  store.getEnrollment(enrollmentId),
+  store.listEnrollments(),
+]);
+
+if (!enrollment) {
+  Astro.response.status = 404;
+}
+
+const currentIndex = enrollment
+  ? allEnrollments.findIndex((e) => e.id === enrollment.id)
+  : -1;
+const prevEnrollment = currentIndex > 0 ? allEnrollments[currentIndex - 1] : null;
+const nextEnrollment =
+  currentIndex >= 0 && currentIndex < allEnrollments.length - 1
+    ? allEnrollments[currentIndex + 1]
+    : null;
+
+const isIndividual = enrollment?.mode === 'single';
+const formattedDate = enrollment
+  ? new Date(enrollment.createdAt).toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })
+  : '';
+---
+
+<Base
+  title={
+    enrollment
+      ? `Review Enrollment: ${enrollment.displayName}`
+      : 'Enrollment Request Not Found'
+  }
+  description="Review full details of an enrollment request before approving or rejecting."
+>
+  <section class="review-shell">
+    <nav class="review-nav" aria-label="Enrollment review navigation">
+      <a href="/site-owner" class="back-link">&larr; Back to Site Owner Dashboard</a>
+      {enrollment && allEnrollments.length > 1 && (
+        <div class="queue-pager">
+          <span class="queue-pos">
+            Request {currentIndex + 1} of {allEnrollments.length}
+          </span>
+          {prevEnrollment && (
+            <a
+              class="btn-sm btn-outline"
+              href={`/site-owner/enrollments/${encodeURIComponent(prevEnrollment.id)}`}
+            >
+              Previous
+            </a>
+          )}
+          {nextEnrollment && (
+            <a
+              class="btn-sm btn-outline"
+              href={`/site-owner/enrollments/${encodeURIComponent(nextEnrollment.id)}`}
+            >
+              Next
+            </a>
+          )}
+        </div>
+      )}
+    </nav>
+
+    {!enrollment ? (
+      <div class="review-card">
+        <h1>Enrollment request not found</h1>
+        <p class="review-sub">
+          This enrollment request may have already been approved or rejected.
+        </p>
+        <p>
+          <a href="/site-owner" class="btn-primary">Return to Site Owner Dashboard</a>
+        </p>
+      </div>
+    ) : (
+      <article class="review-card" data-enrollment-id={enrollment.id}>
+        <header class="review-card__header">
+          <div class="review-badges">
+            <span
+              class:list={[
+                'type-badge',
+                isIndividual ? 'type-badge--single' : 'type-badge--coalition',
+              ]}
+            >
+              {isIndividual ? 'Individual Business' : 'Organization / Coalition'}
+            </span>
+            <span class="visibility-badge">
+              {enrollment.listedPublicly ? 'Public Home Page Listing' : 'Unlisted (Private Link)'}
+            </span>
+          </div>
+          <h1>{enrollment.displayName}</h1>
+          <p class="review-type-explainer">
+            {isIndividual
+              ? 'This applicant is requesting a standalone Individual Business directory (for one business and its locations). Approving creates a single-business map and assigns the contact below as its admin.'
+              : 'This applicant is requesting an Organization / Coalition directory (a parent group representing multiple local businesses). Approving creates a coalition map, enables business-owner join requests, and assigns the contact below as Organization Admin.'}
+          </p>
+        </header>
+
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Entity Type</dt>
+            <dd>{isIndividual ? 'Individual Business' : 'Organization / Coalition'}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Requested Web Address</dt>
+            <dd><code>/{enrollment.slug}</code></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Primary Contact (Admin)</dt>
+            <dd>
+              <a href={`mailto:${enrollment.contactEmail}`}>{enrollment.contactEmail}</a>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>City / Region</dt>
+            <dd>{enrollment.region || <span class="muted">Not provided</span>}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Website</dt>
+            <dd>
+              {enrollment.websiteUrl ? (
+                <a href={enrollment.websiteUrl} target="_blank" rel="noopener noreferrer">
+                  {enrollment.websiteUrl}
+                </a>
+              ) : (
+                <span class="muted">Not provided</span>
+              )}
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Public Directory Listing</dt>
+            <dd>
+              {enrollment.listedPublicly
+                ? 'Yes — show on the public home page'
+                : 'No — keep unlisted (accessible only via direct link)'}
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Submitted</dt>
+            <dd>{formattedDate}</dd>
+          </div>
+        </dl>
+
+        <section class="note-section" aria-labelledby="applicant-note-heading">
+          <h2 id="applicant-note-heading">About / Applicant Note</h2>
+          {enrollment.note ? (
+            <p class="applicant-note">{enrollment.note}</p>
+          ) : (
+            <p class="muted">The applicant did not include an additional note.</p>
+          )}
+        </section>
+
+        <footer class="decision-bar">
+          <button
+            type="button"
+            class="btn-primary"
+            data-enrollment-action="approve"
+            data-enrollment-id={enrollment.id}
+          >
+            Approve &amp; Create Directory
+          </button>
+          <button
+            type="button"
+            class="btn-danger"
+            data-enrollment-action="reject"
+            data-enrollment-id={enrollment.id}
+          >
+            Reject Request
+          </button>
+        </footer>
+        <p id="review-status" class="review-status" role="status" hidden></p>
+      </article>
+    )}
+  </section>
+</Base>
+
+<script>
+  const statusEl = document.getElementById('review-status');
+  document.querySelectorAll<HTMLButtonElement>('[data-enrollment-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.enrollmentAction;
+      const id = btn.dataset.enrollmentId;
+      document
+        .querySelectorAll<HTMLButtonElement>('[data-enrollment-action]')
+        .forEach((b) => (b.disabled = true));
+      const res = await fetch('/api/site-owner/enrollments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, id }),
+      });
+      if (res.ok) {
+        window.location.assign('/site-owner');
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (statusEl) {
+        statusEl.hidden = false;
+        statusEl.textContent = data.error ?? 'Could not complete action.';
+      }
+      document
+        .querySelectorAll<HTMLButtonElement>('[data-enrollment-action]')
+        .forEach((b) => (b.disabled = false));
+    });
+  });
+</script>
+
+<style>
+  .review-shell {
+    max-width: 780px;
+    margin: 1.5rem auto 3.5rem;
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+  .review-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .back-link {
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--accent, #2c5e3b);
+  }
+  .queue-pager {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .queue-pos {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .review-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+  }
+  .review-card__header h1 {
+    margin: 0.5rem 0 0.45rem;
+    font-size: 1.6rem;
+    line-height: 1.25;
+  }
+  .review-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .type-badge,
+  .visibility-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .type-badge--coalition {
+    background: #e7f3ec;
+    color: #1d4d2e;
+    border: 1px solid #b8dcc5;
+  }
+  .type-badge--single {
+    background: #eef2ff;
+    color: #2b3f8f;
+    border: 1px solid #c7d2fe;
+  }
+  .visibility-badge {
+    background: #f5f5f4;
+    color: #44403c;
+    border: 1px solid var(--border);
+  }
+  .review-type-explainer {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.94rem;
+    line-height: 1.5;
+  }
+  .review-sub {
+    margin: 0;
+    color: var(--muted);
+  }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem 1.25rem;
+    margin: 0;
+    padding: 1.1rem;
+    background: #fafaf9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .detail-item dt {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .detail-item dd {
+    margin: 0;
+    font-size: 0.95rem;
+    word-break: break-word;
+  }
+  .note-section h2 {
+    margin: 0 0 0.45rem;
+    font-size: 1rem;
+  }
+  .applicant-note {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    background: #fafaf9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    white-space: pre-wrap;
+    line-height: 1.55;
+  }
+  .muted {
+    color: var(--muted);
+    margin: 0;
+  }
+  .decision-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+  .btn-primary,
+  .btn-danger,
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.6rem 1.2rem;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border: none;
+  }
+  .btn-danger {
+    background: #fff;
+    color: #b42318;
+    border: 1px solid #f0b4ae;
+  }
+  .btn-outline {
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--border);
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.85rem;
+  }
+  .review-status {
+    margin: 0;
+    color: #b42318;
+    font-weight: 600;
+  }
+</style>
