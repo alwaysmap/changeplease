@@ -5,25 +5,25 @@ import { waitForMapReady, box, mapSize, noVerticalOverlap } from './helpers';
 // makes all transitions and smooth scrolls instant, so no arbitrary waits.
 
 test('header is visible on load', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('header.site')).toBeVisible();
 });
 
 test('filter controls are visible on load', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('.locator__controls')).toBeVisible();
 });
 
 test('map is visible on load', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('.locator__map')).toBeVisible();
 });
 
 test('header and controls do not vertically overlap', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const h = await box(page, 'header.site');
   const c = await box(page, '.locator__controls');
@@ -34,7 +34,7 @@ test('header and controls do not vertically overlap', async ({ page }) => {
 });
 
 test('controls and map do not vertically overlap', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const c = await box(page, '.locator__controls');
   const m = await box(page, '.locator__map');
@@ -45,14 +45,14 @@ test('controls and map do not vertically overlap', async ({ page }) => {
 });
 
 test('filter bar stays visible after scrolling the list', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.evaluate(() => window.scrollBy(0, 1000));
   await expect(page.locator('.locator__controls')).toBeVisible();
 });
 
 test('type filter trigger stays in viewport after scrolling', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.evaluate(() => window.scrollBy(0, 1000));
   const trigger = await box(page, '[data-type-filter-trigger]');
@@ -60,7 +60,7 @@ test('type filter trigger stays in viewport after scrolling', async ({ page }) =
 });
 
 test('map size does not change when adding a type filter pill', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = await mapSize(page);
   await page.locator('[data-type-filter-trigger]').click();
@@ -71,7 +71,7 @@ test('map size does not change when adding a type filter pill', async ({ page })
 });
 
 test('map size does not change when removing a type filter pill', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // Add a pill first.
   await page.locator('[data-type-filter-trigger]').click();
@@ -85,7 +85,7 @@ test('map size does not change when removing a type filter pill', async ({ page 
 });
 
 test('map size does not change when selecting a 3 mi radius', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = await mapSize(page);
   await page.locator('#radius-select').selectOption('3');
@@ -94,7 +94,7 @@ test('map size does not change when selecting a 3 mi radius', async ({ page }) =
 });
 
 test('map size does not change when expanding a card', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = await mapSize(page);
   await page.locator('.cafe-card__trigger').first().click();
@@ -114,7 +114,7 @@ test('map-wrap has the loading class in server-rendered HTML (no zoom flash)', a
 });
 
 test('map becomes visible after it has been framed', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const opacity = await page.evaluate(() => {
     const map = document.querySelector('.locator__map');
@@ -127,7 +127,7 @@ test('map becomes visible after it has been framed', async ({ page }) => {
 // scroll (mobile + tablet). Scrolling the card list must not move them.
 test('E9: header does not scroll away on mobile/tablet', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.endsWith('desktop'), 'desktop uses internal sidebar scroll, not page scroll');
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = (await box(page, 'header.site'))!.y;
   await page.evaluate(() => window.scrollBy(0, 1200));
@@ -136,7 +136,7 @@ test('E9: header does not scroll away on mobile/tablet', async ({ page }, testIn
 });
 
 test('filter bar does not move when the page scrolls', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = (await box(page, '.locator__controls'))!;
   await page.evaluate(() => window.scrollBy(0, 1500));
@@ -146,14 +146,14 @@ test('filter bar does not move when the page scrolls', async ({ page }) => {
 });
 
 test('filter bar is vertically short (< 48px tall)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const h = (await box(page, '.locator__controls'))!.height;
   expect(h).toBeLessThan(48);
 });
 
 test('type filter trigger is vertically centered in the bar', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const bar = (await box(page, '.locator__controls'))!;
   const trigger = (await box(page, '[data-type-filter-trigger]'))!;
@@ -168,7 +168,7 @@ test('type filter trigger is vertically centered in the bar', async ({ page }) =
 
 test('E9: filter bar does not scroll away on mobile/tablet', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.endsWith('desktop'), 'desktop uses internal sidebar scroll, not page scroll');
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = (await box(page, '.locator__controls'))!.y;
   await page.evaluate(() => window.scrollBy(0, 1200));
@@ -178,7 +178,7 @@ test('E9: filter bar does not scroll away on mobile/tablet', async ({ page }, te
 
 test('E9: map does not scroll away on mobile/tablet', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.endsWith('desktop'), 'desktop uses internal sidebar scroll, not page scroll');
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = (await box(page, '.locator__map'))!.y;
   await page.evaluate(() => window.scrollBy(0, 1200));
@@ -191,7 +191,7 @@ test('E9: map does not scroll away on mobile/tablet', async ({ page }, testInfo)
 // landmarks stay at the middle of the map; the wider canvas just shows
 // more area around them.
 test('map center stays put when viewport resizes without layout change', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // Wait for the map to reach idle (initial frameAllLocations + any auto-
   // locate flow completed). Without this, the "before" snapshot may capture
@@ -236,7 +236,7 @@ test('map center stays put when viewport resizes without layout change', async (
 });
 
 test('map width changes when the viewport width changes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const before = await mapSize(page);
   await page.setViewportSize({ width: 1000, height: 800 });

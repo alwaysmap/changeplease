@@ -89,7 +89,7 @@ for (const vp of viewports) {
       page.on('console', msg => {
         if (msg.text().startsWith('[render]')) console.log(`[${vp.name}]`, msg.text());
       });
-      await page.goto('/');
+      await page.goto('/denver');
       await waitForMapIdle(page);
       // Small dwell — webkit occasionally reports `idle` while dragpan
       // handlers are still being wired, which surfaces as a no-op first
