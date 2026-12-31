@@ -46,4 +46,18 @@ test.describe('Help Center & Collective visual diagram', () => {
     expect(text).not.toContain('multi-tenant');
     expect(text).not.toContain('url slug');
   });
+
+  test('homepage embeds a live example map, renders a sample printable QR flyer, and /login signs in as Site Owner', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('iframe[src*="/denver/embed"]')).toBeVisible();
+    await expect(page.locator('[data-sample-qr] svg')).toBeVisible();
+    await expect(page.locator('[data-sample-qr] a[href*="/flyer"]')).toBeVisible();
+
+    // Sign in from top-level /login as Site Owner -> lands directly on /site-owner
+    await page.goto('/login');
+    await page.getByRole('button', { name: /site owner/i }).click();
+    await expect(page).toHaveURL(/\/site-owner$/);
+  });
 });

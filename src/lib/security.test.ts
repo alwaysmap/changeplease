@@ -134,5 +134,26 @@ describe('Official user-input security checks', () => {
       });
       expect(() => assertSameOrigin(evilReq)).toThrow(/cross-origin|csrf/i);
     });
+    it('allows same-origin requests behind HTTPS reverse proxies (Cloud Run / Preview)', () => {
+      const proxiedReq = new Request('http://localhost:4321/api/auth/session', {
+        method: 'POST',
+        headers: {
+          origin: 'https://preview.example.run.app',
+          'x-forwarded-host': 'preview.example.run.app',
+          'x-forwarded-proto': 'https',
+        },
+      });
+      expect(() => assertSameOrigin(proxiedReq)).not.toThrow();
+
+      const spoofedProxiedReq = new Request('http://localhost:4321/api/auth/session', {
+        method: 'POST',
+        headers: {
+          origin: 'https://evil.example.com',
+          'x-forwarded-host': 'preview.example.run.app',
+          'x-forwarded-proto': 'https',
+        },
+      });
+      expect(() => assertSameOrigin(spoofedProxiedReq)).toThrow(/CSRF|cross-origin/i);
+    });
   });
 });
