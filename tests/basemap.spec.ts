@@ -200,7 +200,9 @@ test('detects missing geospatial data when tile requests fail', async ({ page })
   expect(status.distinctCanvasColors).toBeLessThanOrEqual(1);
 });
 
-test('embedded map renders geospatial basemap tiles and styled circular pins', async ({ page }) => {
+test('embedded map renders geospatial basemap tiles and matches main map visuals 1:1', async ({
+  page,
+}) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on('console', (msg) => {
@@ -210,17 +212,53 @@ test('embedded map renders geospatial basemap tiles and styled circular pins', a
 
   await page.goto('/denver/embed?compact=1');
 
-  const firstPin = page.locator('.embed-pin').first();
+  // Pins must use the exact same 48x60 teardrop SVG marker (.cafe-pin.embed-pin) as the main map.
+  const firstPin = page.locator('.cafe-pin.embed-pin').first();
   await expect(firstPin).toBeVisible({ timeout: 10_000 });
 
-  // Pins must be styled circles (~28x28), not unstyled browser-default button slivers.
   const pinBox = await firstPin.boundingBox();
-  expect(pinBox, 'Expected .embed-pin to have a bounding box').not.toBeNull();
-  expect(pinBox!.width, 'Expected .embed-pin width >= 24px').toBeGreaterThanOrEqual(24);
-  expect(pinBox!.height, 'Expected .embed-pin height >= 24px').toBeGreaterThanOrEqual(24);
+  expect(pinBox, 'Expected .cafe-pin.embed-pin to have a bounding box').not.toBeNull();
+  expect(Math.round(pinBox!.width), 'Expected teardrop pin width of 48px').toBe(48);
+  expect(Math.round(pinBox!.height), 'Expected teardrop pin height of 60px').toBe(60);
+
+  const pinSvg = firstPin.locator('svg.cafe-pin__svg');
+  await expect(pinSvg).toHaveAttribute('viewBox', '-2 -2 48 60');
+  expect(await pinSvg.locator('path').count()).toBeGreaterThanOrEqual(2);
+
+  // Zoom controls match the main map's top-right NavigationControl.
+  await expect(page.locator('.maplibregl-ctrl-zoom-in')).toBeVisible();
+  await expect(page.locator('.maplibregl-ctrl-zoom-out')).toBeVisible();
 
   const canvasLocator = page.locator('#embed-map canvas.maplibregl-canvas');
   await expect(canvasLocator).toBeVisible({ timeout: 10_000 });
+
+  // Wait for MapLibre style to finish loading and confirm noisy POI/housenumber/transit layers are stripped.
+  await page.waitForFunction(
+    () => {
+      const m = (window as unknown as {
+        __embedMap?: { isStyleLoaded(): boolean; loaded(): boolean };
+      }).__embedMap;
+      return Boolean(m && m.isStyleLoaded() && m.loaded());
+    },
+    null,
+    { timeout: 8_000 },
+  );
+
+  const visibleNoisyLayers = await page.evaluate(() => {
+    const m = (window as unknown as {
+      __embedMap?: {
+        getStyle(): { layers?: Array<{ id: string }> } | undefined;
+        getLayoutProperty(id: string, name: string): unknown;
+      };
+    }).__embedMap;
+    if (!m) return ['__embedMap missing'];
+    const noisy = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
+    return (m.getStyle()?.layers ?? [])
+      .filter((l) => noisy.some((re) => re.test(l.id)))
+      .filter((l) => m.getLayoutProperty(l.id, 'visibility') !== 'none')
+      .map((l) => l.id);
+  });
+  expect(visibleNoisyLayers, 'Noisy basemap layers should be hidden just like Locator').toEqual([]);
 
   // Poll until the WebGL basemap canvas paints real geospatial tiles (>= 4 quantized colors).
   await expect
@@ -230,7 +268,7 @@ test('embedded map renders geospatial basemap tiles and styled circular pins', a
           style: [
             '.maplibregl-marker,',
             '.maplibregl-control-container,',
-            '.embed-card {',
+            '.maplibregl-popup {',
             '  visibility: hidden !important;',
             '}',
           ].join('\n'),
@@ -268,6 +306,15 @@ test('embedded map renders geospatial basemap tiles and styled circular pins', a
       },
     )
     .toBeGreaterThanOrEqual(4);
+
+  // Clicking a pin activates it and opens the same MapLibre .popup as the main map.
+  await firstPin.click();
+  await expect(firstPin).toHaveClass(/cafe-pin--active/);
+  const popup = page.locator('.maplibregl-popup #embed-card.popup');
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('.popup__name')).toBeVisible();
+  await expect(popup.locator('.popup__addr')).toBeVisible();
+  await expect(popup.locator('.popup__close')).toBeVisible();
 
   expect(pageErrors, `Unexpected page errors: ${pageErrors.join('; ')}`).toEqual([]);
   expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
