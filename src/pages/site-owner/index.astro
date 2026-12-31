@@ -9,7 +9,7 @@ for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
 
 const user = await getSessionFromRequest(Astro.request);
 if (!user) {
-  return Astro.redirect('/denver/login?next=%2Fsite-owner');
+  return Astro.redirect('/login');
 }
 if (user.role !== 'super_admin') {
   return new Response('Forbidden: Site Owner access is required.', {
@@ -19,9 +19,10 @@ if (user.role !== 'super_admin') {
 }
 
 const store = await getAdminStore();
-const [tenants, enrollments] = await Promise.all([
+const [tenants, enrollments, siteOwners] = await Promise.all([
   store.listTenants(),
   store.listEnrollments(),
+  store.listSiteOwners(),
 ]);
 ---
 
@@ -144,13 +145,108 @@ const [tenants, enrollments] = await Promise.all([
         </tbody>
       </table>
     </section>
+    <section class="owner-panel" aria-labelledby="site-owners-heading">
+      <h2 id="site-owners-heading">Site Owners ({siteOwners.length})</h2>
+      <p class="owner-sub">
+        Add backup Site Owners so there is never a single point of failure. The final remaining
+        Site Owner cannot be removed.
+      </p>
+      <form id="add-site-owner-form" class="owner-inline-form">
+        <input
+          type="email"
+          name="email"
+          required
+          placeholder="co-owner@example.org"
+          aria-label="New Site Owner email"
+        />
+        <input
+          type="text"
+          name="displayName"
+          placeholder="Display name (optional)"
+          aria-label="New Site Owner display name"
+        />
+        <button type="submit" class="btn-sm btn-primary">Add Site Owner</button>
+      </form>
+      <p id="site-owner-status" class="owner-sub" role="status" hidden></p>
+      <table id="site-owners-table" class="owner-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {siteOwners.map((owner) => (
+            <tr data-site-owner-id={owner.id}>
+              <td>{owner.displayName}</td>
+              <td>{owner.email}</td>
+              <td class="row-actions">
+                <button
+                  type="button"
+                  class="btn-sm btn-danger"
+                  data-remove-site-owner={owner.id}
+                  disabled={siteOwners.length <= 1}
+                >
+                  Remove
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   </section>
 </Base>
 
 <script>
+  const statusEl = document.getElementById('site-owner-status');
+  function showStatus(msg: string) {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    statusEl.hidden = false;
+  }
+
   document.getElementById('owner-sign-out')?.addEventListener('click', async () => {
     await fetch('/api/auth/session', { method: 'DELETE' });
-    window.location.assign('/denver/login');
+    window.location.assign('/login');
+  });
+
+  document.getElementById('add-site-owner-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    const fd = new FormData(form);
+    const res = await fetch('/api/site-owner/owners', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: String(fd.get('email') ?? ''),
+        displayName: String(fd.get('displayName') ?? ''),
+      }),
+    });
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      showStatus(data.error ?? 'Could not add Site Owner.');
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-remove-site-owner]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.removeSiteOwner;
+      const res = await fetch('/api/site-owner/owners', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        window.location.reload();
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        showStatus(data.error ?? 'Could not remove Site Owner.');
+      }
+    });
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-delete-tenant]').forEach((btn) => {
