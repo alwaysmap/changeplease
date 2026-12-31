@@ -176,7 +176,22 @@ export interface RequestOrganizationJoinInput {
   note?: string;
 }
 
+export interface SiteOwner {
+  id: string;
+  email: string;
+  displayName: string;
+  addedAt: string;
+}
+
+export interface AddSiteOwnerInput {
+  email: string;
+  displayName?: string;
+}
+
 export interface AdminStore {
+  listSiteOwners(): Promise<SiteOwner[]>;
+  addSiteOwner(input: AddSiteOwnerInput): Promise<SiteOwner>;
+  removeSiteOwner(id: string): Promise<boolean>;
   listTenants(opts?: { onlyPublic?: boolean }): Promise<Tenant[]>;
   deleteTenant(tenantId: string): Promise<boolean>;
   requestEnrollment(input: RequestEnrollmentInput): Promise<EnrollmentRequest>;
@@ -268,6 +283,17 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
   const buckets = new Map<string, TenantBucket>();
   const enrollments = new Map<string, EnrollmentRequest>();
   const joinRequests = new Map<string, OrganizationJoinRequest>();
+  const siteOwners = new Map<string, SiteOwner>([
+    [
+      'site-owner-primary',
+      {
+        id: 'site-owner-primary',
+        email: 'owner@socialimpactdirectories.org',
+        displayName: 'Primary Site Owner',
+        addedAt: new Date().toISOString(),
+      },
+    ],
+  ]);
   const getEnv = () => options.env ?? process.env;
 
   function ensureBucket(rawTenantId: string): TenantBucket {
@@ -302,6 +328,39 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
   }
 
   return {
+    async listSiteOwners(): Promise<SiteOwner[]> {
+      return [...siteOwners.values()];
+    },
+
+    async addSiteOwner(input: AddSiteOwnerInput): Promise<SiteOwner> {
+      assertWritable(getEnv());
+      const email = input.email.trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        throw new Error('A valid Site Owner email is required.');
+      }
+      for (const existing of siteOwners.values()) {
+        if (existing.email === email) return existing;
+      }
+      const id = `site-owner-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const owner: SiteOwner = {
+        id,
+        email,
+        displayName: input.displayName?.trim() || email,
+        addedAt: new Date().toISOString(),
+      };
+      siteOwners.set(id, owner);
+      return owner;
+    },
+
+    async removeSiteOwner(id: string): Promise<boolean> {
+      assertWritable(getEnv());
+      if (!siteOwners.has(id)) return false;
+      if (siteOwners.size <= 1) {
+        throw new Error('Cannot remove the last remaining Site Owner.');
+      }
+      return siteOwners.delete(id);
+    },
+
     async listTenants(opts?: { onlyPublic?: boolean }): Promise<Tenant[]> {
       const all = [...buckets.values()].map((b) => b.tenant);
       return opts?.onlyPublic ? all.filter((t) => t.listedPublicly) : all;
@@ -796,7 +855,19 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
 
     async removeMember(tenantId: string, id: string): Promise<boolean> {
       assertWritable(getEnv());
-      return ensureBucket(tenantId).members.delete(id);
+      const bucket = ensureBucket(tenantId);
+      const target = bucket.members.get(id);
+      if (!target) return false;
+      if (target.role === 'tenant_admin') {
+        let adminCount = 0;
+        for (const m of bucket.members.values()) {
+          if (m.role === 'tenant_admin') adminCount += 1;
+        }
+        if (adminCount <= 1) {
+          throw new Error('Cannot remove the last remaining directory admin.');
+        }
+      }
+      return bucket.members.delete(id);
     },
 
     async listCampaigns(tenantId: string, locationId?: string): Promise<Campaign[]> {

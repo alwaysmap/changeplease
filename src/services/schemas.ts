@@ -42,6 +42,7 @@ export const LocationSchema = z
     lastModified: z.string().nullable(),
     status: LocationStatusSchema,
     ownerUid: z.string().nullable().default(null),
+    ownerUids: z.array(z.string()).optional(),
     pendingDraft: z.record(z.string(), z.unknown()).nullable().default(null),
   })
   .refine((doc) => (doc.lat === null) === (doc.lng === null), {

@@ -42,10 +42,16 @@ describe('Full reversible CRUD for coalition members, business owners, and track
     });
     expect(updated.locationIds).toEqual(['loc-1', 'loc-2']);
 
-    // Undo / remove both members cleanly
+    // Undo / remove business owner and one admin while keeping a backup admin (last-admin guard)
+    const backupAdmin = await store.upsertMember('denver', {
+      email: 'backup@denver.org',
+      displayName: 'Backup Admin',
+      role: 'tenant_admin',
+      locationIds: [],
+    });
     expect(await store.removeMember('denver', ownerMember.id)).toBe(true);
     expect(await store.removeMember('denver', adminMember.id)).toBe(true);
-    expect(await store.listMembers('denver')).toEqual([]);
+    expect((await store.listMembers('denver')).map((m) => m.id)).toEqual([backupAdmin.id]);
     // Boulder untouched
     expect(await store.listMembers('boulder')).toHaveLength(1);
   });
