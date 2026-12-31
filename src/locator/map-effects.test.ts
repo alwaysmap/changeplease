@@ -81,6 +81,18 @@ describe('frameRadius', () => {
     const rawDeg = 1609 / 111320;
     expect(bounds.ne[1]).toBeGreaterThan(rawDeg);
   });
+
+  it('uses symmetric bounded padding on compact mobile maps so fitBounds does not shift center', () => {
+    const map = fakeMap();
+    map.getContainer = () => ({ clientWidth: 375, clientHeight: 180 });
+    frameRadius(map, fakeLib, { lat: 39.7392, lng: -104.9903 }, 3, 1609);
+    const opts = map.fitBounds.mock.calls[0][1] as {
+      padding: { top: number; bottom: number; left: number; right: number };
+    };
+    expect(opts.padding.top).toBe(opts.padding.bottom);
+    expect(opts.padding.left).toBe(opts.padding.right);
+    expect(opts.padding.top + opts.padding.bottom).toBeLessThanOrEqual(72);
+  });
 });
 
 describe('frameAll', () => {
@@ -115,6 +127,18 @@ describe('frameAll', () => {
     frameAll(map, fakeLib, [{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }], false);
     const opts = map.fitBounds.mock.calls[0][1];
     expect(opts.duration).toBe(0);
+  });
+
+  it('uses symmetric bounded padding on compact mobile maps', () => {
+    const map = fakeMap();
+    map.getContainer = () => ({ clientWidth: 375, clientHeight: 165 });
+    frameAll(map, fakeLib, [{ lat: 39.73, lng: -104.99 }, { lat: 39.76, lng: -104.97 }], false);
+    const opts = map.fitBounds.mock.calls[0][1] as {
+      padding: { top: number; bottom: number; left: number; right: number };
+    };
+    expect(opts.padding.top).toBe(opts.padding.bottom);
+    expect(opts.padding.left).toBe(opts.padding.right);
+    expect(opts.padding.top + opts.padding.bottom).toBeLessThanOrEqual(66);
   });
 });
 
