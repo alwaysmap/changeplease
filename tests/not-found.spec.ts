@@ -6,7 +6,7 @@ test.describe('404 Not Found & plain-language landing copy', () => {
   }) => {
     const resp = await page.goto('/this/does/not/exist');
     expect(resp?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/not found|couldn't find/i);
+    await expect(page.locator('main h1')).toContainText(/not found|couldn't find/i);
     await expect(page.locator('header.site nav a[href="/"]')).toBeVisible();
     await expect(page.locator('main a[href="/"]')).toBeVisible();
     await expect(page.locator('main a[href="/enroll"]')).toBeVisible();
@@ -16,7 +16,7 @@ test.describe('404 Not Found & plain-language landing copy', () => {
     const resp = await page.goto('/totally-unknown-org-xyz');
     expect(resp?.status()).toBe(404);
     await expect(page.locator('#map')).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/not found|couldn't find/i);
+    await expect(page.locator('main h1')).toContainText(/not found|couldn't find/i);
     await expect(page.locator('main a[href="/"]')).toBeVisible();
   });
 
