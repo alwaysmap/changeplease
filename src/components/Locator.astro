@@ -6,12 +6,21 @@ import TypeFilter from './TypeFilter.astro';
 interface Props {
   locations: Location[];
   types: LocationType[];
+  tenantSlug?: string;
   defaultLat?: number;
   defaultLng?: number;
   defaultZoom?: number;
 }
 
-const { locations, types, defaultLat = 39.7392, defaultLng = -104.9903, defaultZoom = 11 } = Astro.props;
+const {
+  locations,
+  types,
+  tenantSlug,
+  defaultLat = 39.7392,
+  defaultLng = -104.9903,
+  defaultZoom = 11,
+} = Astro.props;
+const locationBase = tenantSlug ? `/${encodeURIComponent(tenantSlug)}/location` : '/location';
 
 // Server-side payload for the client. Only the fields the locator needs.
 // Approved + Soon both appear on the map. Hidden locations keep their detail
@@ -114,6 +123,7 @@ for (const l of approved) {
       data-default-lat={defaultLat}
       data-default-lng={defaultLng}
       data-default-zoom={defaultZoom}
+      data-location-base={locationBase}
     >
       {/* Visible only while .map-wrap--loading is set (see the script: we
           wait for geolocation before revealing the map on return visits to
@@ -220,7 +230,7 @@ for (const l of approved) {
                       target="_blank"
                       rel="noopener"
                     >Directions</a>
-                    <a class="cafe-card__action cafe-card__action--primary" href={`/location/${c.slug}`}>Details →</a>
+                    <a class="cafe-card__action cafe-card__action--primary" href={`${locationBase}/${encodeURIComponent(c.slug)}`}>Details →</a>
                   </div>
                 </div>
               </li>
@@ -554,6 +564,7 @@ for (const l of approved) {
   }
 
   // ---- Marker bookkeeping ----
+  const locationBase = mapEl.dataset.locationBase || '/location';
   type MarkerEntry = { location: LocatorLocation; marker: maplibregl.Marker; popup: maplibregl.Popup; pinEl: HTMLElement };
   const entries: MarkerEntry[] = locations.map((c) => {
     const popup = new maplibregl.Popup({
@@ -570,7 +581,7 @@ for (const l of approved) {
       maxWidth: '260px',
     }).setHTML(
       `<div class="popup">` +
-        `<a class="popup__name" href="/location/${encodeURIComponent(c.slug)}">` +
+        `<a class="popup__name" href="${locationBase}/${encodeURIComponent(c.slug)}">` +
           (c.featured ? '<span class="featured-star" aria-label="Featured">\u2605</span> ' : '') +
           `${escapeHtml(c.name)}` +
         `</a>` +
