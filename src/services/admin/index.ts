@@ -214,7 +214,10 @@ export async function getAdminStore(): Promise<AdminStore> {
       });
 
       return store;
-    })();
+    })().catch((err) => {
+      storePromise = null;
+      throw err;
+    });
   }
   return storePromise;
 }

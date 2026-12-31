@@ -15,7 +15,7 @@ export const GET: APIRoute = async ({ params }) => {
     return new Response('Not found', { status: 404 });
   }
 
-  return new Response(new Uint8Array(obj.bytes), {
+  return new Response(obj.bytes as BodyInit, {
     status: 200,
     headers: {
       'Content-Type': obj.mimeType,
