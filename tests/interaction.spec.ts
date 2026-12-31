@@ -387,8 +387,7 @@ test('anchor toggle switches caption between you and map center', async ({ page,
 //   the user sees their location pinned in context.
 // - Toggling anchor → map center leaves the viewport untouched; only
 //   the distance sort recomputes.
-test('anchor toggle → you reframes the map; → map center leaves it put', async ({ page, context }, testInfo) => {
-  testInfo.setTimeout(8_000);
+test('anchor toggle → you reframes the map; → map center leaves it put', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 39.75, longitude: -104.99 });
   await page.goto('/');

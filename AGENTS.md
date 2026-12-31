@@ -17,6 +17,8 @@ Every feature (`feat:`) or bugfix (`fix:`) touching `src/` MUST follow two commi
 
 `.githooks/pre-push` and GitHub Actions (`scripts/check-tdd-history.mjs`) will fail fast if any `feat:`/`fix:` commit touching `src/` is not preceded by a `test(red):` commit.
 
+- **Hard rule — Green CI before stacking**: Any GitHub Actions failure on an open PR or branch MUST be diagnosed, understood, and fixed until CI passes before pushing additional code or opening downstream PRs.
+
 ## 3. Mobile UI, Determinism & Regression Protection
 - **No timing-based tests (strictly prohibited):** Never use `waitForTimeout`, `sleep`, `setTimeout`, or timing-dependent assertions in tests. Assert strictly on deterministic state via pure TypeScript unit tests (preferred) or the presence/visibility/geometry of verifiable on-screen components.
 - Never weaken or skip mobile Playwright specs (`tests/mobile-stable.spec.ts`, `tests/touch-drag*.spec.ts`, `tests/layout.spec.ts`, `tests/map-and-mobile-controls.spec.ts`).
