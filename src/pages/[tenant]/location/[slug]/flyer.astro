@@ -1,0 +1,165 @@
+---
+import { buildCampaignUrl, generateQrSvg } from '../../../../lib/qr';
+import { isValidTenantSlug } from '../../../../lib/tenant-slugs';
+import { dataSource } from '../../../../services';
+import { getAdminStore } from '../../../../services/admin';
+import { isFixtureAuthMode } from '../../../../services/auth/session';
+
+const tenantParam = Astro.params.tenant ?? '';
+const slug = Astro.params.slug ?? '';
+if (!isValidTenantSlug(tenantParam)) {
+  return new Response('Tenant not found', { status: 404 });
+}
+
+const store = isFixtureAuthMode() ? await getAdminStore() : null;
+const locations = store
+  ? await store.listLocations(tenantParam)
+  : await dataSource.fetchLocations(tenantParam);
+const location = locations.find((l) => l.slug === slug);
+if (!location) {
+  return new Response('Location not found', { status: 404 });
+}
+
+const campaignCode = Astro.url.searchParams.get('c')?.trim() || undefined;
+const campaign = campaignCode && store ? await store.findCampaignByCode(tenantParam, campaignCode) : null;
+const targetUrl = buildCampaignUrl(Astro.url.origin, tenantParam, location.slug, campaignCode);
+const qrSvg = await generateQrSvg(targetUrl);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{location.name} — Printable Counter Flyer</title>
+    <style>
+      :root {
+        --ink: #1c1c1c;
+        --muted: #525252;
+        --accent: #2c5e3b;
+        --border: #d8d4c8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, sans-serif;
+        color: var(--ink);
+        background: #f5f3ee;
+        padding: 1.5rem;
+      }
+      .flyer-toolbar {
+        max-width: 640px;
+        margin: 0 auto 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .btn {
+        min-height: 44px;
+        padding: 0.55rem 1rem;
+        border-radius: 8px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--ink);
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .btn--primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: transparent;
+      }
+      .flyer-sheet {
+        max-width: 640px;
+        margin: 0 auto;
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 2.5rem 2rem;
+        text-align: center;
+      }
+      .flyer-eyebrow {
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--accent);
+        margin: 0 0 0.5rem;
+      }
+      .flyer-sheet h1 {
+        margin: 0 0 0.75rem;
+        font-size: 2rem;
+      }
+      .flyer-mission {
+        margin: 0 auto 1.5rem;
+        max-width: 46ch;
+        font-size: 1.05rem;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      .flyer-qr {
+        display: inline-block;
+        padding: 1rem;
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        background: #fff;
+      }
+      .flyer-qr :global(svg) {
+        display: block;
+        width: 240px;
+        height: 240px;
+      }
+      .flyer-cta {
+        margin: 1.25rem 0 0.25rem;
+        font-weight: 700;
+        font-size: 1.1rem;
+      }
+      .flyer-url {
+        margin: 0 0 1.5rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+        word-break: break-all;
+      }
+      .flyer-footer {
+        border-top: 1px solid var(--border);
+        padding-top: 1rem;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .flyer-toolbar { display: none; }
+        .flyer-sheet { border: none; border-radius: 0; max-width: none; padding: 1in 0.75in; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="flyer-toolbar">
+      <a class="btn" href={`/${encodeURIComponent(tenantParam)}/location/${encodeURIComponent(location.slug)}`}>
+        ← Back to business page
+      </a>
+      <button type="button" class="btn btn--primary" onclick="window.print()">Print flyer</button>
+    </div>
+
+    <main class="flyer-sheet">
+      <p class="flyer-eyebrow">
+        {campaign ? `${campaign.name} · ` : ''}Social Impact Business
+      </p>
+      <h1>{location.name}</h1>
+      <p class="flyer-mission">{location.mission}</p>
+
+      <div class="flyer-qr" aria-label={`QR code linking to ${location.name}`} set:html={qrSvg} />
+
+      <p class="flyer-cta">Scan to learn about our mission</p>
+      <p class="flyer-url">{targetUrl}</p>
+
+      <footer class="flyer-footer">
+        Discover more local social impact businesses in our community directory.
+      </footer>
+    </main>
+  </body>
+</html>

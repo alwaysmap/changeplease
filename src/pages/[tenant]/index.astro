@@ -2,6 +2,8 @@
 import Base from '../../layouts/Base.astro';
 import Locator from '../../components/Locator.astro';
 import { dataSource } from '../../services';
+import { getAdminStore } from '../../services/admin';
+import { isFixtureAuthMode } from '../../services/auth/session';
 import { isValidTenantSlug } from '../../lib/tenant-slugs';
 
 const tenantParam = Astro.params.tenant ?? '';
@@ -9,10 +11,15 @@ if (!isValidTenantSlug(tenantParam)) {
   return new Response('Tenant not found', { status: 404 });
 }
 
-const [locations, types] = await Promise.all([
-  dataSource.fetchLocations(tenantParam),
-  dataSource.fetchTypes(tenantParam),
-]);
+const [locations, types] = isFixtureAuthMode()
+  ? await (async () => {
+      const store = await getAdminStore();
+      return Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)]);
+    })()
+  : await Promise.all([
+      dataSource.fetchLocations(tenantParam),
+      dataSource.fetchTypes(tenantParam),
+    ]);
 ---
 <Base
   title="Social Impact Businesses"

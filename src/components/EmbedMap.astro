@@ -1,0 +1,281 @@
+---
+// Chrome-free embeddable map component shared by:
+//   - /<tenant>/embed (all approved businesses for that tenant)
+//   - /<tenant>/<businessSlug>/embed (single business pinned & centered)
+//
+// Clicking a map pin opens a compact detail card inside the embed with a
+// "View full page ->" link opening `/<tenant>/location/<slug>` in a new tab.
+
+import type { Location, LocationType } from '../services/types';
+import { resolveTypeStyle } from '../lib/type-styles';
+
+interface Props {
+  tenantId: string;
+  locations: Location[];
+  types: LocationType[];
+  singleMode?: boolean;
+  compact?: boolean;
+  initialCenter?: { lat: number; lng: number } | null;
+  initialZoom?: number | null;
+}
+
+const {
+  tenantId,
+  locations,
+  types,
+  singleMode = false,
+  compact = false,
+  initialCenter = null,
+  initialZoom = null,
+} = Astro.props;
+
+const mappable = locations.filter(
+  (l): l is Location & { lat: number; lng: number } =>
+    l.status === 'Approved' && l.lat !== null && l.lng !== null,
+);
+
+const items = mappable.map((l) => {
+  const style = resolveTypeStyle(l.type, types);
+  return {
+    id: l.id,
+    name: l.name,
+    slug: l.slug,
+    city: l.city,
+    state: l.state,
+    lat: l.lat,
+    lng: l.lng,
+    mission: l.mission,
+    typeLabel: style.label,
+    typeColor: style.color,
+    url: `/${encodeURIComponent(tenantId)}/location/${encodeURIComponent(l.slug)}`,
+  };
+});
+
+const defaultLat = initialCenter?.lat ?? items[0]?.lat ?? 39.7392;
+const defaultLng = initialCenter?.lng ?? items[0]?.lng ?? -104.9903;
+const defaultZoom = initialZoom ?? (singleMode ? 14 : 11);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embedded Map — {tenantId}</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #f0ede6;
+        color: #1c1c1c;
+      }
+      .embed-root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+      .embed-map {
+        width: 100%;
+        height: 100%;
+      }
+      .embed-pin {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 2px solid #fff;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        cursor: pointer;
+        padding: 0;
+      }
+      .embed-card {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        max-width: 360px;
+        background: #fff;
+        border: 1px solid #d8d4c8;
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+        z-index: 10;
+      }
+      .embed-root--compact .embed-card {
+        padding: 0.65rem 0.8rem;
+        font-size: 0.9rem;
+      }
+      .embed-card__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.5rem;
+      }
+      .embed-card__title {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .embed-card__close {
+        border: none;
+        background: transparent;
+        font-size: 1.25rem;
+        line-height: 1;
+        cursor: pointer;
+        color: #525252;
+        padding: 0.15rem 0.35rem;
+      }
+      .embed-card__badge {
+        display: inline-block;
+        margin: 0.3rem 0 0.45rem;
+        padding: 0.15rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #fff;
+      }
+      .embed-card__mission {
+        margin: 0 0 0.65rem;
+        font-size: 0.88rem;
+        color: #444;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .embed-card__link {
+        font-weight: 600;
+        color: #2c5e3b;
+        text-decoration: none;
+      }
+      .embed-card__link:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <div
+      class:list={['embed-root', compact && 'embed-root--compact']}
+      data-items={JSON.stringify(items)}
+      data-default-lat={defaultLat}
+      data-default-lng={defaultLng}
+      data-default-zoom={defaultZoom}
+      data-single-mode={singleMode ? '1' : '0'}
+    >
+      <div id="embed-map" class="embed-map" role="region" aria-label="Embedded business map"></div>
+
+      <aside id="embed-card" class="embed-card" hidden>
+        <div class="embed-card__head">
+          <h2 id="embed-card-title" class="embed-card__title"></h2>
+          <button
+            type="button"
+            id="embed-card-close"
+            class="embed-card__close"
+            aria-label="Close business details"
+          >
+            ×
+          </button>
+        </div>
+        <span id="embed-card-badge" class="embed-card__badge"></span>
+        <p id="embed-card-mission" class="embed-card__mission"></p>
+        <a
+          id="embed-card-link"
+          class="embed-card__link"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View full page →
+        </a>
+      </aside>
+    </div>
+
+    <script>
+      import * as maplibregl from 'maplibre-gl';
+      import 'maplibre-gl/dist/maplibre-gl.css';
+
+      interface EmbedItem {
+        id: string;
+        name: string;
+        slug: string;
+        city: string;
+        state: string;
+        lat: number;
+        lng: number;
+        mission: string;
+        typeLabel: string;
+        typeColor: string;
+        url: string;
+      }
+
+      const root = document.querySelector<HTMLElement>('.embed-root');
+      const mapEl = document.getElementById('embed-map');
+      const cardEl = document.getElementById('embed-card');
+      const titleEl = document.getElementById('embed-card-title');
+      const badgeEl = document.getElementById('embed-card-badge');
+      const missionEl = document.getElementById('embed-card-mission');
+      const linkEl = document.getElementById('embed-card-link') as HTMLAnchorElement | null;
+      const closeBtn = document.getElementById('embed-card-close');
+
+      const items: EmbedItem[] = JSON.parse(root?.dataset.items ?? '[]');
+      const defaultLat = Number(root?.dataset.defaultLat ?? 39.7392);
+      const defaultLng = Number(root?.dataset.defaultLng ?? -104.9903);
+      const defaultZoom = Number(root?.dataset.defaultZoom ?? 11);
+      const singleMode = root?.dataset.singleMode === '1';
+
+      function showCard(item: EmbedItem) {
+        if (!cardEl || !titleEl || !badgeEl || !missionEl || !linkEl) return;
+        titleEl.textContent = item.name;
+        badgeEl.textContent = item.typeLabel;
+        badgeEl.style.backgroundColor = item.typeColor;
+        missionEl.textContent = item.mission;
+        linkEl.href = item.url;
+        cardEl.hidden = false;
+      }
+
+      closeBtn?.addEventListener('click', () => {
+        if (cardEl) cardEl.hidden = true;
+      });
+
+      if (mapEl) {
+        const TILE_ORIGIN = 'https://tiles.openfreemap.org';
+        const devTileTransform: maplibregl.RequestTransformFunction | undefined = import.meta.env.DEV
+          ? (url) =>
+              url.startsWith(TILE_ORIGIN)
+                ? { url: `${location.origin}/__tiles${url.slice(TILE_ORIGIN.length)}` }
+                : { url }
+          : undefined;
+
+        const map = new maplibregl.Map({
+          container: mapEl,
+          style: `${TILE_ORIGIN}/styles/positron`,
+          transformRequest: devTileTransform,
+          center: [defaultLng, defaultLat],
+          zoom: defaultZoom,
+          attributionControl: { compact: true },
+        });
+
+        for (const item of items) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'embed-pin';
+          btn.style.backgroundColor = item.typeColor;
+          btn.setAttribute('aria-label', item.name);
+          btn.addEventListener('click', () => {
+            showCard(item);
+            map.flyTo({ center: [item.lng, item.lat], zoom: Math.max(map.getZoom(), 13) });
+          });
+          new maplibregl.Marker({ element: btn }).setLngLat([item.lng, item.lat]).addTo(map);
+        }
+
+        if (singleMode && items[0]) {
+          showCard(items[0]);
+        } else if (items.length > 1) {
+          const bounds = new maplibregl.LngLatBounds();
+          for (const item of items) bounds.extend([item.lng, item.lat]);
+          map.fitBounds(bounds, { padding: 40, maxZoom: 14, duration: 0 });
+        }
+      }
+    </script>
+  </body>
+</html>
