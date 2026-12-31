@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 test('no card is expanded on load', async ({ page }) => {
