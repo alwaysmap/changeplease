@@ -21,9 +21,10 @@ const METERS_PER_DEG = 111320;
  *  Use when you need to build a geographic circle or bounding box from a
  *  radius in meters. */
 export function metersToLatLngDelta(meters: number, lat: number): { dLat: number; dLng: number } {
+  const cosLat = Math.max(1e-6, Math.abs(Math.cos(toRad(lat))));
   return {
     dLat: meters / METERS_PER_DEG,
-    dLng: meters / (METERS_PER_DEG * Math.cos(toRad(lat))),
+    dLng: meters / (METERS_PER_DEG * cosLat),
   };
 }
 
@@ -45,7 +46,7 @@ export function haversineMeters(a: LatLng, b: LatLng): number {
   const aa =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(aa));
+  return 2 * R * Math.asin(Math.sqrt(Math.min(1, aa)));
 }
 
 /** Pick imperial vs metric based on the browser's locale. */
@@ -55,10 +56,21 @@ function usesImperial(locale: string): boolean {
   return /^en-US/.test(locale);
 }
 
+const numberFormatCache = new Map<string, Intl.NumberFormat>();
+
+function getNumberFormat(locale: string, digits: number): Intl.NumberFormat {
+  const key = `${locale}:${digits}`;
+  let nf = numberFormatCache.get(key);
+  if (!nf) {
+    nf = new Intl.NumberFormat(locale, { maximumFractionDigits: digits });
+    numberFormatCache.set(key, nf);
+  }
+  return nf;
+}
+
 /** Render a meter distance as the nearest sensible "X mi" / "X km" / etc. */
 export function formatDistance(meters: number, locale: string = navigator.language || 'en-US'): string {
-  const fmt = (n: number, digits: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(n);
+  const fmt = (n: number, digits: number) => getNumberFormat(locale, digits).format(n);
 
   if (usesImperial(locale)) {
     const miles = meters / METERS_PER_MILE;
