@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 // All tests use the dense fixture (50 locations across 4 types — coffee-shop,
