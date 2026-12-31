@@ -140,8 +140,13 @@ test('arrow keys navigate options and Enter toggles', async ({ page }) => {
   await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
-  // First option auto-focused on open. Press ArrowDown to move to second.
+  // TypeFilter focuses the first option inside requestAnimationFrame — wait
+  // deterministically for focus to land before sending ArrowDown / Enter so
+  // slower WebKit frames never drop the keypress.
+  const options = page.locator('.type-filter__option');
+  await expect(options.first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(options.nth(1)).toBeFocused();
   await page.keyboard.press('Enter');
   // One pill appears for the second option.
   await expect(page.locator('.type-filter__pill')).toHaveCount(1);
