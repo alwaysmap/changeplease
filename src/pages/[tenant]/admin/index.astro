@@ -34,10 +34,17 @@ const [tenant, locations, drafts, members, campaigns, types, pendingJoinRequests
   store.listOrganizationJoinRequestsForTenant(tenantId, { status: 'pending' }),
 ]);
 
+const uniqueLocationIds = [...new Set(campaigns.map((c) => c.locationId))];
+const summaries = await Promise.all(
+  uniqueLocationIds.map(async (locId) => [
+    locId,
+    await campaignTracker.getBusinessSummary(tenantId, locId),
+  ] as const),
+);
+const summaryByLoc = new Map(summaries);
 const campaignScans = new Map<string, number>();
 for (const camp of campaigns) {
-  const summary = await campaignTracker.getBusinessSummary(tenantId, camp.locationId);
-  campaignScans.set(camp.id, summary.byCampaign[camp.id]?.scans ?? 0);
+  campaignScans.set(camp.id, summaryByLoc.get(camp.locationId)?.byCampaign[camp.id]?.scans ?? 0);
 }
 
 const initialEmbedSnippet = buildEmbedSnippet({
@@ -387,7 +394,7 @@ const initialEmbedSnippet = buildEmbedSnippet({
                 <td><code>{camp.code}</code></td>
                 <td>{campaignScans.get(camp.id) ?? 0}</td>
                 <td>
-                  <a href={`/${tenantId}/location/${camp.locationSlug}/flyer?c=${camp.code}`}>
+                  <a href={`/${encodeURIComponent(tenantId)}/location/${encodeURIComponent(camp.locationSlug)}/flyer?c=${encodeURIComponent(camp.code)}`}>
                     Print QR Flyer
                   </a>
                 </td>
