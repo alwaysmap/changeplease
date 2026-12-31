@@ -46,20 +46,10 @@ export const POST: APIRoute = async ({ request }) => {
 
   if (isFixtureAuthMode()) {
     const demoRole = body.demoRole;
-    const tenantId = resolveTenantId(typeof body.tenantId === 'string' ? body.tenantId : undefined);
     const provider = body.provider === 'apple' ? 'apple' : 'google';
 
     let user: SessionUser;
-    if (demoRole === 'tenant_admin') {
-      user = {
-        uid: `demo-admin-${tenantId}`,
-        email: `admin@${tenantId}.example.org`,
-        displayName: 'Organization Admin',
-        provider,
-        role: 'tenant_admin',
-        tenantId,
-      };
-    } else if (demoRole === 'super_admin') {
+    if (demoRole === 'super_admin') {
       user = {
         uid: 'demo-super-admin',
         email: 'owner@example.org',
@@ -68,9 +58,20 @@ export const POST: APIRoute = async ({ request }) => {
         role: 'super_admin',
         tenantId: null,
       };
-    } else if (demoRole === 'business_owner') {
+    } else if (demoRole === 'tenant_admin') {
+      const tenantId = resolveTenantId(typeof body.tenantId === 'string' ? body.tenantId : undefined);
       user = {
-        uid: 'demo-owner-1',
+        uid: `demo-admin-${tenantId}`,
+        email: `admin@${tenantId}.example.org`,
+        displayName: 'Organization Admin',
+        provider,
+        role: 'tenant_admin',
+        tenantId,
+      };
+    } else if (demoRole === 'business_owner') {
+      const tenantId = resolveTenantId(typeof body.tenantId === 'string' ? body.tenantId : undefined);
+      user = {
+        uid: tenantId === 'denver' ? 'demo-owner-1' : `demo-owner-${tenantId}`,
         email: `owner@${tenantId}.example.org`,
         displayName: 'Business Owner',
         provider,

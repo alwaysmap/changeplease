@@ -1,10 +1,29 @@
 ---
 import Base from '../layouts/Base.astro';
 import CollectiveDiagram from '../components/CollectiveDiagram.astro';
+import { buildCampaignUrl, generateQrSvg } from '../lib/qr';
 import { getAdminStore } from '../services/admin';
 
 const store = await getAdminStore();
 const publicDirectories = await store.listTenants({ onlyPublic: true });
+const showcaseTenant = publicDirectories[0] ?? null;
+const showcaseLocations = showcaseTenant ? await store.listLocations(showcaseTenant.slug) : [];
+const sampleBusiness = showcaseLocations[0] ?? null;
+const sampleFlyerPath =
+  showcaseTenant && sampleBusiness
+    ? `/${encodeURIComponent(showcaseTenant.slug)}/location/${encodeURIComponent(sampleBusiness.slug)}/flyer`
+    : null;
+const sampleQrSvg =
+  showcaseTenant && sampleBusiness
+    ? await generateQrSvg(
+        buildCampaignUrl(
+          Astro.url.origin,
+          showcaseTenant.slug,
+          sampleBusiness.slug,
+          'homepage-preview',
+        ),
+      )
+    : null;
 ---
 
 <Base
@@ -49,6 +68,47 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
         </figcaption>
       </figure>
     </div>
+
+    {showcaseTenant && (
+      <section class="showcase" aria-labelledby="showcase-heading">
+        <div class="showcase__header">
+          <h2 id="showcase-heading">See It in Action</h2>
+          <p class="muted">
+            Explore a live interactive example map and a real print-ready QR flyer from{' '}
+            <strong>{showcaseTenant.displayName}</strong>.
+          </p>
+        </div>
+        <div class="showcase__grid">
+          <div class="showcase__map-card">
+            <div class="showcase__card-bar">
+              <span>Live Example Map · <code>/{showcaseTenant.slug}</code></span>
+              <a href={`/${encodeURIComponent(showcaseTenant.slug)}`}>Open full map →</a>
+            </div>
+            <iframe
+              src={`/${encodeURIComponent(showcaseTenant.slug)}/embed?compact=1`}
+              title={`Interactive example map for ${showcaseTenant.displayName}`}
+              class="showcase__embed"
+              loading="lazy"
+            />
+          </div>
+
+          {sampleBusiness && sampleQrSvg && sampleFlyerPath && (
+            <aside class="showcase__qr-card" data-sample-qr>
+              <span class="badge">Print-Ready QR Flyer</span>
+              <h3>{sampleBusiness.name}</h3>
+              <p class="muted">
+                Every business and event gets a scannable poster you can print or save as PDF —
+                tracking visits privately with zero cookies.
+              </p>
+              <div class="showcase__qr-svg" set:html={sampleQrSvg} />
+              <a class="btn-outline" href={sampleFlyerPath}>
+                Open Printable Flyer (PDF) →
+              </a>
+            </aside>
+          )}
+        </div>
+      </section>
+    )}
 
     <CollectiveDiagram />
 
@@ -372,5 +432,79 @@ const publicDirectories = await store.listTenants({ onlyPublic: true });
       aspect-ratio: 5 / 4;
       min-height: 320px;
     }
+  }
+  .showcase {
+    margin: 2rem 0 2.25rem;
+  }
+  .showcase__header {
+    margin-bottom: 1rem;
+  }
+  .showcase__header h2 {
+    margin: 0 0 0.25rem;
+  }
+  .showcase__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+  }
+  @media (max-width: 760px) {
+    .showcase__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .showcase__map-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .showcase__card-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .showcase__embed {
+    width: 100%;
+    height: 360px;
+    border: 0;
+    display: block;
+    background: #f4efe6;
+  }
+  .showcase__qr-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+  .showcase__qr-card h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+  .showcase__qr-svg {
+    width: 148px;
+    height: 148px;
+    padding: 0.5rem;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    align-self: center;
+  }
+  .showcase__qr-svg :global(svg) {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 </style>

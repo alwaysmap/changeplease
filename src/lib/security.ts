@@ -179,8 +179,29 @@ export function neutralizeCsvFormula(cell: string): string {
 export function assertSameOrigin(request: Request): void {
   const originHeader = request.headers.get('origin');
   if (!originHeader) return;
-  const expectedOrigin = new URL(request.url).origin;
-  if (originHeader !== expectedOrigin) {
+  const reqUrl = new URL(request.url);
+  const allowedOrigins = new Set<string>([reqUrl.origin]);
+
+  const forwardedHost = (
+    request.headers.get('x-forwarded-host') ??
+    request.headers.get('host') ??
+    ''
+  )
+    .split(',')[0]
+    ?.trim();
+  if (forwardedHost) {
+    const forwardedProto = (
+      request.headers.get('x-forwarded-proto') ??
+      reqUrl.protocol.replace(':', '')
+    )
+      .split(',')[0]
+      ?.trim();
+    if (forwardedProto === 'http' || forwardedProto === 'https') {
+      allowedOrigins.add(`${forwardedProto}://${forwardedHost}`);
+    }
+  }
+
+  if (!allowedOrigins.has(originHeader)) {
     throw new AuthError(403, 'Forbidden: cross-origin CSRF request rejected.');
   }
 }
