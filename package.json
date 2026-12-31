@@ -20,6 +20,7 @@
     "a11y:built": "node scripts/a11y-ssr.mjs",
     "setup:cloudflare": "node scripts/setup-cloudflare.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "emulators:seed": "FIREBASE_AUTH_EMULATOR_HOST=${FIREBASE_AUTH_EMULATOR_HOST:-127.0.0.1:9099} node scripts/seed-emulator-identities.mjs",
     "test": "pnpm test:unit",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
