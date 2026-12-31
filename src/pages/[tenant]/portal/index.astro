@@ -2,7 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../services/admin';
-import { canAccessPortal } from '../../../services/auth/rbac';
+import { canAccessPortal, canEditLocationDraft } from '../../../services/auth/rbac';
 import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../../services/auth/session';
 
 for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
@@ -22,15 +22,23 @@ if (!canAccessPortal(user, tenantId)) {
 }
 
 const store = await getAdminStore();
-const [tenant, locations, drafts, types] = await Promise.all([
+const [tenant, locations, drafts, types, publicTenants, ownerJoinRequests] = await Promise.all([
   store.getTenant(tenantId),
   store.listLocations(tenantId),
   store.listDrafts(tenantId),
   store.listTypes(tenantId),
+  store.listTenants({ onlyPublic: true }),
+  store.listOrganizationJoinRequestsByOwner(user.uid, tenantId),
 ]);
 
 const ownedLocation =
   locations.find((l) => l.ownerUid === user.uid) ?? locations[0] ?? null;
+const ownerLocations = locations.filter((l) => canEditLocationDraft(user, tenantId, l));
+const selectableLocations =
+  ownerLocations.length > 0 ? ownerLocations : ownedLocation ? [ownedLocation] : [];
+const eligibleOrganizations = publicTenants.filter(
+  (t) => t.mode === 'coalition' && t.slug !== tenantId,
+);
 const activeDraft = ownedLocation
   ? drafts.find((d) => d.locationId === ownedLocation.id) ?? null
   : null;
@@ -178,6 +186,127 @@ const activeDraft = ownedLocation
         <p id="portal-status" class="portal-status" role="status" hidden></p>
       </form>
     </div>
+
+    <div class="portal-card join-card" aria-labelledby="join-orgs-heading">
+      <h2 id="join-orgs-heading">Join Organizations</h2>
+      <p class="portal-sub">
+        Opt any of your businesses into one or more coalition organizations. Each organization's
+        admin must review and approve your request before your business appears on their directory.
+      </p>
+
+      {selectableLocations.length === 0 ? (
+        <p class="portal-sub" style="margin-top: 0.75rem;">
+          Submit your business listing above first before requesting to join organizations.
+        </p>
+      ) : (
+        <form id="join-orgs-form" class="portal-form">
+          <fieldset class="choice-fieldset">
+            <legend>1. Select businesses to opt in</legend>
+            <div class="choice-list">
+              {selectableLocations.map((loc, idx) => (
+                <label class="choice-item">
+                  <input
+                    type="checkbox"
+                    name="locationIds"
+                    value={loc.id}
+                    checked={idx === 0}
+                  />
+                  <span>
+                    <strong>{loc.name}</strong>
+                    {(loc.city || loc.state) && (
+                      <span class="choice-meta">
+                        {[loc.city, loc.state].filter(Boolean).join(', ')}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset class="choice-fieldset">
+            <legend>2. Select one or more organizations</legend>
+            {eligibleOrganizations.length > 0 ? (
+              <div class="choice-list">
+                {eligibleOrganizations.map((org) => (
+                  <label class="choice-item">
+                    <input type="checkbox" name="targetTenantIds" value={org.slug} />
+                    <span>
+                      <strong>{org.displayName}</strong>
+                      <span class="choice-meta">/{org.slug}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p class="portal-sub">
+                No other public coalition directories are listed yet. You can still request to join
+                an unlisted organization using its slug below.
+              </p>
+            )}
+          </fieldset>
+
+          <label>
+            <span>Or enter an unlisted organization slug (optional)</span>
+            <input
+              type="text"
+              name="customOrgSlug"
+              placeholder="e.g., portland-arts"
+            />
+          </label>
+
+          <label>
+            <span>Note for the Organization Admin (optional)</span>
+            <textarea
+              name="joinNote"
+              rows="2"
+              placeholder="Share how your business aligns with this organization's mission"
+            ></textarea>
+          </label>
+
+          <button type="submit" class="btn-primary">Request to join organizations</button>
+          <p id="join-orgs-status" class="portal-status" role="status" hidden></p>
+        </form>
+      )}
+
+      {ownerJoinRequests.length > 0 && (
+        <div class="join-requests-list">
+          <h3>Your Organization Join Requests</h3>
+          <ul id="owner-join-requests">
+            {ownerJoinRequests.map((req) => (
+              <li class="join-request-item" data-join-request-id={req.id}>
+                <div>
+                  <strong>{req.businessName}</strong> &rarr;{' '}
+                  <span>{req.targetTenantName}</span>{' '}
+                  <code>/{req.targetTenantId}</code>
+                  <span
+                    class:list={[
+                      'join-status-badge',
+                      `join-status-badge--${req.status}`,
+                    ]}
+                  >
+                    {req.status === 'pending'
+                      ? 'Pending approval'
+                      : req.status === 'approved'
+                        ? 'Approved'
+                        : 'Rejected'}
+                  </span>
+                </div>
+                {req.status === 'pending' && (
+                  <button
+                    type="button"
+                    class="btn-sm btn-outline"
+                    data-withdraw-join={req.id}
+                  >
+                    Withdraw
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   </section>
 </Base>
 
@@ -257,6 +386,57 @@ const activeDraft = ownedLocation
       }
     }
   });
+
+  const joinForm = document.getElementById('join-orgs-form') as HTMLFormElement | null;
+  const joinStatus = document.getElementById('join-orgs-status');
+  joinForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(joinForm);
+    const locationIds = fd.getAll('locationIds').map((v) => String(v).trim()).filter(Boolean);
+    const targetTenantIds = fd
+      .getAll('targetTenantIds')
+      .map((v) => String(v).trim().toLowerCase())
+      .filter(Boolean);
+    const customSlug = String(fd.get('customOrgSlug') ?? '')
+      .trim()
+      .replace(/^\/+/, '')
+      .toLowerCase();
+    if (customSlug) targetTenantIds.push(customSlug);
+    const note = String(fd.get('joinNote') ?? '');
+
+    const res = await fetch(`/api/${tenantId}/portal/join-requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ locationIds, targetTenantIds, note }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      created?: unknown[];
+      errors?: string[];
+      error?: string;
+    };
+    if (joinStatus) {
+      joinStatus.hidden = false;
+      if (res.ok) {
+        const count = data.created?.length ?? 1;
+        joinStatus.textContent = `Submitted ${count} join ${count === 1 ? 'request' : 'requests'} — pending Organization Admin approval.`;
+        window.location.reload();
+      } else {
+        joinStatus.textContent = data.error ?? 'Could not submit join request.';
+      }
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-withdraw-join]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.withdrawJoin;
+      const res = await fetch(`/api/${tenantId}/portal/join-requests`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) btn.closest('li')?.remove();
+    });
+  });
 </script>
 
 <style>
@@ -264,6 +444,9 @@ const activeDraft = ownedLocation
     max-width: 720px;
     margin: 1.5rem auto 3rem;
     padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
   }
   .portal-header {
     display: flex;
@@ -271,7 +454,6 @@ const activeDraft = ownedLocation
     justify-content: space-between;
     align-items: flex-start;
     gap: 1rem;
-    margin-bottom: 1.25rem;
   }
   .portal-header h1 {
     margin: 0 0 0.25rem;
@@ -292,7 +474,6 @@ const activeDraft = ownedLocation
     border: 1px solid #e6c665;
     border-radius: var(--radius);
     padding: 0.85rem 1rem;
-    margin-bottom: 1.25rem;
   }
   .portal-card {
     background: var(--surface, #fff);
@@ -315,14 +496,17 @@ const activeDraft = ownedLocation
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 1rem;
   }
-  .portal-form label {
+  .portal-form > label,
+  .portal-grid > label {
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
     font-weight: 600;
     font-size: 0.9rem;
   }
-  .portal-form input,
+  .portal-form input[type='text'],
+  .portal-form input[type='url'],
+  .portal-form input[type='file'],
   .portal-form select,
   .portal-form textarea {
     font: inherit;
@@ -332,6 +516,98 @@ const activeDraft = ownedLocation
     border-radius: 6px;
     min-height: 40px;
   }
+  .choice-fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
+  .choice-fieldset legend {
+    font-weight: 700;
+    font-size: 0.92rem;
+    margin-bottom: 0.5rem;
+  }
+  .choice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .choice-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fafafa;
+    cursor: pointer;
+    font-weight: 400;
+  }
+  .choice-item input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--accent, #2c5e3b);
+  }
+  .choice-meta {
+    display: inline-block;
+    margin-left: 0.45rem;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .join-requests-list {
+    margin-top: 1.5rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid var(--border);
+  }
+  .join-requests-list h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+  }
+  .join-requests-list ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .join-request-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fafaf9;
+    font-size: 0.9rem;
+  }
+  .join-status-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.5rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .join-status-badge--pending {
+    background: #fef7e0;
+    color: #7c5600;
+    border: 1px solid #e6c665;
+  }
+  .join-status-badge--approved {
+    background: #e7f3ec;
+    color: #1d4d2e;
+    border: 1px solid #b8dcc5;
+  }
+  .join-status-badge--rejected {
+    background: #fef2f2;
+    color: #b42318;
+    border: 1px solid #f0b4ae;
+  }
   .btn-primary,
   .btn-outline {
     min-height: 44px;
@@ -340,6 +616,12 @@ const activeDraft = ownedLocation
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.84rem;
+    border-radius: 6px;
   }
   .btn-primary {
     background: var(--accent, #2c5e3b);

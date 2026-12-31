@@ -24,13 +24,14 @@ if (!canAccessAdmin(user, tenantId)) {
 }
 
 const store = await getAdminStore();
-const [tenant, locations, drafts, members, campaigns, types] = await Promise.all([
+const [tenant, locations, drafts, members, campaigns, types, pendingJoinRequests] = await Promise.all([
   store.getTenant(tenantId),
   store.listLocations(tenantId),
   store.listDrafts(tenantId),
   store.listMembers(tenantId),
   store.listCampaigns(tenantId),
   store.listTypes(tenantId),
+  store.listOrganizationJoinRequestsForTenant(tenantId, { status: 'pending' }),
 ]);
 
 const campaignScans = new Map<string, number>();
@@ -70,6 +71,86 @@ const initialEmbedSnippet = buildEmbedSnippet({
         <button type="button" id="admin-sign-out" class="btn-outline">Sign out</button>
       </div>
     </header>
+
+    {tenant.mode === 'coalition' && (
+      <section class="admin-panel" aria-labelledby="join-requests-heading">
+        <h2 id="join-requests-heading">
+          Business Join Requests ({pendingJoinRequests.length})
+        </h2>
+        <p id="join-action-status" class="admin-status" role="status" hidden></p>
+        {pendingJoinRequests.length === 0 ? (
+          <p class="admin-sub">No pending business requests to join this organization.</p>
+        ) : (
+          <ul class="draft-list" id="join-requests-list">
+            {pendingJoinRequests.map((req) => (
+              <li class="draft-card" data-join-request-id={req.id}>
+                <div class="draft-card__head">
+                  <strong>{req.businessName}</strong>
+                  <span class="draft-note">
+                    Requested by {req.ownerDisplayName} ({req.ownerEmail}) · from{' '}
+                    <code>/{req.sourceTenantId}</code>
+                  </span>
+                </div>
+                <dl class="join-detail-grid">
+                  <div>
+                    <dt>Location</dt>
+                    <dd>
+                      {[req.businessAddress, req.businessCity, req.businessState]
+                        .filter(Boolean)
+                        .join(', ') || '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Website</dt>
+                    <dd>
+                      {req.businessWebsite ? (
+                        <a
+                          href={req.businessWebsite}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {req.businessWebsite}
+                        </a>
+                      ) : (
+                        '—'
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Mission</dt>
+                    <dd>{req.businessMission || '—'}</dd>
+                  </div>
+                  {req.note && (
+                    <div>
+                      <dt>Note from Business Owner</dt>
+                      <dd>{req.note}</dd>
+                    </div>
+                  )}
+                </dl>
+                <div class="draft-card__actions">
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    data-join-action="approve"
+                    data-join-id={req.id}
+                  >
+                    Approve &amp; Add Business
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-outline"
+                    data-join-action="reject"
+                    data-join-id={req.id}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    )}
 
     <section class="admin-panel" aria-labelledby="drafts-heading">
       <h2 id="drafts-heading">Pending Drafts &amp; Submissions ({drafts.length})</h2>
@@ -427,11 +508,40 @@ const initialEmbedSnippet = buildEmbedSnippet({
   const tenantId = shell?.dataset.tenantId ?? 'denver';
   const origin = shell?.dataset.origin ?? window.location.origin;
   const draftStatus = document.getElementById('draft-action-status');
+  const joinStatus = document.getElementById('join-action-status');
   const settingsStatus = document.getElementById('settings-status');
 
   document.getElementById('admin-sign-out')?.addEventListener('click', async () => {
     await fetch('/api/auth/session', { method: 'DELETE' });
     window.location.assign(`/${tenantId}/login`);
+  });
+
+  // ---- Business Join Request approval / rejection ----
+  document.querySelectorAll<HTMLButtonElement>('[data-join-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.joinAction;
+      const id = btn.dataset.joinId;
+      const res = await fetch(`/api/${tenantId}/admin/join-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, id }),
+      });
+      if (res.ok) {
+        if (action === 'approve') {
+          window.location.reload();
+          return;
+        }
+        if (joinStatus) {
+          joinStatus.hidden = false;
+          joinStatus.textContent = 'Join request rejected.';
+        }
+        btn.closest('.draft-card')?.remove();
+      } else if (joinStatus) {
+        joinStatus.hidden = false;
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        joinStatus.textContent = data.error ?? 'Could not process join request.';
+      }
+    });
   });
 
   // ---- Draft approval / rejection ----
@@ -809,6 +919,28 @@ const initialEmbedSnippet = buildEmbedSnippet({
     background: #fff;
     color: #b42318;
     border: 1px solid #f0b4ae;
+  }
+  .join-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.65rem 1rem;
+    margin: 0.65rem 0 0.85rem;
+    padding: 0.75rem;
+    background: #fafaf9;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .join-detail-grid dt {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .join-detail-grid dd {
+    margin: 0.15rem 0 0;
+    font-size: 0.9rem;
+    word-break: break-word;
   }
   .admin-status {
     margin: 0.5rem 0;
