@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 // These tests encode a hard contract for mobile/tablet (<900px):
