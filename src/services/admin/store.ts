@@ -20,6 +20,7 @@ import {
   exportPlatformBundle,
   exportTenantBundle,
   planTenantImport,
+  planTenantImportObject,
   type PlatformExportBundle,
   type TenantImportPlan,
 } from '../portability';
@@ -964,11 +965,14 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
       opts: { dryRun?: boolean } = {},
     ): Promise<{ valid: boolean; locationCount: number; plan?: TenantImportPlan; error?: string }> {
       const resolved = resolveTenantId(tenantId);
-      const bucket = ensureBucket(resolved);
-      const rawJson = typeof bundle === 'string' ? bundle : JSON.stringify(bundle);
+      const existingBucket = getBucket(resolved);
+      const existingLocations = existingBucket ? [...existingBucket.locations.values()] : [];
       let plan: TenantImportPlan;
       try {
-        plan = planTenantImport(rawJson, [...bucket.locations.values()]);
+        plan =
+          typeof bundle === 'string'
+            ? planTenantImport(bundle, existingLocations)
+            : planTenantImportObject(bundle, existingLocations);
       } catch (err) {
         return {
           valid: false,
@@ -986,12 +990,25 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
       }
 
       assertWritable(getEnv());
+      const bucket = ensureBucket(resolved);
       bucket.tenant = { ...plan.bundle.tenant, slug: resolved };
+
+      const existingIdBySlug = new Map(
+        [...bucket.locations.values()].map((l) => [l.slug, l.id]),
+      );
       for (const loc of plan.bundle.locations) {
+        const prevId = existingIdBySlug.get(loc.slug);
+        if (prevId && prevId !== loc.id) {
+          bucket.locations.delete(prevId);
+        }
         bucket.locations.set(loc.id, loc);
+        existingIdBySlug.set(loc.slug, loc.id);
       }
       for (const t of plan.bundle.types) {
         bucket.types.set(t.key, t);
+      }
+      for (const camp of plan.bundle.campaigns) {
+        bucket.campaigns.set(camp.id, camp);
       }
       return {
         valid: true,
