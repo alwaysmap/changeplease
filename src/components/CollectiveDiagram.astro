@@ -1,0 +1,145 @@
+---
+interface Props {
+  caption?: string;
+}
+
+const {
+  caption = 'A Coalition or Collective groups multiple businesses under one shared map, while an Individual Business runs its own focused map.',
+} = Astro.props;
+---
+
+<figure class="diagram-card" data-diagram="collective-model">
+  <svg
+    viewBox="0 0 760 320"
+    role="img"
+    aria-labelledby="collective-diagram-title collective-diagram-desc"
+    class="diagram-svg"
+  >
+    <title id="collective-diagram-title">
+      How a Coalition or Collective connects multiple businesses vs. an Individual Business
+    </title>
+    <desc id="collective-diagram-desc">
+      On the left, a parent Coalition or Collective with a shared city, neighborhood, or mission
+      connects to multiple member businesses (Coffee Shop, Bakery, Thrift Store), which appear
+      together on one shared map and printable QR flyers. On the right, an Individual Business
+      connects directly to its own focused map and QR flyers.
+    </desc>
+
+    <!-- Left container: Coalition / Collective -->
+    <rect x="8" y="8" width="472" height="304" rx="16" fill="#f7fbf8" stroke="#cfe0d4" stroke-width="1.5" />
+    <text x="28" y="34" fill="#2c5e3b" font-size="12" font-weight="700" letter-spacing="0.06em">
+      OPTION A · SHARED DIRECTORY
+    </text>
+
+    <!-- Parent Collective node -->
+    <rect x="94" y="48" width="300" height="62" rx="12" fill="#2c5e3b" />
+    <text x="244" y="75" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">
+      Coalition or Collective
+    </text>
+    <text x="244" y="96" text-anchor="middle" fill="#d8ecde" font-size="12">
+      Shared theme: city, neighborhood, or mission
+    </text>
+
+    <!-- Connector curves from parent to 3 businesses -->
+    <path d="M 180 110 C 180 136, 94 132, 94 156" fill="none" stroke="#6d987a" stroke-width="2" />
+    <path d="M 244 110 L 244 156" fill="none" stroke="#6d987a" stroke-width="2" />
+    <path d="M 308 110 C 308 136, 394 132, 394 156" fill="none" stroke="#6d987a" stroke-width="2" />
+
+    <!-- Child business cards -->
+    <g>
+      <rect x="28" y="156" width="132" height="66" rx="10" fill="#ffffff" stroke="#c9d7cd" stroke-width="1.5" />
+      <circle cx="48" cy="180" r="6" fill="#c85a32" />
+      <text x="62" y="184" fill="#1c1c1c" font-size="13" font-weight="700">Coffee Shop</text>
+      <text x="42" y="206" fill="#5c6660" font-size="11">Own page &amp; QR</text>
+    </g>
+    <g>
+      <rect x="178" y="156" width="132" height="66" rx="10" fill="#ffffff" stroke="#c9d7cd" stroke-width="1.5" />
+      <circle cx="198" cy="180" r="6" fill="#d4882a" />
+      <text x="212" y="184" fill="#1c1c1c" font-size="13" font-weight="700">Bakery</text>
+      <text x="192" y="206" fill="#5c6660" font-size="11">Own page &amp; QR</text>
+    </g>
+    <g>
+      <rect x="328" y="156" width="132" height="66" rx="10" fill="#ffffff" stroke="#c9d7cd" stroke-width="1.5" />
+      <circle cx="348" cy="180" r="6" fill="#2c6e7a" />
+      <text x="362" y="184" fill="#1c1c1c" font-size="13" font-weight="700">Thrift Store</text>
+      <text x="342" y="206" fill="#5c6660" font-size="11">Own page &amp; QR</text>
+    </g>
+
+    <!-- Arrows down to shared outcome -->
+    <path d="M 94 222 L 94 244" fill="none" stroke="#6d987a" stroke-width="1.75" stroke-dasharray="3 3" />
+    <path d="M 244 222 L 244 244" fill="none" stroke="#6d987a" stroke-width="1.75" stroke-dasharray="3 3" />
+    <path d="M 394 222 L 394 244" fill="none" stroke="#6d987a" stroke-width="1.75" stroke-dasharray="3 3" />
+
+    <!-- Shared map outcome pill -->
+    <rect x="28" y="246" width="432" height="48" rx="10" fill="#e6f2ea" stroke="#b9d6c2" stroke-width="1.25" />
+    <text x="244" y="267" text-anchor="middle" fill="#1d4228" font-size="13" font-weight="700">
+      One shared map where neighbors discover every business
+    </text>
+    <text x="244" y="284" text-anchor="middle" fill="#3b5b44" font-size="11.5">
+      Filter by type or distance · Admin approves owner edits · Event QR tracking
+    </text>
+
+    <!-- Divider badge -->
+    <circle cx="500" cy="160" r="16" fill="#ffffff" stroke="#d5dbd7" stroke-width="1.5" />
+    <text x="500" y="164" text-anchor="middle" fill="#5c6660" font-size="11.5" font-weight="700">OR</text>
+
+    <!-- Right container: Individual Business -->
+    <rect x="520" y="8" width="232" height="304" rx="16" fill="#fdfaf6" stroke="#e8d8c8" stroke-width="1.5" />
+    <text x="540" y="34" fill="#9a4a24" font-size="12" font-weight="700" letter-spacing="0.06em">
+      OPTION B · SOLO
+    </text>
+
+    <!-- Individual Business node -->
+    <rect x="540" y="64" width="192" height="78" rx="12" fill="#b85328" />
+    <text x="636" y="96" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">
+      Individual Business
+    </text>
+    <text x="636" y="117" text-anchor="middle" fill="#fde7dc" font-size="11.5">
+      A place customers visit
+    </text>
+    <text x="636" y="132" text-anchor="middle" fill="#fde7dc" font-size="11.5">
+      or buy from directly
+    </text>
+
+    <!-- Connector down -->
+    <path d="M 636 142 L 636 206" fill="none" stroke="#c78a6b" stroke-width="2" />
+    <polygon points="630,200 642,200 636,210" fill="#c78a6b" />
+
+    <!-- Individual outcome pill -->
+    <rect x="540" y="214" width="192" height="80" rx="10" fill="#f7ebe2" stroke="#e0c3ae" stroke-width="1.25" />
+    <text x="636" y="238" text-anchor="middle" fill="#6d2d11" font-size="13" font-weight="700">
+      Your own focused map
+    </text>
+    <text x="636" y="258" text-anchor="middle" fill="#7c4b34" font-size="11.5">
+      1 or more storefronts
+    </text>
+    <text x="636" y="275" text-anchor="middle" fill="#7c4b34" font-size="11.5">
+      QR flyers &amp; website map
+    </text>
+  </svg>
+  <figcaption class="diagram-caption">{caption}</figcaption>
+</figure>
+
+<style>
+  .diagram-card {
+    margin: 2rem 0;
+    padding: 1rem;
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .diagram-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    font-family: 'Source Sans Pro', system-ui, -apple-system, sans-serif;
+  }
+  .diagram-caption {
+    margin-top: 0.75rem;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+</style>

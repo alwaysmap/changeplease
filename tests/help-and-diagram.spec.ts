@@ -25,7 +25,7 @@ test.describe('Help Center & Collective visual diagram', () => {
     }
 
     // Main content links to /help for deeper details
-    await expect(page.locator('main a[href="/help"]')).toBeVisible();
+    await expect(page.locator('main a[href="/help"]').first()).toBeVisible();
   });
 
   test('/help explains Collectives vs Individual Businesses, QR flyers, website maps, and data backups in plain English', async ({
@@ -34,7 +34,7 @@ test.describe('Help Center & Collective visual diagram', () => {
     const resp = await page.goto('/help');
     expect(resp?.status()).toBe(200);
 
-    await expect(page.locator('main h1')).toContainText(/help|how it works/i);
+    await expect(page.locator('main h1')).toContainText(/how .* works/i);
     await expect(page.locator('figure[data-diagram="collective-model"] svg')).toBeVisible();
 
     const text = ((await page.locator('main').textContent()) ?? '').toLowerCase();
