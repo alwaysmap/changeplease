@@ -1,0 +1,272 @@
+---
+import Base from '../layouts/Base.astro';
+import CollectiveDiagram from '../components/CollectiveDiagram.astro';
+---
+
+<Base
+  title="Help Center — Social Impact Directories"
+  description="Plain-English guide to how Collectives, Individual Businesses, printable QR flyers, website maps, and data backups work."
+>
+  <article class="help-shell">
+    <header class="help-header">
+      <p class="eyebrow">Help Center</p>
+      <h1>How Social Impact Directories Works</h1>
+      <p class="help-lead">
+        Everything you need to know to launch a shared map for a local collective or set up a
+        focused page for your own business — no technical background required.
+      </p>
+      <nav class="help-toc" aria-label="Help topics">
+        <a href="#collective-vs-business">Collective vs. Business</a>
+        <a href="#enrollment">Enrollment &amp; Privacy</a>
+        <a href="#roles">Admins &amp; Business Owners</a>
+        <a href="#qr-flyers">QR Flyers &amp; Visit Tracking</a>
+        <a href="#website-map">Adding to Your Website</a>
+        <a href="#backups">Backups &amp; Data Ownership</a>
+      </nav>
+    </header>
+
+    <section id="collective-vs-business" class="help-section">
+      <h2>1. Collective vs. Individual Business</h2>
+      <p>
+        When you enroll, you choose between two setups. Both are free to run and include interactive
+        maps, printable QR flyers, and visit tracking — the difference is simply whether you are a
+        <strong>parent group</strong> representing multiple businesses or a <strong>single business</strong>
+        that customers visit directly.
+      </p>
+
+      <CollectiveDiagram />
+
+      <div class="compare-grid">
+        <div class="compare-card">
+          <h3>Coalition or Collective</h3>
+          <p>
+            Best for a regional network, neighborhood alliance, nonprofit coalition, or chamber of
+            commerce whose members share a common city, neighborhood, or mission.
+          </p>
+          <ul>
+            <li>One shared map where neighbors filter by business type or distance.</li>
+            <li>Each member business gets its own dedicated page, photo, and QR flyers.</li>
+            <li>Collective Admins can invite business owners and approve their updates.</li>
+          </ul>
+        </div>
+        <div class="compare-card">
+          <h3>Individual Business</h3>
+          <p>
+            Best for a single mission-driven coffee shop, bakery, thrift store, or social enterprise
+            that customers visit or buy from directly (even if you have multiple storefronts).
+          </p>
+          <ul>
+            <li>A focused map and About page dedicated solely to your business.</li>
+            <li>Printable QR flyers for your counter, receipts, or pop-up events.</li>
+            <li>An easy drop-in map for your own website without managing other businesses.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="enrollment" class="help-section">
+      <h2>2. Enrollment &amp; Public Listing Opt-In</h2>
+      <ol>
+        <li>
+          Fill out the short <a href="/enroll">Enrollment Request</a> with your collective or
+          business name, preferred web address (like <code>/denver</code>), and primary contact
+          email.
+        </li>
+        <li>
+          The Site Owner reviews and approves your directory in one click, automatically granting
+          your contact email Admin access.
+        </li>
+        <li>
+          <strong>Private by default:</strong> Your directory is only listed on the public home page
+          if you explicitly check the opt-in box. You can keep your map private and share its link
+          only with your own community anytime.
+        </li>
+      </ol>
+    </section>
+
+    <section id="roles" class="help-section">
+      <h2>3. How Admins &amp; Business Owners Work Together</h2>
+      <ul>
+        <li>
+          <strong>Directory Admin:</strong> Manages the collective's map, About page, custom hero
+          graphic, business categories, member list, and QR campaigns.
+        </li>
+        <li>
+          <strong>Business Owner:</strong> Signs in with Google or Apple to update their own
+          business description, hours, website, and photo. Changes are saved to a private draft
+          until the Directory Admin approves and publishes them.
+        </li>
+      </ul>
+    </section>
+
+    <section id="qr-flyers" class="help-section">
+      <h2>4. Printable QR Flyers &amp; Cookie-Free Visit Tracking</h2>
+      <p>
+        From your Admin Dashboard, you can create a tracking link for a storefront counter sign, a
+        farmers market booth, or a community event. Click <strong>Print Flyer</strong> to generate a
+        clean, print-ready poster with a scannable QR code.
+      </p>
+      <p>
+        When someone scans the code, the visit is counted privately with <strong>zero cookies</strong>,
+        zero personal data collected, and zero third-party ad trackers — and every scan rolls up to
+        that business so you can see which events actually bring people in.
+      </p>
+    </section>
+
+    <section id="website-map" class="help-section">
+      <h2>5. Adding the Map to Your Own Website</h2>
+      <p>
+        Want your map right inside your existing website? Open the <strong>Website Map Builder</strong>
+        in your Admin Dashboard, choose whether to show your entire collective or a single business,
+        pick your preferred height, and copy-paste the ready-made snippet into Squarespace, Wix,
+        WordPress, or any website editor.
+      </p>
+    </section>
+
+    <section id="backups" class="help-section">
+      <h2>6. Full Backups &amp; Zero Lock-In</h2>
+      <p>
+        Your community's list of businesses belongs to you. At any time, Admins can download a
+        complete backup of their directory (including business details, categories, tracking links,
+        and photo links) so you never lose your data even if you move to another host later.
+      </p>
+    </section>
+
+    <footer class="help-cta">
+      <h2>Ready to put your community on the map?</h2>
+      <div class="help-cta__actions">
+        <a class="btn-primary" href="/enroll">Request to Enroll</a>
+        <a class="btn-outline" href="/">Browse Public Directories</a>
+      </div>
+    </footer>
+  </article>
+</Base>
+
+<style>
+  .help-shell {
+    max-width: 820px;
+    margin: 2rem auto 4rem;
+    padding: 0 1.25rem;
+  }
+  .help-header {
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .eyebrow {
+    margin: 0 0 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent, #2c5e3b);
+  }
+  .help-header h1 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+    line-height: 1.15;
+  }
+  .help-lead {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+    font-size: 1.04rem;
+    line-height: 1.6;
+    max-width: 62ch;
+  }
+  .help-toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .help-toc a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface, #fff);
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: inherit;
+  }
+  .help-section {
+    margin-top: 2.25rem;
+  }
+  .help-section h2 {
+    margin: 0 0 0.65rem;
+    font-size: 1.35rem;
+  }
+  .help-section p,
+  .help-section li {
+    line-height: 1.6;
+    color: #2b2b2b;
+  }
+  .help-section ul,
+  .help-section ol {
+    padding-left: 1.25rem;
+  }
+  .help-section li {
+    margin-bottom: 0.45rem;
+  }
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .compare-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+  .compare-card h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.08rem;
+  }
+  .compare-card p {
+    margin: 0 0 0.75rem;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .compare-card ul {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .help-cta {
+    margin-top: 3rem;
+    padding: 1.75rem;
+    background: #f7fbf8;
+    border: 1px solid #cfe0d4;
+    border-radius: var(--radius);
+  }
+  .help-cta h2 {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+  }
+  .help-cta__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .btn-primary,
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.55rem 1.1rem;
+    border-radius: var(--radius);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+  }
+  .btn-outline {
+    border: 1px solid var(--border);
+    color: inherit;
+    background: var(--surface, #fff);
+  }
+</style>
