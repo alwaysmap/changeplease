@@ -2,7 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../services/admin';
-import { canAccessPortal, canEditLocationDraft } from '../../../services/auth/rbac';
+import { canAccessPortal, canEditLocationDraft, findOwnedLocations } from '../../../services/auth/rbac';
 import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../../services/auth/session';
 
 for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
@@ -31,8 +31,7 @@ const [tenant, locations, drafts, types, publicTenants, ownerJoinRequests] = awa
   store.listOrganizationJoinRequestsByOwner(user.uid, tenantId),
 ]);
 
-const ownedLocation =
-  locations.find((l) => l.ownerUid === user.uid) ?? locations[0] ?? null;
+const ownedLocation = findOwnedLocations(locations, user.uid)[0] ?? null;
 const ownerLocations = locations.filter((l) => canEditLocationDraft(user, tenantId, l));
 const selectableLocations =
   ownerLocations.length > 0 ? ownerLocations : ownedLocation ? [ownedLocation] : [];

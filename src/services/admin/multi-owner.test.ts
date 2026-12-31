@@ -52,12 +52,14 @@ describe('Multi-owner & zero-SPOF governance', () => {
 
   it('supports multiple Directory Admins and prevents removing the last remaining admin for a tenant', async () => {
     const store = createMemoryAdminStore();
-    const admin1 = await store.addMember('denver', {
+    const admin1 = await store.upsertMember('denver', {
       email: 'admin1@denver.org',
+      displayName: 'Admin One',
       role: 'tenant_admin',
     });
-    const admin2 = await store.addMember('denver', {
+    const admin2 = await store.upsertMember('denver', {
       email: 'admin2@denver.org',
+      displayName: 'Admin Two',
       role: 'tenant_admin',
     });
 
