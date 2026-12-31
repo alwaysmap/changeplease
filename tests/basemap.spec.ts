@@ -307,9 +307,10 @@ test('embedded map renders geospatial basemap tiles and matches main map visuals
     )
     .toBeGreaterThanOrEqual(4);
 
-  // Clicking a pin activates it and opens the same MapLibre .popup as the main map.
-  await firstPin.click();
-  await expect(firstPin).toHaveClass(/cafe-pin--active/);
+  // Clicking the topmost pin activates it and opens the same MapLibre .popup as the main map.
+  const topPin = page.locator('.cafe-pin.embed-pin').last();
+  await topPin.click();
+  await expect(topPin).toHaveClass(/cafe-pin--active/);
   const popup = page.locator('.maplibregl-popup #embed-card.popup');
   await expect(popup).toBeVisible();
   await expect(popup.locator('.popup__name')).toBeVisible();
