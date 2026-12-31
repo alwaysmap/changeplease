@@ -50,37 +50,43 @@ const [tenants, enrollments] = await Promise.all([
         <table id="enrollments-table" class="owner-table">
           <thead>
             <tr>
-              <th>Organization</th>
+              <th>Applicant</th>
+              <th>Type</th>
               <th>Slug</th>
               <th>Contact</th>
-              <th>Public?</th>
-              <th>Actions</th>
+              <th>Home Page</th>
+              <th>Review</th>
             </tr>
           </thead>
           <tbody>
             {enrollments.map((enr) => (
               <tr data-enrollment-id={enr.id}>
-                <td>{enr.displayName}</td>
-                <td><code>{enr.slug}</code></td>
-                <td>{enr.contactEmail}</td>
-                <td>{enr.listedPublicly ? 'Yes' : 'No'}</td>
-                <td class="row-actions">
-                  <button
-                    type="button"
+                <td data-label="Applicant">
+                  <strong>{enr.displayName}</strong>
+                  {enr.region && <span class="cell-sub">{enr.region}</span>}
+                </td>
+                <td data-label="Type">
+                  <span
+                    class:list={[
+                      'type-badge',
+                      enr.mode === 'single' ? 'type-badge--single' : 'type-badge--coalition',
+                    ]}
+                  >
+                    {enr.mode === 'single' ? 'Individual Business' : 'Organization / Coalition'}
+                  </span>
+                </td>
+                <td data-label="Slug"><code>/{enr.slug}</code></td>
+                <td data-label="Contact">{enr.contactEmail}</td>
+                <td data-label="Home Page">
+                  {enr.listedPublicly ? 'Listed publicly' : 'Unlisted'}
+                </td>
+                <td data-label="Review" class="row-actions">
+                  <a
                     class="btn-sm btn-primary"
-                    data-enrollment-action="approve"
-                    data-enrollment-id={enr.id}
+                    href={`/site-owner/enrollments/${encodeURIComponent(enr.id)}`}
                   >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-sm btn-danger"
-                    data-enrollment-action="reject"
-                    data-enrollment-id={enr.id}
-                  >
-                    Reject
-                  </button>
+                    Review request
+                  </a>
                 </td>
               </tr>
             ))}
@@ -95,21 +101,36 @@ const [tenants, enrollments] = await Promise.all([
         <thead>
           <tr>
             <th>Directory</th>
+            <th>Type</th>
             <th>Slug</th>
-            <th>Mode</th>
-            <th>Public?</th>
+            <th>Home Page</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
           {tenants.map((t) => (
             <tr data-tenant-slug={t.slug}>
-              <td><a href={`/${encodeURIComponent(t.slug)}`}>{t.displayName}</a></td>
-              <td><code>{t.slug}</code></td>
-              <td>{t.mode}</td>
-              <td>{t.listedPublicly ? 'Yes' : 'Unlisted'}</td>
-              <td class="row-actions">
-                <a href={`/${encodeURIComponent(t.slug)}/admin`}>Admin</a>
+              <td data-label="Directory">
+                <a href={`/${encodeURIComponent(t.slug)}`}>{t.displayName}</a>
+              </td>
+              <td data-label="Type">
+                <span
+                  class:list={[
+                    'type-badge',
+                    t.mode === 'single' ? 'type-badge--single' : 'type-badge--coalition',
+                  ]}
+                >
+                  {t.mode === 'single' ? 'Individual Business' : 'Organization / Coalition'}
+                </span>
+              </td>
+              <td data-label="Slug"><code>/{t.slug}</code></td>
+              <td data-label="Home Page">
+                {t.listedPublicly ? 'Listed publicly' : 'Unlisted'}
+              </td>
+              <td data-label="Actions" class="row-actions">
+                <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}/admin`}>
+                  Admin
+                </a>
                 <button
                   type="button"
                   class="btn-sm btn-danger"
@@ -132,19 +153,6 @@ const [tenants, enrollments] = await Promise.all([
     window.location.assign('/denver/login');
   });
 
-  document.querySelectorAll<HTMLButtonElement>('[data-enrollment-action]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const action = btn.dataset.enrollmentAction;
-      const id = btn.dataset.enrollmentId;
-      const res = await fetch('/api/site-owner/enrollments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, id }),
-      });
-      if (res.ok) window.location.reload();
-    });
-  });
-
   document.querySelectorAll<HTMLButtonElement>('[data-delete-tenant]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const slug = btn.dataset.deleteTenant;
@@ -160,7 +168,7 @@ const [tenants, enrollments] = await Promise.all([
 
 <style>
   .owner-shell {
-    max-width: 960px;
+    max-width: 1020px;
     margin: 1.5rem auto 3rem;
     padding: 0 1rem;
     display: flex;
@@ -188,7 +196,7 @@ const [tenants, enrollments] = await Promise.all([
     border-radius: var(--radius);
     padding: 1.25rem;
   }
-  .owner-panel h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
+  .owner-panel h2 { margin: 0 0 0.85rem; font-size: 1.15rem; }
   .owner-table {
     width: 100%;
     border-collapse: collapse;
@@ -196,12 +204,39 @@ const [tenants, enrollments] = await Promise.all([
   }
   .owner-table th, .owner-table td {
     text-align: left;
-    padding: 0.5rem 0.6rem;
+    padding: 0.6rem 0.65rem;
     border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .cell-sub {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-top: 0.15rem;
+  }
+  .type-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .type-badge--coalition {
+    background: #e7f3ec;
+    color: #1d4d2e;
+    border: 1px solid #b8dcc5;
+  }
+  .type-badge--single {
+    background: #eef2ff;
+    color: #2b3f8f;
+    border: 1px solid #c7d2fe;
   }
   .btn-outline, .btn-primary {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 44px;
     padding: 0.5rem 1rem;
     border-radius: var(--radius);
@@ -213,16 +248,20 @@ const [tenants, enrollments] = await Promise.all([
   .btn-outline { background: transparent; border: 1px solid var(--border); color: inherit; }
   .btn-primary { background: var(--accent, #2c5e3b); color: #fff; border: none; }
   .btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 36px;
-    padding: 0.3rem 0.7rem;
+    padding: 0.35rem 0.75rem;
     border-radius: 6px;
     font: inherit;
     font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
+    text-decoration: none;
   }
   .btn-danger { background: #fff; color: #b42318; border: 1px solid #f0b4ae; }
-  @media (max-width: 640px) {
+  @media (max-width: 720px) {
     .owner-table thead { display: none; }
     .owner-table, .owner-table tbody, .owner-table tr, .owner-table td {
       display: block;
@@ -231,9 +270,36 @@ const [tenants, enrollments] = await Promise.all([
     .owner-table tr {
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.5rem 0.65rem;
-      margin-bottom: 0.6rem;
+      padding: 0.75rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
     }
-    .owner-table td { border-bottom: none; padding: 0.2rem 0; word-break: break-word; }
+    .owner-table td {
+      border-bottom: none;
+      padding: 0;
+      word-break: break-word;
+    }
+    .owner-table td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.12rem;
+    }
+    .owner-table td.row-actions::before {
+      margin-bottom: 0.35rem;
+    }
+    .owner-table td.row-actions {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-top: 0.25rem;
+    }
   }
 </style>
