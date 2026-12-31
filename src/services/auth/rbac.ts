@@ -74,6 +74,16 @@ export function assertTenantRole(
   return user;
 }
 
+export function assertSuperAdmin(user: SessionUser | null): SessionUser {
+  if (!user) {
+    throw new AuthError(401, 'Authentication required.');
+  }
+  if (user.role !== 'super_admin') {
+    throw new AuthError(403, 'Forbidden: Site Owner access is required.');
+  }
+  return user;
+}
+
 /**
  * Return the most logical home page for a signed-in user based on their role:
  *   - Site Owner (`super_admin`) -> `/site-owner`
