@@ -1,0 +1,179 @@
+import { test, expect, type Page } from '@playwright/test';
+import { waitForMapReady } from './helpers';
+
+/**
+ * Guards against a blank basemap (markers and controls visible over a flat
+ * background with no geospatial tiles/features rendered underneath).
+ *
+ * Existing helpers (`waitForMapReady`) only check DOM markers (`.cafe-pin`)
+ * and `#cafe-count`, which still populate even when the tile server fails,
+ * is blocked, or WebGL renders a blank canvas.
+ */
+
+interface BasemapStatus {
+  styleLoaded: boolean;
+  basemapSources: string[];
+  loadedBasemapSources: string[];
+  renderedBasemapFeatureCount: number;
+  canvasVisible: boolean;
+  distinctCanvasColors: number;
+  canvasSize: { width: number; height: number };
+}
+
+/** Own overlay sources/layers added by Locator.astro, not basemap data. */
+const OVERLAY_IDS = new Set(['radius-scrim', 'radius-scrim-fill', 'radius-scrim-outline']);
+
+async function inspectBasemap(page: Page): Promise<BasemapStatus> {
+  const mapState = await page.evaluate((overlayIds: string[]) => {
+    const overlays = new Set(overlayIds);
+    const map = (window as unknown as {
+      __locatorMap?: {
+        isStyleLoaded(): boolean;
+        getStyle(): { sources?: Record<string, unknown> } | undefined;
+        isSourceLoaded(id: string): boolean;
+        queryRenderedFeatures(): Array<{ layer?: { id?: string }; source?: string }>;
+        getCanvas(): HTMLCanvasElement;
+      };
+    }).__locatorMap;
+
+    if (!map) {
+      return {
+        styleLoaded: false,
+        basemapSources: [],
+        loadedBasemapSources: [],
+        renderedBasemapFeatureCount: 0,
+        canvasSize: { width: 0, height: 0 },
+      };
+    }
+
+    const style = map.getStyle();
+    const allSources = Object.keys(style?.sources ?? {});
+    const basemapSources = allSources.filter((id) => !overlays.has(id));
+    const loadedBasemapSources = basemapSources.filter((id) => {
+      try {
+        return map.isSourceLoaded(id);
+      } catch {
+        return false;
+      }
+    });
+
+    let renderedBasemapFeatureCount = 0;
+    try {
+      const features = map.queryRenderedFeatures();
+      renderedBasemapFeatureCount = features.filter(
+        (f) => !overlays.has(f.layer?.id ?? '') && !overlays.has(f.source ?? ''),
+      ).length;
+    } catch {
+      renderedBasemapFeatureCount = 0;
+    }
+
+    const canvas = map.getCanvas();
+    const rect = canvas.getBoundingClientRect();
+
+    return {
+      styleLoaded: map.isStyleLoaded(),
+      basemapSources,
+      loadedBasemapSources,
+      renderedBasemapFeatureCount,
+      canvasSize: { width: Math.round(rect.width), height: Math.round(rect.height) },
+    };
+  }, [...OVERLAY_IDS]);
+
+  // Capture the composited WebGL canvas frame via Playwright screenshot
+  // (MapLibre uses preserveDrawingBuffer: false, so canvas.toDataURL() can
+  // read back empty even when WebGL painted correctly). Decode the PNG in a
+  // 2D canvas and count distinct quantized colors: a blank/unloaded basemap
+  // has 0–1 colors (hidden or flat background); rendered tiles have many.
+  const canvasLocator = page.locator('.locator__map canvas.maplibregl-canvas');
+  const canvasVisible = await canvasLocator.isVisible();
+  let distinctCanvasColors = 0;
+
+  if (canvasVisible) {
+    const pngBuffer = await canvasLocator.screenshot();
+    const dataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+
+    distinctCanvasColors = await page.evaluate(async (src: string) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+
+      // Downsample slightly for speed while preserving roads/labels/parks.
+      const w = Math.min(img.naturalWidth, 240);
+      const h = Math.min(img.naturalHeight, 240);
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      if (!ctx) return 0;
+      ctx.drawImage(img, 0, 0, w, h);
+      const { data } = ctx.getImageData(0, 0, w, h);
+
+      // Quantize each channel to 8-step buckets so subtle dithering doesn't
+      // masquerade as real map geometry.
+      const colors = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i] >> 3;
+        const g = data[i + 1] >> 3;
+        const b = data[i + 2] >> 3;
+        colors.add((r << 10) | (g << 5) | b);
+      }
+      return colors.size;
+    }, dataUrl);
+  }
+
+  return {
+    ...mapState,
+    canvasVisible,
+    distinctCanvasColors,
+  };
+}
+
+test('renders geospatial basemap tiles and features in the background', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+
+  // Wait for MapLibre to finish loading style + initial vector tiles.
+  await page.waitForFunction(
+    () => {
+      const m = (window as unknown as {
+        __locatorMap?: { loaded(): boolean; isStyleLoaded(): boolean };
+      }).__locatorMap;
+      return Boolean(m && m.isStyleLoaded() && m.loaded());
+    },
+    null,
+    { timeout: 6000 },
+  );
+
+  const status = await inspectBasemap(page);
+
+  expect(status.canvasSize.width).toBeGreaterThan(0);
+  expect(status.canvasSize.height).toBeGreaterThan(0);
+  expect(status.styleLoaded, 'MapLibre style should finish loading').toBe(true);
+  expect(
+    status.loadedBasemapSources.length,
+    `Expected at least one loaded basemap source, got: ${JSON.stringify(status)}`,
+  ).toBeGreaterThan(0);
+  expect(
+    status.renderedBasemapFeatureCount,
+    'Expected rendered geospatial features (roads, boundaries, labels) in viewport',
+  ).toBeGreaterThan(0);
+  expect(
+    status.distinctCanvasColors,
+    'Basemap canvas looks blank / single-color — geospatial tiles may not have painted',
+  ).toBeGreaterThanOrEqual(4);
+});
+
+test('detects missing geospatial data when tile requests fail', async ({ page }) => {
+  // Simulate the failure mode: tile server blocked / unreachable while
+  // the app HTML, JS, and DOM pins still load normally.
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+
+  await page.goto('/');
+  await waitForMapReady(page);
+
+  const status = await inspectBasemap(page);
+
+  expect(status.loadedBasemapSources).toEqual([]);
+  expect(status.renderedBasemapFeatureCount).toBe(0);
+  expect(status.distinctCanvasColors).toBeLessThanOrEqual(1);
+});
