@@ -10,7 +10,7 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
 
     // 1. Sign in as Regional Admin
     await page.goto('/denver/login?next=/denver/admin');
-    await page.getByRole('button', { name: /regional admin/i }).click();
+    await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin/);
 
     // 2. Create a new business in Admin
@@ -111,7 +111,7 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
 
     // 3. Embed Builder in Admin updates iframe snippet between tenant-wide and single-business
     await page.goto('/denver/login?next=/denver/admin');
-    await page.getByRole('button', { name: /regional admin/i }).click();
+    await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin/);
 
     const snippetArea = page.locator('#embed-snippet');

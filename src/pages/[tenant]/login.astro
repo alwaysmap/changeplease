@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { sanitizeRedirectPath } from '../../lib/security';
 import { resolveTenantId } from '../../lib/tenant-slugs';
 import { getAdminStore } from '../../services/admin';
+import { resolvePostLoginRedirect } from '../../services/auth/rbac';
 import {
   ADMIN_SECURITY_HEADERS,
   getSessionFromRequest,
@@ -17,15 +18,12 @@ const tenantId = resolveTenantId(Astro.params.tenant);
 const store = await getAdminStore();
 const tenant = await store.getTenant(tenantId);
 const fixtureMode = isFixtureAuthMode();
-const safeNext = sanitizeRedirectPath(
-  Astro.url.searchParams.get('next'),
-  tenantId,
-  `/${tenantId}/admin`,
-);
+const rawNext = Astro.url.searchParams.get('next');
+const safeNext = rawNext ? sanitizeRedirectPath(rawNext, tenantId, '') : '';
 
 const existingUser = await getSessionFromRequest(Astro.request);
 if (existingUser) {
-  return Astro.redirect(safeNext);
+  return Astro.redirect(resolvePostLoginRedirect(existingUser, safeNext || null));
 }
 ---
 
@@ -49,7 +47,7 @@ if (existingUser) {
             data-demo-role="tenant_admin"
             data-provider="google"
           >
-            Continue with Google — Regional Admin
+            Continue with Google — Organization Admin
           </button>
           <button
             type="button"
@@ -83,7 +81,7 @@ if (existingUser) {
   const shell = document.querySelector<HTMLElement>('.auth-shell');
   const errorEl = document.getElementById('auth-error');
   const tenantId = shell?.dataset.tenantId ?? 'denver';
-  const nextUrl = shell?.dataset.next ?? `/${tenantId}/admin`;
+  const nextUrl = shell?.dataset.next ?? '';
 
   function showError(msg: string) {
     if (!errorEl) return;
@@ -95,22 +93,20 @@ if (existingUser) {
     btn.addEventListener('click', async () => {
       const demoRole = btn.dataset.demoRole;
       const provider = btn.dataset.provider ?? 'google';
-      const defaultDest =
-        demoRole === 'business_owner' ? `/${tenantId}/portal` : `/${tenantId}/admin`;
       try {
         const res = await fetch('/api/auth/session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ demoRole, tenantId, provider }),
+          body: JSON.stringify({ demoRole, tenantId, provider, next: nextUrl || null }),
         });
+        const data = (await res.json()) as { error?: string; redirectTo?: string };
         if (!res.ok) {
-          const data = (await res.json()) as { error?: string };
           showError(data.error ?? 'Sign-in failed.');
           return;
         }
-        const target =
-          demoRole === 'business_owner' && nextUrl.endsWith('/admin') ? defaultDest : nextUrl;
-        window.location.assign(target);
+        const fallback =
+          demoRole === 'business_owner' ? `/${tenantId}/portal` : `/${tenantId}/admin`;
+        window.location.assign(data.redirectTo ?? fallback);
       } catch {
         showError('Network error while signing in.');
       }

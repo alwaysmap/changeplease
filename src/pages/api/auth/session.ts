@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
-import type { SessionUser } from '../../../services/auth/rbac';
+import { resolvePostLoginRedirect, type SessionUser } from '../../../services/auth/rbac';
 import {
   ADMIN_SECURITY_HEADERS,
   createFixtureSessionToken,
@@ -47,7 +47,7 @@ export const POST: APIRoute = async ({ request }) => {
       user = {
         uid: `demo-admin-${tenantId}`,
         email: `admin@${tenantId}.example.org`,
-        displayName: 'Regional Admin',
+        displayName: 'Organization Admin',
         provider,
         role: 'tenant_admin',
         tenantId,
@@ -55,8 +55,8 @@ export const POST: APIRoute = async ({ request }) => {
     } else if (demoRole === 'super_admin') {
       user = {
         uid: 'demo-super-admin',
-        email: 'steward@example.org',
-        displayName: 'Platform Steward',
+        email: 'owner@example.org',
+        displayName: 'Site Owner',
         provider,
         role: 'super_admin',
         tenantId: null,
@@ -74,9 +74,11 @@ export const POST: APIRoute = async ({ request }) => {
       return jsonResponse({ error: 'Unsupported demoRole.' }, 400);
     }
 
+    const requestedNext = typeof body.next === 'string' ? body.next : null;
+    const redirectTo = resolvePostLoginRedirect(user, requestedNext);
     const token = createFixtureSessionToken(user);
     return jsonResponse(
-      { user },
+      { user, redirectTo },
       200,
       { 'Set-Cookie': formatSetCookieHeader(token, cookieOpts) },
     );

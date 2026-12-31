@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Official Security Regression Suite', () => {
   test('neutralizes open-redirect attempts on login ?next= parameter', async ({ page }) => {
     await page.goto('/denver/login?next=https://evil.example.com/phish');
-    await page.getByRole('button', { name: /regional admin/i }).click();
+    await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin$/);
   });
 
@@ -20,7 +20,7 @@ test.describe('Official Security Regression Suite', () => {
 
     // 2. Sign in as Regional Admin
     await page.goto('/denver/login?next=/denver/admin');
-    await page.getByRole('button', { name: /regional admin/i }).click();
+    await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin/);
 
     // 3. Cross-origin CSRF POST is blocked with 403
@@ -55,7 +55,7 @@ test.describe('Official Security Regression Suite', () => {
     const xssName = `Safe <img src=x onerror="window.__xss=1"> ${tag}`;
 
     await page.goto('/denver/login?next=/denver/admin');
-    await page.getByRole('button', { name: /regional admin/i }).click();
+    await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin/);
 
     // Create a location containing an HTML/XSS payload
