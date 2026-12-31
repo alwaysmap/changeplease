@@ -150,7 +150,7 @@ test('mobile: gap above first card is identical on fresh load and after a click'
   expect(Math.abs(afterClick! - fresh!)).toBeLessThanOrEqual(1);
 });
 
-test('landscape phone: first card is clickable even with a short viewport', async ({ page, browser }, testInfo) => {
+test('landscape phone: first card is clickable even with a short viewport', async ({ browser }, testInfo) => {
   mobileOnly(testInfo);
   // Landscape phone (844 × 390) is the tightest real-device case. The
   // user contract: we can't guarantee the first card is fully visible,

@@ -198,7 +198,12 @@ test('map center stays put when viewport resizes without layout change', async (
   // the default zoom (11) before the initial fitBounds fires (~7), making
   // the comparison fail for reasons unrelated to the resize.
   await page.evaluate(() => new Promise<void>((resolve) => {
-    const m = (window as any).__locatorMap;
+    type LocatorMap = {
+      loaded(): boolean;
+      isMoving(): boolean;
+      once(event: string, cb: () => void): void;
+    };
+    const m = (window as unknown as { __locatorMap?: LocatorMap }).__locatorMap;
     if (!m) { resolve(); return; }
     if (m.loaded() && !m.isMoving()) { resolve(); return; }
     m.once('idle', () => resolve());
@@ -207,7 +212,11 @@ test('map center stays put when viewport resizes without layout change', async (
   // Pixel offsets are too fragile — even same-center/same-zoom maps
   // produce different pin pixel positions when the container size changes.
   const mapState = () => page.evaluate(() => {
-    const map = (window as any).__locatorMap;
+    type LocatorMap = {
+      getCenter(): { lng: number; lat: number };
+      getZoom(): number;
+    };
+    const map = (window as unknown as { __locatorMap?: LocatorMap }).__locatorMap;
     if (!map) return null;
     const c = map.getCenter();
     return { lng: Math.round(c.lng * 1e6) / 1e6,

@@ -1,0 +1,33 @@
+# Local Docker stack for testing the SSR app + lightweight Firebase Auth/Firestore
+# emulators with zero GCP setup or cloud credentials.
+#
+# Usage:
+#   docker compose up --build
+#   Open http://localhost:8080 (offline fixture mode by default)
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      USE_FIXTURES: "1"
+      FIRESTORE_EMULATOR_HOST: "firebase-emulator:8080"
+      FIREBASE_AUTH_EMULATOR_HOST: "firebase-emulator:9099"
+    depends_on:
+      - firebase-emulator
+
+  firebase-emulator:
+    image: node:22-slim
+    working_dir: /workspace
+    volumes:
+      - ./firebase.json:/workspace/firebase.json:ro
+      - ./firestore.rules:/workspace/firestore.rules:ro
+    ports:
+      - "8081:8080"
+      - "9099:9099"
+    command: >
+      sh -c "apt-get update && apt-get install -y --no-install-recommends default-jre-headless &&
+      npx -y firebase-tools@latest emulators:start --only auth,firestore --project demo-sib-local"

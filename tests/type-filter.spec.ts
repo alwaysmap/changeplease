@@ -96,7 +96,7 @@ test('clicking the scrim closes the picker', async ({ page }) => {
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
   await expect(page.locator('[data-type-filter-picker]')).toBeVisible();
-  await page.locator('[data-type-filter-scrim]').click({ force: true });
+  await page.locator('[data-type-filter-scrim]').click({ position: { x: 10, y: 10 } });
   await expect(page.locator('[data-type-filter-picker]')).toBeHidden();
 });
 

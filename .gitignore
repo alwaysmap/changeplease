@@ -13,9 +13,11 @@ backups/*.json
 backups/*.zip
 !backups/.gitkeep
 
-# Playwright artifacts
+# Playwright & coverage artifacts
 test-results/
 playwright-report/
+coverage/
+*-debug.log
 
 # compound-engineering ce-review run artifacts
 .context/

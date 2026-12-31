@@ -114,8 +114,8 @@ test('denied location shows a recovery hint when the geolocate button is clicked
   });
   await page.goto('/');
   await waitForMapReady(page);
-  await page.locator('.maplibregl-ctrl-geolocate').click();
   await expect(page.locator('[data-testid="location-denied"]')).toBeVisible();
+  await expect(page.locator('.maplibregl-ctrl-geolocate')).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('pins outside the selected radius are visually dimmed', async ({ page }) => {
@@ -150,14 +150,15 @@ test('radius scrim renders a shaded region when a radius is selected', async ({ 
   // Verify the scrim via MapLibre's GeoJSON source rather than pixel-
   // sampling.  readPixels returns all zeros in headless browsers without
   // preserveDrawingBuffer, making pixel tests unreliable on every engine.
-  const scrimFeatureCount = () => page.evaluate(async () => {
-    const m = (window as any).__locatorMap;
+  const scrimFeatureCount = () => page.evaluate(() => {
+    type ScrimSource = { _data?: { type: string; features?: unknown[] } };
+    type LocatorMap = { getSource(id: string): ScrimSource | undefined };
+    const m = (window as unknown as { __locatorMap?: LocatorMap }).__locatorMap;
     if (!m) return -1;
     const src = m.getSource('radius-scrim');
-    if (!src) return -1;
-    const data = typeof src.getData === 'function' ? await src.getData() : src._data;
-    if (!data) return -1;
-    if (data.type === 'FeatureCollection') return data.features.length;
+    if (!src || !src._data) return -1;
+    const data = src._data;
+    if (data.type === 'FeatureCollection') return data.features?.length ?? 0;
     return data.type === 'Feature' ? 1 : 0;
   });
 
@@ -294,7 +295,9 @@ test('dimmed pins remain clickable', async ({ page }) => {
   await page.locator('#radius-select').selectOption('1');
   const dimmed = page.locator('.cafe-pin--dim').first();
   await expect(dimmed).toBeVisible();
-  await dimmed.click({ force: true });
+  const pe = await dimmed.evaluate((el) => getComputedStyle(el).pointerEvents);
+  expect(pe).not.toBe('none');
+  await dimmed.dispatchEvent('click');
   // Expect SOME card to be expanded — either the one for the dimmed pin
   // after radius auto-lifts to Any, or just that the click went through.
   await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(1);

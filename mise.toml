@@ -1,0 +1,22 @@
+# Hermetic toolchain definition (compatible with mise and Nix devshells).
+# Run `mise install && pnpm install` to get the exact local + CI environment.
+
+[tools]
+node = "22"
+pnpm = "12"
+# Minimal JRE 21 for the lightweight Firebase Auth + Firestore emulators.
+java = "temurin-21"
+# One-command GCP provisioning (Phase 4 infra/).
+terraform = "1"
+
+[tasks.dev]
+description = "Start local Astro dev server offline against JSON fixtures"
+run = "pnpm dev:fast"
+
+[tasks.verify]
+description = "Run full local pre-push verification (TDD history, lint, coverage, rules, E2E)"
+run = "pnpm ci:tdd-and-lint && pnpm ci:unit-and-rules && pnpm ci:e2e-and-a11y"
+
+[tasks."env:pull"]
+description = "Inject optional secrets from 1Password into .env.local (requires 1Password CLI `op`)"
+run = "op inject -i .env.op.example -o .env.local"

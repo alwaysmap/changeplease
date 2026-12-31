@@ -1,36 +1,16 @@
 #!/usr/bin/env sh
-# Pre-push hook: gate verify + Vitest unconditionally; Playwright when UI paths touched.
-# Bypass in genuine emergencies only: git push --no-verify
-#
+# Pre-push hook: mirrors the exact fail-fast GitHub Actions CI gates locally.
 # Wired up automatically via package.json's `prepare` script (git config core.hooksPath .githooks).
-# After a fresh clone, `npm install` runs that and the hook is active.
 
 set -e
 
-echo "[pre-push] verify (type check + build + a11y)..."
-npm run verify
+echo "[pre-push] 1/3 Fail-fast TDD history, lint, and typecheck..."
+pnpm ci:tdd-and-lint
 
-echo "[pre-push] test:unit (Vitest)..."
-npm run test:unit
+echo "[pre-push] 2/3 Unit tests (strict coverage) and Firestore rules..."
+pnpm ci:unit-and-rules
 
-# Detect what's about to be pushed. Prefer @{push} (git 2.5+); fall back to upstream tracking,
-# then to origin/main if the branch has never been pushed.
-remote_ref="@{push}"
-if ! git rev-parse --quiet --verify "$remote_ref" >/dev/null 2>&1; then
-  remote_ref="@{upstream}"
-fi
-if ! git rev-parse --quiet --verify "$remote_ref" >/dev/null 2>&1; then
-  remote_ref="origin/main"
-fi
+echo "[pre-push] 3/3 Unconditional a11y + multi-phone/desktop Playwright E2E..."
+pnpm ci:e2e-and-a11y
 
-changed=$(git diff --name-only "$remote_ref"..HEAD 2>/dev/null || echo "")
-
-# UI-touching paths: components, pages, e2e tests, styles
-if echo "$changed" | grep -qE '^(src/components/|src/pages/|tests/|src/styles/|.*\.css$)'; then
-  echo "[pre-push] UI paths touched; running Playwright..."
-  npm run test:visual
-else
-  echo "[pre-push] No UI changes; skipping Playwright."
-fi
-
-echo "[pre-push] All checks passed."
+echo "[pre-push] All regression gates passed."

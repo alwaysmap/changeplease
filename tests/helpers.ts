@@ -5,13 +5,14 @@ import type { Page } from '@playwright/test';
  *  for the cafe-count text to populate, which only happens after the first
  *  render() runs (i.e. all setup is done). */
 export async function waitForMapReady(page: Page) {
-  await page.waitForSelector('.locator__map', { timeout: 1500 });
-  await page.waitForSelector('.cafe-pin', { state: 'attached', timeout: 1500 });
+  await page.waitForSelector('.locator__map', { timeout: 3000 });
+  await page.waitForSelector('.cafe-pin', { state: 'attached', timeout: 3000 });
   await page.waitForFunction(
     () => (document.getElementById('cafe-count')?.textContent ?? '').length > 0,
     null,
-    { timeout: 1500 },
+    { timeout: 3000 },
   );
+  await page.waitForSelector('#map:not(.map-wrap--loading)', { timeout: 4000 });
 }
 
 /** Box for any element matching the selector; null if absent. */

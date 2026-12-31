@@ -57,7 +57,7 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
       }
     });
 
-    let renderedBasemapFeatureCount = 0;
+    let renderedBasemapFeatureCount: number;
     try {
       const features = map.queryRenderedFeatures();
       renderedBasemapFeatureCount = features.filter(
