@@ -93,6 +93,126 @@ export async function getAdminStore(): Promise<AdminStore> {
         status: 'Approved',
       });
 
+      // Live public sample directory at `/example` (embedded on the landing page)
+      await store.updateTenantSettings('example', {
+        displayName: 'Riverbend Community Network',
+        mode: 'coalition',
+        defaultCenter: { lat: 43.0731, lng: -89.4012 },
+        defaultZoom: 12,
+        listedPublicly: true,
+        aboutText:
+          'A live sample directory demonstrating how local nonprofits, social enterprises, and neighborhood initiatives appear on an interactive community map.',
+        websiteUrl: 'https://example.org/',
+      });
+
+      await store.upsertType('example', {
+        key: 'community-kitchen',
+        label: 'Community Kitchen',
+        color: '#c2410c',
+        icon: 'restaurant',
+      });
+      await store.upsertType('example', {
+        key: 'youth-hub',
+        label: 'Youth & Learning',
+        color: '#2563eb',
+        icon: 'book',
+      });
+      await store.upsertType('example', {
+        key: 'green-coop',
+        label: 'Urban Farm & Reuse',
+        color: '#15803d',
+        icon: 'leaf',
+      });
+      await store.upsertType('example', {
+        key: 'social-enterprise',
+        label: 'Social Enterprise',
+        color: '#7c3aed',
+        icon: 'shop',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-1',
+        name: 'Harbor & Hearth Kitchen',
+        address: '214 State St',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0747,
+        lng: -89.3895,
+        website: 'https://example.org/harbor-hearth',
+        mission:
+          'Paid culinary apprenticeship kitchen supporting adults rebuilding careers after housing insecurity.',
+        populationsServed: ['Job Seekers', 'Reentry'],
+        hiringModel: 'Paid 16-week culinary fellowship',
+        type: 'community-kitchen',
+        featured: true,
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-2',
+        name: 'Northside Tool & Bike Co-op',
+        address: '1120 Williamson St',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0802,
+        lng: -89.3668,
+        website: 'https://example.org/northside-coop',
+        mission:
+          'Community workshop offering free bicycle repairs, tool lending, and youth mechanic classes.',
+        populationsServed: ['Youth', 'Neighbors'],
+        type: 'green-coop',
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-3',
+        name: 'Meadowbrook Youth Studio',
+        address: '805 S Park St',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0585,
+        lng: -89.4018,
+        website: 'https://example.org/meadowbrook-studio',
+        mission:
+          'After-school recording, design, and coding studio providing free mentorship for local teens.',
+        populationsServed: ['Youth'],
+        type: 'youth-hub',
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-4',
+        name: 'Loom & Thread Goods',
+        address: '1840 Monroe St',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0654,
+        lng: -89.4176,
+        website: 'https://example.org/loom-thread',
+        mission:
+          'Fair-wage textile studio and storefront employing refugee and newcomer artisans.',
+        populationsServed: ['Refugees & Newcomers'],
+        hiringModel: 'Living-wage cooperative employment',
+        type: 'social-enterprise',
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-5',
+        name: 'Cedar Grove Urban Farm',
+        address: '2410 Atwood Ave',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0924,
+        lng: -89.3498,
+        website: 'https://example.org/cedar-grove',
+        mission:
+          'Neighborhood farm stand and greenhouse growing fresh produce for pay-what-you-can markets.',
+        populationsServed: ['Families', 'Seniors'],
+        type: 'green-coop',
+        status: 'Approved',
+      });
+
       return store;
     })();
   }
