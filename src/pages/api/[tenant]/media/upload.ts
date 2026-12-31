@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { assertSameOrigin } from '../../../../lib/security';
+import { assertSameOrigin, parseOwnedMediaKey } from '../../../../lib/security';
 import { resolveTenantId } from '../../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../../services/admin';
 import { AuthError, assertTenantRole, canEditLocationDraft } from '../../../../services/auth/rbac';
@@ -48,34 +48,44 @@ export const POST: APIRoute = async ({ params, request }) => {
 };
 
 export const DELETE: APIRoute = async ({ params, request }) => {
-  const tenantId = resolveTenantId(params.tenant);
   try {
+    const tenantId = resolveTenantId(params.tenant);
     assertSameOrigin(request);
     const user = assertTenantRole(await getSessionFromRequest(request), tenantId, 'portal');
     const body = (await request.json()) as { locationId?: string; key?: string; url?: string };
     const locationId = typeof body.locationId === 'string' ? body.locationId.trim() : '';
+    const isAdmin = user.role === 'tenant_admin' || user.role === 'super_admin';
+
+    if (!locationId && !isAdmin) {
+      throw new AuthError(403, 'A locationId is required to remove photos.');
+    }
 
     const store = await getAdminStore();
     const existing = locationId
       ? (await store.listLocations(tenantId)).find((l) => l.id === locationId)
       : undefined;
-    if (existing && !canEditLocationDraft(user, tenantId, existing)) {
+    if (!isAdmin && (!existing || !canEditLocationDraft(user, tenantId, existing))) {
       throw new AuthError(403, 'You do not have permission to remove photos for this business.');
     }
 
-    let key = typeof body.key === 'string' ? body.key.trim() : '';
-    if (!key && typeof body.url === 'string') {
-      const prefix = `/api/${encodeURIComponent(tenantId)}/media/`;
-      const idx = body.url.indexOf(prefix);
-      if (idx >= 0) {
-        key = body.url.slice(idx + prefix.length);
+    const rawKeyOrUrl =
+      (typeof body.key === 'string' && body.key.trim()) ||
+      (typeof body.url === 'string' ? body.url.trim() : '');
+
+    if (rawKeyOrUrl) {
+      if (isAdmin && !locationId) {
+        await mediaStore.deleteObject(tenantId, rawKeyOrUrl);
+      } else {
+        const ownedKey = parseOwnedMediaKey(tenantId, locationId, rawKeyOrUrl);
+        if (!ownedKey) {
+          throw new AuthError(403, 'Media key does not belong to this business.');
+        }
+        await mediaStore.deleteObject(tenantId, ownedKey);
       }
     }
-    if (key) {
-      await mediaStore.deleteObject(tenantId, key);
-    }
 
-    if (existing) {
+    // Only directory admins mutate the live listing directly; business owners submit drafts.
+    if (existing && isAdmin) {
       await store.upsertLocation(tenantId, {
         id: existing.id,
         name: existing.name,

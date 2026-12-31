@@ -11,13 +11,22 @@
 // array they have at hand.
 
 import type { LocationType } from '../services/types';
-import { LOCATION_TYPE_ICONS } from './location-type-icons';
+import { hasIcon, LOCATION_TYPE_ICONS } from './location-type-icons';
 
 export interface TypeStyle {
   color: string;
   /** Inline SVG path data, designed for a 24x24 viewBox, filled white. */
   svgPath: string;
   label: string;
+}
+
+const HEX_COLOR_SAFE_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/** Strictly validate a CSS hex color to prevent HTML/style attribute injection. */
+export function sanitizeCssColor(raw: string | null | undefined, fallback = '#888888'): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  return HEX_COLOR_SAFE_RE.test(trimmed) ? trimmed : fallback;
 }
 
 // Neutral fallback for locations whose `type` key isn't in the Types tab.
@@ -42,10 +51,16 @@ export function resolveTypeStyle(
 ): TypeStyle {
   const match = types.find((t) => t.key === typeKey);
   if (!match) return FALLBACK_STYLE;
-  const icon = LOCATION_TYPE_ICONS[match.icon];
-  if (!icon) return FALLBACK_STYLE;
+  const icon = hasIcon(match.icon) ? LOCATION_TYPE_ICONS[match.icon] : undefined;
+  if (!icon) {
+    return {
+      color: sanitizeCssColor(match.color, FALLBACK_STYLE.color),
+      svgPath: FALLBACK_STYLE.svgPath,
+      label: match.label,
+    };
+  }
   return {
-    color: match.color,
+    color: sanitizeCssColor(match.color, FALLBACK_STYLE.color),
     svgPath: icon.svgPath,
     label: match.label,
   };

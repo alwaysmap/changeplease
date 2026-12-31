@@ -1,5 +1,10 @@
 import type { APIRoute } from 'astro';
-import { assertSameOrigin, sanitizeHttpUrl, sanitizePlainText } from '../../../../lib/security';
+import {
+  assertSameOrigin,
+  sanitizeHttpUrl,
+  sanitizeMediaUrl,
+  sanitizePlainText,
+} from '../../../../lib/security';
 import { resolveTenantId } from '../../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../../services/admin';
 import { AuthError, assertTenantRole } from '../../../../services/auth/rbac';
@@ -43,7 +48,11 @@ export const POST: APIRoute = async ({ params, request }) => {
     if (body.heroGraphicUrl === null) {
       patch.heroGraphic = null;
     } else if (typeof body.heroGraphicUrl === 'string' && body.heroGraphicUrl.trim()) {
-      patch.heroGraphic = { url: body.heroGraphicUrl.trim() };
+      const safeHero = sanitizeMediaUrl(body.heroGraphicUrl);
+      if (!safeHero) {
+        return json({ error: 'Invalid hero graphic URL.' }, 400);
+      }
+      patch.heroGraphic = { url: safeHero };
     }
     if (typeof body.defaultZoom === 'number' && Number.isFinite(body.defaultZoom)) {
       patch.defaultZoom = body.defaultZoom;
