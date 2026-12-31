@@ -312,9 +312,20 @@ for (const l of approved) {
 
 
   // ---- Map setup ----
+  // In dev mode, route OpenFreeMap requests through Vite's same-origin
+  // `/__tiles` proxy so sandboxed preview WebViews that block third-party
+  // origins can still render the basemap. Stripped in production builds.
+  const TILE_ORIGIN = 'https://tiles.openfreemap.org';
+  const devTileTransform: maplibregl.RequestTransformFunction | undefined = import.meta.env.DEV
+    ? (url) => (url.startsWith(TILE_ORIGIN)
+      ? { url: `${location.origin}/__tiles${url.slice(TILE_ORIGIN.length)}` }
+      : { url })
+    : undefined;
+
   const map = new maplibregl.Map({
     container: mapEl,
-    style: 'https://tiles.openfreemap.org/styles/positron',
+    style: `${TILE_ORIGIN}/styles/positron`,
+    transformRequest: devTileTransform,
     center: [Number(mapEl.dataset.defaultLng), Number(mapEl.dataset.defaultLat)],
     zoom: Number(mapEl.dataset.defaultZoom),
     // Collapse attribution to an info icon by default; users click to expand.

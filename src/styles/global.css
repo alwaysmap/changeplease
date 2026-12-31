@@ -302,6 +302,9 @@ body:has(.locator) footer.site {
 .map-wrap--loading > :not(.map-wrap__pending) {
   visibility: hidden;
 }
+.map-wrap:not(.map-wrap--loading) .map-wrap__pending {
+  display: none;
+}
 .map-wrap__pending {
   position: absolute;
   inset: 0;
