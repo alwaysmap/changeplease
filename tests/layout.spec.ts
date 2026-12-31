@@ -109,7 +109,7 @@ test('map-wrap has the loading class in server-rendered HTML (no zoom flash)', a
   // any client JS runs. We read the HTML response directly — by the time
   // Playwright's page.goto lifecycle resolves, the client JS may have
   // already removed the class, so we can't use a runtime check here.
-  const html = await page.request.get('/').then((r) => r.text());
+  const html = await page.request.get('/denver').then((r) => r.text());
   expect(html).toContain('map-wrap--loading');
 });
 
