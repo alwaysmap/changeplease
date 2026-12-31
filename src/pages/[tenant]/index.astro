@@ -15,7 +15,7 @@ if (!tenant) {
   Astro.response.status = 404;
 }
 
-const [locations, types] = tenant
+let [locations, types] = tenant
   ? isFixtureAuthMode()
     ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
     : await Promise.all([
@@ -23,6 +23,13 @@ const [locations, types] = tenant
         dataSource.fetchTypes(tenantParam),
       ])
   : [[], []];
+
+if (tenant && tenantParam === 'example' && locations.length === 0) {
+  [locations, types] = await Promise.all([
+    store.listLocations(tenantParam),
+    store.listTypes(tenantParam),
+  ]);
+}
 ---
 {tenant ? (
   <Base

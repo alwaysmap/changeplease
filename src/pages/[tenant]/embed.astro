@@ -13,7 +13,7 @@ if (!isValidTenantSlug(tenantParam)) {
 // Allow embedding on any external site for embed routes only.
 Astro.response.headers.set('Content-Security-Policy', 'frame-ancestors *');
 
-const [allLocations, types] = isFixtureAuthMode()
+let [allLocations, types] = isFixtureAuthMode()
   ? await (async () => {
       const store = await getAdminStore();
       return Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)]);
@@ -22,6 +22,14 @@ const [allLocations, types] = isFixtureAuthMode()
       dataSource.fetchLocations(tenantParam),
       dataSource.fetchTypes(tenantParam),
     ]);
+
+if (tenantParam === 'example' && allLocations.length === 0) {
+  const store = await getAdminStore();
+  [allLocations, types] = await Promise.all([
+    store.listLocations(tenantParam),
+    store.listTypes(tenantParam),
+  ]);
+}
 
 const typesParam = Astro.url.searchParams.get('types')?.trim() ?? '';
 const requestedTypes = typesParam
