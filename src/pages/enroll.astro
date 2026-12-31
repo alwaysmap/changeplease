@@ -1,0 +1,144 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="Enroll Your Organization or Coalition"
+  description="Request a free social impact directory for your coalition or single organization."
+>
+  <section class="enroll-shell">
+    <h1>Request to Enroll</h1>
+    <p class="enroll-lead">
+      Submit your organization or regional coalition below. The Site Owner will review and approve
+      your directory in one click.
+    </p>
+
+    <form id="enroll-form" class="enroll-form">
+      <label>
+        <span>Organization or Coalition Name</span>
+        <input type="text" name="displayName" required placeholder="e.g., Austin Impact Network" />
+      </label>
+
+      <label>
+        <span>Preferred URL Slug</span>
+        <input
+          type="text"
+          name="slug"
+          required
+          placeholder="e.g., austin-impact"
+        />
+      </label>
+
+      <label>
+        <span>Directory Mode</span>
+        <select name="mode">
+          <option value="coalition">Coalition (Multiple Organizations)</option>
+          <option value="single">Single Organization</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Primary Contact Email (becomes Organization Admin)</span>
+        <input type="email" name="contactEmail" required placeholder="you@organization.org" />
+      </label>
+
+      <label>
+        <span>Notes (optional)</span>
+        <textarea name="note" rows="3" placeholder="Tell us about your community or mission"></textarea>
+      </label>
+
+      <label class="checkbox-label">
+        <input type="checkbox" name="listedPublicly" />
+        <span>List our directory publicly on the Platform Hub (optional — off by default)</span>
+      </label>
+
+      <button type="submit" class="btn-primary">Request enrollment</button>
+      <p id="enroll-status" class="enroll-status" role="status" hidden></p>
+    </form>
+  </section>
+</Base>
+
+<script>
+  const form = document.getElementById('enroll-form') as HTMLFormElement | null;
+  const statusEl = document.getElementById('enroll-status');
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const res = await fetch('/api/enrollments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: String(fd.get('displayName') ?? ''),
+        slug: String(fd.get('slug') ?? ''),
+        mode: String(fd.get('mode') ?? 'coalition'),
+        contactEmail: String(fd.get('contactEmail') ?? ''),
+        note: String(fd.get('note') ?? ''),
+        listedPublicly: fd.get('listedPublicly') === 'on',
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.textContent = res.ok
+        ? 'Enrollment request submitted — pending Site Owner approval.'
+        : (data.error ?? 'Could not submit request.');
+    }
+    if (res.ok) form.reset();
+  });
+</script>
+
+<style>
+  .enroll-shell {
+    max-width: 580px;
+    margin: 2rem auto 3rem;
+    padding: 0 1rem;
+  }
+  .enroll-lead { color: var(--muted); margin: 0 0 1.5rem; }
+  .enroll-form {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .enroll-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .enroll-form label.checkbox-label {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+  }
+  .enroll-form input[type="text"],
+  .enroll-form input[type="email"],
+  .enroll-form select,
+  .enroll-form textarea {
+    font: inherit;
+    font-weight: 400;
+    min-height: 40px;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .btn-primary {
+    min-height: 44px;
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius);
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border: none;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    align-self: flex-start;
+  }
+  .enroll-status { margin: 0; font-weight: 600; color: var(--accent, #2c5e3b); }
+</style>
