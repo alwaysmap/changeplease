@@ -258,6 +258,7 @@ interface TenantBucket {
 
 export interface MemoryAdminStoreOptions {
   env?: Record<string, string | undefined>;
+  maxPendingEnrollments?: number;
   seed?: {
     tenantId?: string;
     locations?: Location[];
@@ -283,6 +284,7 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
   const buckets = new Map<string, TenantBucket>();
   const enrollments = new Map<string, EnrollmentRequest>();
   const joinRequests = new Map<string, OrganizationJoinRequest>();
+  const maxPendingEnrollments = options.maxPendingEnrollments ?? 500;
   const siteOwners = new Map<string, SiteOwner>([
     [
       'site-owner-primary',
@@ -295,6 +297,10 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
     ],
   ]);
   const getEnv = () => options.env ?? process.env;
+
+  function getBucket(rawTenantId: string): TenantBucket | undefined {
+    return buckets.get(resolveTenantId(rawTenantId));
+  }
 
   function ensureBucket(rawTenantId: string): TenantBucket {
     const tenantId = resolveTenantId(rawTenantId);
@@ -374,12 +380,20 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
 
     async requestEnrollment(input: RequestEnrollmentInput): Promise<EnrollmentRequest> {
       assertWritable(getEnv());
+      if (enrollments.size >= maxPendingEnrollments) {
+        throw new Error('Too many pending enrollment requests. Please try again later.');
+      }
       const slug = slugifyName(input.slug);
       if (!isValidTenantSlug(slug)) {
-        throw new Error('Please choose a valid lowercase URL slug (e.g., "austin-impact").');
+        throw new Error('Please choose a valid lowercase web address (e.g., "austin-impact").');
       }
       if (buckets.has(slug)) {
         throw new Error(`Directory slug "${slug}" is already active.`);
+      }
+      for (const pending of enrollments.values()) {
+        if (pending.slug === slug) {
+          throw new Error(`An enrollment request for "${slug}" is already pending.`);
+        }
       }
       const email = input.contactEmail.trim().toLowerCase();
       if (!email || !email.includes('@')) {
@@ -422,6 +436,9 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
       const req = enrollments.get(id);
       if (!req) {
         throw new Error(`Enrollment request "${id}" not found.`);
+      }
+      if (buckets.has(req.slug)) {
+        throw new Error(`Directory slug "${req.slug}" is already active.`);
       }
       const bucket = ensureBucket(req.slug);
       bucket.tenant = TenantSchema.parse({
@@ -672,7 +689,7 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
     },
 
     async findTenant(tenantId: string): Promise<Tenant | null> {
-      return buckets.get(tenantId)?.tenant ?? null;
+      return getBucket(tenantId)?.tenant ?? null;
     },
 
     async getTenant(tenantId: string): Promise<Tenant> {
@@ -692,7 +709,8 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
     },
 
     async listLocations(tenantId: string): Promise<Location[]> {
-      return [...ensureBucket(tenantId).locations.values()];
+      const bucket = getBucket(tenantId);
+      return bucket ? [...bucket.locations.values()] : [];
     },
 
     async upsertLocation(tenantId: string, input: UpsertLocationInput): Promise<Location> {
@@ -754,7 +772,8 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
     },
 
     async listTypes(tenantId: string): Promise<LocationType[]> {
-      return [...ensureBucket(tenantId).types.values()];
+      const bucket = getBucket(tenantId);
+      return bucket ? [...bucket.types.values()] : [];
     },
 
     async upsertType(tenantId: string, input: LocationType): Promise<LocationType> {
@@ -771,7 +790,8 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
     },
 
     async listDrafts(tenantId: string): Promise<PendingDraftView[]> {
-      const bucket = ensureBucket(tenantId);
+      const bucket = getBucket(tenantId);
+      if (!bucket) return [];
       return [...bucket.drafts.values()].map((draft) => {
         const live = bucket.locations.get(draft.locationId) ?? null;
         return {
@@ -824,7 +844,8 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
     },
 
     async listMembers(tenantId: string): Promise<TenantMember[]> {
-      return [...ensureBucket(tenantId).members.values()];
+      const bucket = getBucket(tenantId);
+      return bucket ? [...bucket.members.values()] : [];
     },
 
     async upsertMember(tenantId: string, input: UpsertMemberInput): Promise<TenantMember> {
@@ -871,14 +892,18 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
     },
 
     async listCampaigns(tenantId: string, locationId?: string): Promise<Campaign[]> {
-      const all = [...ensureBucket(tenantId).campaigns.values()];
+      const bucket = getBucket(tenantId);
+      if (!bucket) return [];
+      const all = [...bucket.campaigns.values()];
       return locationId ? all.filter((c) => c.locationId === locationId) : all;
     },
 
     async findCampaignByCode(tenantId: string, code: string): Promise<Campaign | null> {
       const target = code.trim().toLowerCase();
       if (!target) return null;
-      for (const camp of ensureBucket(tenantId).campaigns.values()) {
+      const bucket = getBucket(tenantId);
+      if (!bucket) return null;
+      for (const camp of bucket.campaigns.values()) {
         if (camp.code === target) return camp;
       }
       return null;
