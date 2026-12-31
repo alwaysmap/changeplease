@@ -91,6 +91,9 @@ const defaultZoom = initialZoom ?? (singleMode ? 14 : 11);
         cursor: pointer;
         padding: 0;
       }
+      :global(astro-dev-toolbar) {
+        display: none !important;
+      }
       .embed-card {
         position: absolute;
         left: 12px;
@@ -192,6 +195,8 @@ const defaultZoom = initialZoom ?? (singleMode ? 14 : 11);
 
     <script>
       import * as maplibregl from 'maplibre-gl';
+      import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+      maplibregl.setWorkerUrl(maplibreWorkerUrl);
       import 'maplibre-gl/dist/maplibre-gl.css';
 
       interface EmbedItem {
