@@ -35,8 +35,8 @@ export const LocationSchema = z.object({
   address: z.string(),
   city: z.string(),
   state: z.string(),
-  lat: z.number().finite('lat must be a finite number'),
-  lng: z.number().finite('lng must be a finite number'),
+  lat: z.number('lat must be a finite number'),
+  lng: z.number('lng must be a finite number'),
   website: z.string().nullable(),
   mission: z.string(),
   populationsServed: z.array(z.string()),
@@ -52,9 +52,10 @@ export const LocationTypeSchema = z.object({
   key: z.string().regex(SLUG_RE, 'type key must be lowercase kebab-case'),
   label: z.string().min(1, 'label is required'),
   color: z.string().regex(HEX_COLOR_RE, 'color must be #RRGGBB'),
-  icon: z.string().refine(hasIcon, (val) => ({
-    message: `unknown icon slug "${val}". Check src/lib/location-type-icons.ts for available slugs.`,
-  })),
+  icon: z.string().refine(hasIcon, {
+    error: (iss) =>
+      `unknown icon slug "${String(iss.input)}". Check src/lib/location-type-icons.ts for available slugs.`,
+  }),
 });
 
 // Stories collection: schema-only in v1 (rendering deferred to v1.5).

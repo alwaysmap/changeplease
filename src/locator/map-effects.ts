@@ -1,4 +1,4 @@
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import { metersToLatLngDelta } from '../lib/distance';
 
 /** Animation timings. Named so every `flyTo`/`panTo` site doesn't pick its

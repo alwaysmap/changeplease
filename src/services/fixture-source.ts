@@ -8,16 +8,14 @@
 // data before promoting changes to Directus.
 
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { DataSource } from './datasource';
 import type { Story } from './types';
 import { loadFixtures, loadTypesFixture } from './fixtures';
 import { StorySchema } from './schemas';
 
-const here = dirname(fileURLToPath(import.meta.url));
 const STORIES_FIXTURE_FILE = process.env.STORIES_FIXTURE_FILE ?? 'stories.json';
-const STORIES_FIXTURE_PATH = resolve(here, '../../public/fixtures/', STORIES_FIXTURE_FILE);
+const STORIES_FIXTURE_PATH = resolve(process.cwd(), 'public/fixtures', STORIES_FIXTURE_FILE);
 
 async function loadStoriesFixture(): Promise<Story[]> {
   let raw: string;
@@ -47,9 +45,9 @@ async function loadStoriesFixture(): Promise<Story[]> {
   return validated;
 }
 
-function formatZodErrors(issues: ReadonlyArray<{ path: (string | number)[]; message: string }>): string {
+function formatZodErrors(issues: ReadonlyArray<{ path: readonly PropertyKey[]; message: string }>): string {
   return issues
-    .map((iss) => `${iss.path.length > 0 ? iss.path.join('.') : '<root>'}: ${iss.message}`)
+    .map((iss) => `${iss.path.length > 0 ? iss.path.map(String).join('.') : '<root>'}: ${iss.message}`)
     .join('; ');
 }
 

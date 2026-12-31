@@ -1,4 +1,4 @@
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import { radiusScrimFeature } from './scrim';
 import { createScrimTracker } from './scrim-tracker';
 import { animate, lerpLatLng, type AnimateHandle } from './animate';

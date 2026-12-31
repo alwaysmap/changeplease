@@ -239,7 +239,9 @@ for (const l of approved) {
 <script type="application/json" id="locator-types" is:inline set:html={JSON.stringify(types)} />
 
 <script>
-  import maplibregl from 'maplibre-gl';
+  import * as maplibregl from 'maplibre-gl';
+  import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+  maplibregl.setWorkerUrl(maplibreWorkerUrl);
   // Self-host the maplibre-gl stylesheet instead of loading from unpkg.
   // The external CDN fetch was ~123ms of render-blocking critical-path
   // latency (DNS + TLS + transfer) and introduced a third-party uptime
@@ -416,7 +418,7 @@ for (const l of approved) {
     true, // capture so we see the click before MapLibre handles it
   );
 
-  geolocate.on('geolocate', (e: GeolocationPosition) => {
+  geolocate.on('geolocate', (e) => {
     setUserDot(e.coords.latitude, e.coords.longitude);
     // Reveal the anchor toggle now that the user has a location to toggle
     // with. Default state: anchored TO user (pressed).
@@ -438,7 +440,7 @@ for (const l of approved) {
   // If the user denies location, the browser is offline, or the request
   // times out, fall back to framing the whole dataset so visitors immediately
   // see the scale of the list rather than landing on a blank default center.
-  geolocate.on('error', (e: GeolocationPositionError) => {
+  geolocate.on('error', (e) => {
     // Code 1 = PERMISSION_DENIED. Browsers won't re-prompt once denied, so
     // show a recovery hint + gray-out the geolocate button so it's obvious
     // the control is currently non-functional.
@@ -890,7 +892,7 @@ for (const l of approved) {
     }
     scheduleRender();
   });
-  map.once('load', render);
+  map.once('load', () => render());
   updateCaption();
 
 

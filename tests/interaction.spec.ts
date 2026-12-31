@@ -150,12 +150,13 @@ test('radius scrim renders a shaded region when a radius is selected', async ({ 
   // Verify the scrim via MapLibre's GeoJSON source rather than pixel-
   // sampling.  readPixels returns all zeros in headless browsers without
   // preserveDrawingBuffer, making pixel tests unreliable on every engine.
-  const scrimFeatureCount = () => page.evaluate(() => {
+  const scrimFeatureCount = () => page.evaluate(async () => {
     const m = (window as any).__locatorMap;
     if (!m) return -1;
     const src = m.getSource('radius-scrim');
-    if (!src || !src._data) return -1;
-    const data = src._data;
+    if (!src) return -1;
+    const data = typeof src.getData === 'function' ? await src.getData() : src._data;
+    if (!data) return -1;
     if (data.type === 'FeatureCollection') return data.features.length;
     return data.type === 'Feature' ? 1 : 0;
   });

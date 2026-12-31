@@ -23,10 +23,11 @@ const { location, types = [], zoom = 14 } = Astro.props;
   aria-label={`Neighborhood map showing ${location.name}`}
 ></div>
 
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-
 <script>
-  import maplibregl from 'maplibre-gl';
+  import * as maplibregl from 'maplibre-gl';
+  import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+  maplibregl.setWorkerUrl(maplibreWorkerUrl);
+  import 'maplibre-gl/dist/maplibre-gl.css';
   import { resolveTypeStyle } from '../lib/type-styles';
   import type { LocationType } from '../services/types';
   import '../styles/maplibre.css';

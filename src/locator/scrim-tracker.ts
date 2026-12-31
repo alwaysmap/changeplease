@@ -1,4 +1,4 @@
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import type { Radius } from '../lib/filterLocations';
 
 /** Drives the per-frame scrim reprojection used in map-center anchor mode.
