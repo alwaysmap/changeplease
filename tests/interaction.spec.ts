@@ -342,14 +342,37 @@ test('clicking a pin outside the active radius lifts radius to Any', async ({ pa
   // dwell, the evaluate below can sample the list between the two renders
   // and pick a slug that the second render would have un-hidden.
   await page.waitForTimeout(500);
-  const hiddenSlug = await page.evaluate(() => {
+  const target = await page.evaluate(() => {
+    const mapRect = document.querySelector('#map')?.getBoundingClientRect();
+    let fallbackSlug: string | null = null;
     for (const li of document.querySelectorAll<HTMLLIElement>('.cafe-card')) {
-      if (li.style.display === 'none') return li.dataset.slug ?? null;
+      if (li.style.display !== 'none') continue;
+      const slug = li.dataset.slug ?? null;
+      if (!slug) continue;
+      if (!fallbackSlug) fallbackSlug = slug;
+      const pin = document.querySelector<HTMLElement>(`.cafe-pin[data-slug="${slug}"]`);
+      if (pin && mapRect) {
+        const r = pin.getBoundingClientRect();
+        if (
+          r.width > 0 &&
+          r.left >= mapRect.left &&
+          r.right <= mapRect.right &&
+          r.top >= mapRect.top &&
+          r.bottom <= mapRect.bottom
+        ) {
+          return { slug, inBounds: true };
+        }
+      }
     }
-    return null;
+    return fallbackSlug ? { slug: fallbackSlug, inBounds: false } : null;
   });
-  test.skip(!hiddenSlug, 'no hidden card at 1 mi — dataset density varies');
-  await page.locator(`.cafe-pin[data-slug="${hiddenSlug}"]`).click({ force: true });
+  test.skip(!target, 'no hidden card at 1 mi — dataset density varies');
+  const pin = page.locator(`.cafe-pin[data-slug="${target!.slug}"]`);
+  if (target!.inBounds) {
+    await pin.click({ force: true });
+  } else {
+    await pin.evaluate((el: HTMLElement) => el.click());
+  }
   await expect(page.locator('#radius-select')).toHaveValue('any');
 });
 
