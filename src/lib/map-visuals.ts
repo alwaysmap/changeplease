@@ -81,3 +81,39 @@ export function buildPinSvg(style: PinSvgStyle): string {
       </svg>
     `;
 }
+
+export interface TapGuard {
+  onStart(x: number, y: number): void;
+  onMove(x: number, y: number): void;
+  onDragStart(): void;
+  shouldIgnoreClick(detail: number): boolean;
+}
+
+/**
+ * Pure gesture guard preventing map pan/scroll drags from triggering synthetic
+ * pin clicks on lift while still allowing clean taps and keyboard activation
+ * (`detail === 0`).
+ */
+export function createTapGuard(thresholdPx = 8): TapGuard {
+  let origin: { x: number; y: number } | null = null;
+  let moved = false;
+
+  return {
+    onStart(x: number, y: number) {
+      origin = { x, y };
+      moved = false;
+    },
+    onMove(x: number, y: number) {
+      if (!origin) return;
+      if (Math.hypot(x - origin.x, y - origin.y) > thresholdPx) {
+        moved = true;
+      }
+    },
+    onDragStart() {
+      moved = true;
+    },
+    shouldIgnoreClick(detail: number) {
+      return detail !== 0 && moved;
+    },
+  };
+}
