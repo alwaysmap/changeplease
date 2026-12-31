@@ -28,4 +28,16 @@ test.describe('404 Not Found & plain-language landing copy', () => {
     expect(bodyText.toLowerCase()).not.toContain('iframe');
     expect(bodyText.toLowerCase()).not.toContain('multi-tenant');
   });
+
+  test('/enroll clearly explains Coalition/Collective vs Individual Business upfront without jargon', async ({
+    page,
+  }) => {
+    await page.goto('/enroll');
+    await expect(page.locator('input[type="radio"][name="mode"][value="coalition"]')).toBeVisible();
+    await expect(page.locator('input[type="radio"][name="mode"][value="single"]')).toBeVisible();
+    const bodyText = (await page.locator('main').textContent()) ?? '';
+    expect(bodyText.toLowerCase()).toContain('collective');
+    expect(bodyText.toLowerCase()).toContain('individual business');
+    expect(bodyText.toLowerCase()).not.toContain('url slug');
+  });
 });

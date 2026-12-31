@@ -27,7 +27,7 @@ test.describe('Multi-tenant isolation across unrelated tenants (denver vs portla
 
     // 4. Per-tenant About page for portland-arts renders its own website & text
     await page.goto('/portland-arts/about');
-    await expect(page.getByRole('heading', { name: /Portland Community Arts Alliance/i })).toBeVisible();
+    await expect(page.locator('main h1')).toContainText(/About Portland Community Arts Alliance/i);
     await expect(page.getByRole('link', { name: /visit main website/i })).toHaveAttribute(
       'href',
       'https://portlandarts.net/',
