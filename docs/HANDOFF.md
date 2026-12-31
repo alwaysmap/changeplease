@@ -20,8 +20,8 @@ This 1-page checklist lets you hand off full platform administration to a non-te
 4. To undo/remove a test or retired directory, click **Delete** in the Active Directories table (or call `DELETE /api/site-owner/tenants`).
 
 ### Ship a New App Version (`latest` vs `stable` Release Channels)
-- **Early-access preview (`latest`)**: Push a pre-release git tag (`git tag v1.2.0-rc.1 && git push --tags`). GitHub Actions runs all fail-fast CI gates and deploys a zero-downtime `latest` Cloud Run tag.
-- **Promote to everyone (`stable`)**: Push a release tag (`git tag v1.2.0 && git push --tags`). All organizations on the `stable` channel automatically receive the update.
+- **Early-access preview (`latest`)**: Push a pre-release git tag (`git tag v1.2.0-rc.1 && git push --tags`). GitHub Actions runs all fail-fast CI gates and deploys a scale-to-zero `latest` Cloud Run tag.
+- **Promote to everyone (`stable`)**: Push a release tag (`git tag v1.2.0 && git push --tags`). All organizations on the `stable` channel automatically receive 100% of traffic, and the workflow automatically prunes old unreferenced Cloud Run revisions so old deploys can never linger or bill you.
 
 ### Data Safety: Freeze & Full-Platform Export / Cloud Migration
 1. Set `PLATFORM_READ_ONLY=1` on the Cloud Run service to freeze all writes (all mutation APIs return HTTP `503`).
