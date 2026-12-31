@@ -79,4 +79,39 @@ test.describe('Landing page mobile layout & live /example sample map', () => {
     await expect(page.locator('header.site h1 a')).toContainText('Riverbend Community Network');
     await expect(page.locator('.cafe-card').first()).toBeVisible();
   });
+
+  test('tapping an embedded map pin does not reset or jump parent page vertical scroll', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const iframe = page.locator('iframe[src^="/example/embed"]');
+    await expect(iframe).toBeVisible();
+
+    const frame = page.frameLocator('iframe[src^="/example/embed"]');
+    const pin = frame.locator('.cafe-pin.embed-pin').last();
+    await expect(pin).toBeVisible({ timeout: 10_000 });
+
+    // Scroll parent page so the sample map is comfortably positioned in the viewport.
+    const targetScrollY = await iframe.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const target = Math.max(0, Math.round(window.scrollY + rect.top - 120));
+      window.scrollTo(0, target);
+      return window.scrollY;
+    });
+    expect(targetScrollY).toBeGreaterThan(50);
+
+    // Click the pin via raw mouse coordinates so Playwright does not perform its own scrollIntoView.
+    const pinBox = await pin.boundingBox();
+    expect(pinBox).not.toBeNull();
+    await page.mouse.click(pinBox!.x + pinBox!.width / 2, pinBox!.y + pinBox!.height / 2);
+
+    await expect(frame.locator('.maplibregl-popup #embed-card')).toBeVisible();
+
+    const scrollYAfter = await page.evaluate(() => window.scrollY);
+    expect(
+      Math.abs(scrollYAfter - targetScrollY),
+      `Parent scrollY jumped from ${targetScrollY} to ${scrollYAfter} after tapping embedded pin`,
+    ).toBeLessThanOrEqual(2);
+  });
 });
