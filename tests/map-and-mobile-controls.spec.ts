@@ -15,7 +15,7 @@ test('map reveals and renders pins even when external tile requests fail (never 
   // so MapLibre never fires a clean tile 'load' event.
   await page.route('**://tiles.openfreemap.org/**', (route) => route.abort('failed'));
 
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   const mapEl = page.locator('#map');
@@ -26,7 +26,7 @@ test('map reveals and renders pins even when external tile requests fail (never 
 });
 
 test('Filter by type button does not overlap Within control on narrow mobile viewports', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   const controlsBox = await page.locator('.locator__controls').boundingBox();
