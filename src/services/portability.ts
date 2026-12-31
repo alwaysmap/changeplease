@@ -106,17 +106,29 @@ export function exportLocationsCsv(locations: Location[]): string {
  * Parse and validate an exported JSON bundle (upcasting older schema versions)
  * and compute a dry-run diff against existing tenant locations.
  */
-export function planTenantImport(
-  rawJson: string,
-  existingLocations: Location[],
-): TenantImportPlan {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawJson);
-  } catch (err) {
-    throw new Error(`Invalid JSON export bundle: ${(err as Error).message}`, { cause: err });
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== typeof b || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((v, i) => deepEqual(v, b[i]));
   }
+  if (typeof a === 'object') {
+    const recA = a as Record<string, unknown>;
+    const recB = b as Record<string, unknown>;
+    const keysA = Object.keys(recA);
+    const keysB = Object.keys(recB);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every((k) => Object.hasOwn(recB, k) && deepEqual(recA[k], recB[k]));
+  }
+  return false;
+}
 
+/** Validate and plan an import from an already-parsed JSON object without re-stringifying. */
+export function planTenantImportObject(
+  parsed: unknown,
+  existingLocations: Location[] = [],
+): TenantImportPlan {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid export bundle: expected top-level JSON object.');
   }
@@ -138,7 +150,7 @@ export function planTenantImport(
     const prev = existingBySlug.get(incoming.slug);
     if (!prev) {
       toCreate.push(incoming.slug);
-    } else if (JSON.stringify(prev) !== JSON.stringify(incoming)) {
+    } else if (!deepEqual(upcastLocation(prev), incoming)) {
       toUpdate.push(incoming.slug);
     } else {
       unchanged.push(incoming.slug);
@@ -155,6 +167,19 @@ export function planTenantImport(
   };
 
   return { bundle, toCreate, toUpdate, unchanged };
+}
+
+export function planTenantImport(
+  rawJson: string,
+  existingLocations: Location[],
+): TenantImportPlan {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch (err) {
+    throw new Error(`Invalid JSON export bundle: ${(err as Error).message}`, { cause: err });
+  }
+  return planTenantImportObject(parsed, existingLocations);
 }
 
 /** Build a pre-migration or manual snapshot document for `tenants/{tenantId}/snapshots/{id}`. */
