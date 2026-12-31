@@ -44,6 +44,8 @@ export interface ScrimState {
    *  `render()` so tracker state is coherent even when `render()` is
    *  deferred by a View Transition. */
   syncLifecycle(): void;
+  /** Cancel any active tween and detach map move listeners. */
+  destroy(): void;
 }
 
 export function createScrimState(deps: ScrimStateDeps): ScrimState {
@@ -124,6 +126,11 @@ export function createScrimState(deps: ScrimStateDeps): ScrimState {
       } else {
         tracker.stop();
       }
+    },
+
+    destroy() {
+      cancelTween();
+      tracker.stop();
     },
   };
 }

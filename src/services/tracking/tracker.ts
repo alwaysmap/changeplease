@@ -60,17 +60,47 @@ export function createNoopCampaignTracker(): CampaignTracker {
   };
 }
 
-export function createMemoryCampaignTracker(): CampaignTracker {
+export interface MemoryCampaignTrackerOptions {
+  maxBuckets?: number;
+  maxDays?: number;
+}
+
+const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function pruneDailyScans(dailyScans: Record<string, number>, maxDays: number): void {
+  const keys = Object.keys(dailyScans);
+  if (keys.length <= maxDays) return;
+  keys.sort();
+  const excess = keys.length - maxDays;
+  for (let i = 0; i < excess; i++) {
+    delete dailyScans[keys[i]!];
+  }
+}
+
+export function createMemoryCampaignTracker(
+  options: MemoryCampaignTrackerOptions = {},
+): CampaignTracker {
   // Keyed strictly by `${tenantId}:${locationId}` for cross-tenant isolation.
   const store = new Map<string, BusinessTrafficSummary>();
+  const maxBuckets = options.maxBuckets ?? 2000;
+  const maxDays = options.maxDays ?? 365;
 
   function getOrCreate(rawTenantId: string, locationId: string): BusinessTrafficSummary {
     const tenantId = resolveTenantId(rawTenantId);
     const key = `${tenantId}:${locationId}`;
     let entry = store.get(key);
-    if (!entry) {
-      entry = emptySummary();
+    if (entry) {
+      // Refresh LRU order
+      store.delete(key);
       store.set(key, entry);
+      return entry;
+    }
+    entry = emptySummary();
+    store.set(key, entry);
+    while (store.size > maxBuckets) {
+      const oldestKey = store.keys().next().value;
+      if (oldestKey === undefined) break;
+      store.delete(oldestKey);
     }
     return entry;
   }
@@ -94,11 +124,13 @@ export function createMemoryCampaignTracker(): CampaignTracker {
       locationId: string,
       day: string = todayKey(),
     ): Promise<void> {
+      const safeDay = DAY_KEY_RE.test(day) ? day : todayKey();
       const summary = getOrCreate(tenantId, locationId);
       summary.totalScans += 1;
       const camp = getOrCreateCampaign(summary, campaignId);
       camp.scans += 1;
-      camp.dailyScans[day] = (camp.dailyScans[day] ?? 0) + 1;
+      camp.dailyScans[safeDay] = (camp.dailyScans[safeDay] ?? 0) + 1;
+      pruneDailyScans(camp.dailyScans, maxDays);
     },
 
     async recordOutboundClick(

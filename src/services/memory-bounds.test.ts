@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createScrimState } from '../locator/scrim-state';
 import { createMemoryAdminStore } from './admin/store';
 import { createMemoryMediaStore, normalizeTenantMediaKey } from './media/storage';
@@ -28,32 +28,20 @@ describe('Wave 3 — Memory bounds, LRU eviction, non-mutating reads & teardown'
 
   it('createMemoryCampaignTracker bounds dailyScans rolling window and bucket count', async () => {
     const tracker = createMemoryCampaignTracker({ maxBuckets: 2, maxDays: 2 });
-    await tracker.recordScan({
-      tenantId: 'denver',
-      locationId: 'loc-1',
-      campaignCode: 'c1',
-      day: '2026-01-01',
-    });
-    await tracker.recordScan({
-      tenantId: 'denver',
-      locationId: 'loc-1',
-      campaignCode: 'c1',
-      day: '2026-01-02',
-    });
-    await tracker.recordScan({
-      tenantId: 'denver',
-      locationId: 'loc-1',
-      campaignCode: 'c1',
-      day: '2026-01-03',
-    });
+    await tracker.recordScan('denver', 'c1', 'loc-1', '2026-01-01');
+    await tracker.recordScan('denver', 'c1', 'loc-1', '2026-01-02');
+    await tracker.recordScan('denver', 'c1', 'loc-1', '2026-01-03');
 
     const summary = await tracker.getBusinessSummary('denver', 'loc-1');
-    expect(Object.keys(summary.dailyScans).sort()).toEqual(['2026-01-02', '2026-01-03']);
+    expect(Object.keys(summary.byCampaign.c1.dailyScans).sort()).toEqual([
+      '2026-01-02',
+      '2026-01-03',
+    ]);
     expect(summary.totalScans).toBe(3);
 
     // Adding 2 more distinct buckets evicts the oldest bucket
-    await tracker.recordScan({ tenantId: 'denver', locationId: 'loc-2', campaignCode: 'c2' });
-    await tracker.recordScan({ tenantId: 'denver', locationId: 'loc-3', campaignCode: 'c3' });
+    await tracker.recordScan('denver', 'c2', 'loc-2');
+    await tracker.recordScan('denver', 'c3', 'loc-3');
     const evicted = await tracker.getBusinessSummary('denver', 'loc-1');
     expect(evicted.totalScans).toBe(0);
   });
@@ -94,17 +82,22 @@ describe('Wave 3 — Memory bounds, LRU eviction, non-mutating reads & teardown'
     ).rejects.toThrow(/too many/i);
   });
 
-  it('ScrimState exposes destroy() to cancel in-flight tweens cleanly', () => {
-    let canceled = false;
+  it('ScrimState exposes destroy() to detach map listeners cleanly', () => {
+    const off = vi.fn();
+    const fakeMap = {
+      on: vi.fn(),
+      off,
+      getCenter: () => ({ lat: 39.7, lng: -104.9 }),
+      getSource: () => ({ setData: vi.fn() }),
+    } as unknown as Parameters<typeof createScrimState>[0]['map'];
+
     const state = createScrimState({
-      getZoom: () => 12,
-      render: () => {},
-      tween: () => () => {
-        canceled = true;
-      },
+      map: fakeMap,
+      sourceId: 'radius-scrim',
+      getFilters: () => ({ anchorToUser: false, radius: 3 }),
     });
-    state.set({ lat: 39.7, lng: -104.9, radiusMi: 3 }, { animate: true });
+    state.syncLifecycle();
     state.destroy();
-    expect(canceled).toBe(true);
+    expect(off).toHaveBeenCalled();
   });
 });
