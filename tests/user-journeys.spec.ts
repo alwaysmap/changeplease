@@ -93,8 +93,8 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await expect(page.locator('header.site-header')).toHaveCount(0);
     await expect(page.locator('.embed-pin').first()).toBeVisible();
 
-    // Click a pin to open the compact detail card with "View full page" link
-    await page.locator('.embed-pin').first().click();
+    // Click the topmost visible pin to open the compact detail card with "View full page" link
+    await page.locator('.embed-pin').last().click();
     const card = page.locator('#embed-card');
     await expect(card).toBeVisible();
     const fullLink = card.getByRole('link', { name: /view full page/i });

@@ -2,6 +2,9 @@
 import Base from '../../../layouts/Base.astro';
 import MiniMap from '../../../components/MiniMap.astro';
 import { dataSource } from '../../../services';
+import { getAdminStore } from '../../../services/admin';
+import { isFixtureAuthMode } from '../../../services/auth/session';
+import { campaignTracker } from '../../../services/tracking/tracker';
 import { isValidTenantSlug } from '../../../lib/tenant-slugs';
 import { resolveTypeStyle } from '../../../lib/type-styles';
 
@@ -12,14 +15,26 @@ if (!isValidTenantSlug(tenantParam)) {
   return new Response('Tenant not found', { status: 404 });
 }
 
-const [locations, types] = await Promise.all([
-  dataSource.fetchLocations(tenantParam),
-  dataSource.fetchTypes(tenantParam),
-]);
+const store = isFixtureAuthMode() ? await getAdminStore() : null;
+const [locations, types] = store
+  ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
+  : await Promise.all([
+      dataSource.fetchLocations(tenantParam),
+      dataSource.fetchTypes(tenantParam),
+    ]);
 
 const location = locations.find((l) => l.slug === slug);
 if (!location) {
   return new Response('Location not found', { status: 404 });
+}
+
+// Record lightweight, zero-PII, zero-coupon QR campaign scan when `?c=<code>` is present.
+const campaignCode = Astro.url.searchParams.get('c')?.trim() ?? '';
+if (campaignCode && store) {
+  const camp = await store.findCampaignByCode(tenantParam, campaignCode);
+  if (camp && camp.active && camp.locationId === location.id) {
+    await campaignTracker.recordScan(tenantParam, camp.id, location.id);
+  }
 }
 
 const typeStyle = resolveTypeStyle(location.type, types);

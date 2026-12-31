@@ -6,7 +6,12 @@
 //   - Read-time upcasting & Zod validation on all inputs/imports
 //   - Seeded from local fixtures when running offline (`USE_FIXTURES=1`)
 
-import { DEFAULT_TENANT_ID, generateUniqueSlug, resolveTenantId } from '../../lib/tenant-slugs';
+import {
+  DEFAULT_TENANT_ID,
+  generateUniqueSlug,
+  resolveTenantId,
+  slugifyName,
+} from '../../lib/tenant-slugs';
 import {
   assertWritable,
   exportLocationsCsv,
@@ -16,9 +21,11 @@ import {
 } from '../portability';
 import {
   CURRENT_SCHEMA_VERSION,
+  CampaignSchema,
   LocationSchema,
   LocationTypeSchema,
   TenantSchema,
+  type Campaign,
   type Location,
   type LocationStatus,
   type LocationType,
@@ -76,6 +83,32 @@ export interface SubmitDraftInput {
   note?: string;
 }
 
+export interface TenantMember {
+  id: string;
+  email: string;
+  displayName: string;
+  role: 'tenant_admin' | 'business_owner';
+  locationIds: string[];
+  createdAt: string;
+}
+
+export interface UpsertMemberInput {
+  id?: string;
+  email: string;
+  displayName: string;
+  role: 'tenant_admin' | 'business_owner';
+  locationIds?: string[];
+}
+
+export interface UpsertCampaignInput {
+  id?: string;
+  locationId: string;
+  locationSlug: string;
+  name: string;
+  code?: string;
+  active?: boolean;
+}
+
 export interface AdminStore {
   getTenant(tenantId: string): Promise<Tenant>;
   updateTenantSettings(tenantId: string, patch: Partial<Tenant>): Promise<Tenant>;
@@ -89,6 +122,13 @@ export interface AdminStore {
   submitDraft(tenantId: string, input: SubmitDraftInput): Promise<LocationDraft>;
   approveDraft(tenantId: string, locationId: string): Promise<Location>;
   rejectDraft(tenantId: string, locationId: string): Promise<boolean>;
+  listMembers(tenantId: string): Promise<TenantMember[]>;
+  upsertMember(tenantId: string, input: UpsertMemberInput): Promise<TenantMember>;
+  removeMember(tenantId: string, id: string): Promise<boolean>;
+  listCampaigns(tenantId: string, locationId?: string): Promise<Campaign[]>;
+  findCampaignByCode(tenantId: string, code: string): Promise<Campaign | null>;
+  upsertCampaign(tenantId: string, input: UpsertCampaignInput): Promise<Campaign>;
+  deleteCampaign(tenantId: string, id: string): Promise<boolean>;
   exportTenant(tenantId: string, format: 'json' | 'csv'): Promise<string>;
   importTenant(
     tenantId: string,
@@ -103,6 +143,8 @@ interface TenantBucket {
   types: Map<string, LocationType>;
   stories: Map<string, Story>;
   drafts: Map<string, LocationDraft>;
+  members: Map<string, TenantMember>;
+  campaigns: Map<string, Campaign>;
 }
 
 export interface MemoryAdminStoreOptions {
@@ -142,6 +184,8 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
         types: new Map(),
         stories: new Map(),
         drafts: new Map(),
+        members: new Map(),
+        campaigns: new Map(),
       };
       buckets.set(tenantId, bucket);
     }
@@ -298,6 +342,88 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
       return ensureBucket(tenantId).drafts.delete(locationId);
     },
 
+    async listMembers(tenantId: string): Promise<TenantMember[]> {
+      return [...ensureBucket(tenantId).members.values()];
+    },
+
+    async upsertMember(tenantId: string, input: UpsertMemberInput): Promise<TenantMember> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      const email = input.email.trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        throw new Error('A valid member email is required.');
+      }
+      const displayName = input.displayName.trim();
+      if (!displayName) {
+        throw new Error('Member displayName is required.');
+      }
+      const id =
+        input.id?.trim() || `mem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const existing = bucket.members.get(id);
+      const record: TenantMember = {
+        id,
+        email,
+        displayName,
+        role: input.role,
+        locationIds: input.locationIds ?? existing?.locationIds ?? [],
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+      };
+      bucket.members.set(id, record);
+      return record;
+    },
+
+    async removeMember(tenantId: string, id: string): Promise<boolean> {
+      assertWritable(getEnv());
+      return ensureBucket(tenantId).members.delete(id);
+    },
+
+    async listCampaigns(tenantId: string, locationId?: string): Promise<Campaign[]> {
+      const all = [...ensureBucket(tenantId).campaigns.values()];
+      return locationId ? all.filter((c) => c.locationId === locationId) : all;
+    },
+
+    async findCampaignByCode(tenantId: string, code: string): Promise<Campaign | null> {
+      const target = code.trim().toLowerCase();
+      if (!target) return null;
+      for (const camp of ensureBucket(tenantId).campaigns.values()) {
+        if (camp.code === target) return camp;
+      }
+      return null;
+    },
+
+    async upsertCampaign(tenantId: string, input: UpsertCampaignInput): Promise<Campaign> {
+      assertWritable(getEnv());
+      const bucket = ensureBucket(tenantId);
+      const id =
+        input.id?.trim() || `camp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const existing = bucket.campaigns.get(id);
+      const code = slugifyName(input.code?.trim() || input.name);
+
+      for (const other of bucket.campaigns.values()) {
+        if (other.id !== id && other.code === code) {
+          throw new Error(`Campaign code "${code}" is already in use in this tenant.`);
+        }
+      }
+
+      const record = CampaignSchema.parse({
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        id,
+        locationId: input.locationId,
+        locationSlug: input.locationSlug,
+        name: input.name.trim(),
+        code,
+        active: input.active ?? existing?.active ?? true,
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+      });
+      bucket.campaigns.set(id, record);
+      return record;
+    },
+
+    async deleteCampaign(tenantId: string, id: string): Promise<boolean> {
+      assertWritable(getEnv());
+      return ensureBucket(tenantId).campaigns.delete(id);
+    },
+
     async exportTenant(tenantId: string, format: 'json' | 'csv'): Promise<string> {
       const resolved = resolveTenantId(tenantId);
       const bucket = ensureBucket(resolved);
@@ -305,7 +431,12 @@ export function createMemoryAdminStore(options: MemoryAdminStoreOptions = {}): A
       if (format === 'csv') {
         return exportLocationsCsv(locations);
       }
-      const bundle = exportTenantBundle(bucket.tenant, [...bucket.types.values()], locations);
+      const bundle = exportTenantBundle(
+        bucket.tenant,
+        [...bucket.types.values()],
+        locations,
+        [...bucket.campaigns.values()],
+      );
       return JSON.stringify(bundle, null, 2);
     },
 

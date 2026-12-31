@@ -1,0 +1,42 @@
+---
+import EmbedMap from '../../../components/EmbedMap.astro';
+import { isValidTenantSlug } from '../../../lib/tenant-slugs';
+import { dataSource } from '../../../services';
+import { getAdminStore } from '../../../services/admin';
+import { isFixtureAuthMode } from '../../../services/auth/session';
+
+const tenantParam = Astro.params.tenant ?? '';
+const slug = Astro.params.slug ?? '';
+if (!isValidTenantSlug(tenantParam)) {
+  return new Response('Tenant not found', { status: 404 });
+}
+
+Astro.response.headers.set('Content-Security-Policy', 'frame-ancestors *');
+
+const [locations, types] = isFixtureAuthMode()
+  ? await (async () => {
+      const store = await getAdminStore();
+      return Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)]);
+    })()
+  : await Promise.all([
+      dataSource.fetchLocations(tenantParam),
+      dataSource.fetchTypes(tenantParam),
+    ]);
+
+const location = locations.find((l) => l.slug === slug);
+if (!location) {
+  return new Response('Location not found', { status: 404 });
+}
+
+const compact = Astro.url.searchParams.get('compact') === '1';
+const zoomParam = Number(Astro.url.searchParams.get('zoom'));
+const initialZoom = Number.isFinite(zoomParam) && zoomParam >= 1 && zoomParam <= 20 ? zoomParam : 14;
+---
+<EmbedMap
+  tenantId={tenantParam}
+  locations={[location]}
+  types={types}
+  singleMode={true}
+  compact={compact}
+  initialZoom={initialZoom}
+/>
