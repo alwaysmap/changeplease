@@ -1,6 +1,6 @@
 ---
 name: Social Impact Businesses
-last_updated: 2026-05-05
+last_updated: 2026-12-30
 ---
 
 # Social Impact Businesses Strategy
@@ -11,68 +11,70 @@ Social impact businesses are small (≤5-location) for-profits and non-profits �
 
 ## Our approach
 
-We win by being the **curated** catalog. Every listing is human-vetted (today by an admin, eventually by regional coordinators), so visitors trust that what they see is real social-impact work. The catalog stays a clearing house and jumping-off point: short stories of *who* and *what* a visitor is supporting. It does not duplicate hours, menus, or deep mission content that already lives on each business's own site.
+We win by being the **curated, zero-friction catalog** that any regional organization can run for free or near-free. Every listing is human-vetted by regional admins, while small businesses can sign in with their own Google or Apple account to keep their profile fresh and generate promotional QR/social tools. The catalog stays a clearing house and jumping-off point: short stories of *who* and *what* a visitor is supporting, embeddable on partner websites, with full data portability so no organization is ever locked in.
 
 ## Who it's for
 
-**Primary:** The on-the-ground consumer with a near-term spending decision — a coffee on the way to work, lunch out, a Saturday-afternoon bookstore stop. They are hiring the catalog to answer *"which social impact businesses are near me, and what kind of impact does each one have?"* so they can spend with intention.
+**Primary:** The on-the-ground consumer with a near-term spending decision — a coffee on the way to work, lunch out, a Saturday-afternoon bookstore stop, or scanning a QR code at a local event. They are hiring the catalog to answer *"which social impact businesses are near me, and what kind of impact does each one have?"* so they can spend with intention.
 
-**Secondary:** The offsite or event organizer sourcing vendors for a 40-person lunch, team swag, or company catering. Same catalog, planned-and-compared use rather than walk-up.
+**Secondary:**
+- **Regional community organizations** curating a local map with zero technical setup, strict data isolation, and one-click data export.
+- **Participating small businesses** promoting their mission via printable in-store/event QR codes, social link previews, and lightweight traffic rollups.
+- **Event / offsite organizers** sourcing mission-driven vendors.
 
 ## Key metrics
 
 These are the questions the catalog must answer over time. Specific triggers, calculations, and instrumentation live in the implementation plans.
 
-- **Verified listings live (v1).** How many businesses has the curation pipeline put on the map? A flat line tells us the pipeline has stalled.
-- **Catalog visit signal (v1).** How many people are landing on per-location pages? Indicates whether the catalog is being viewed at all.
-- **Spending-intent signal (v1.5).** How often does a visit to a location page produce an outbound action — Directions or a click through to the business's own site? The most reliable proxy for "moving toward real-world spend."
-- **In-store referral signal (v1.5).** How often does someone discover the catalog from inside a participating business and then visit another business in it? The cleanest evidence of cross-business compounding.
-- **Peer-share signal (v1.5).** How often does a visitor share a catalog page with someone beside them in a way that produces a new visit? The cleanest evidence that the catalog is contagious.
+- **Verified listings live.** How many vetted businesses are live on each regional map?
+- **Catalog visit signal.** How many people are landing on per-location pages?
+- **Campaign & QR scan signal.** How much traffic does each business generate from in-store signage and event QR codes (rolled up per business via pluggable first-party tracking)?
+- **Spending-intent signal.** How often does a visit to a location page produce an outbound action — Directions or a click through to the business's own site?
+- **Partner embed adoption.** How many local websites embed the regional map?
 
 ## Tracks
 
-Each track is tagged with the milestone in which it activates.
+### Multi-tenant platform & data safety (Phase 1 + Phase 4)
 
-### Curation pipeline (v1 + v1.5)
+A centrally operated, near-free **Google Cloud Run + Cloud Firestore + Firebase Auth** platform with strict per-tenant isolation (`tenants/{tenantId}/...` + Firestore Security Rules), additive/read-time-upcasted schema migrations, one-click JSON/CSV Export & Import/Restore, and automatic release-channel upgrades (`stable` / `latest`).
 
-The path from a candidate business to a published, vetted listing. v1 runs through editor-direct entry and the qualification rubric David owns. v1.5 reopens public submissions through a moderated form. Eventual handoff to regional coordinators.
+_Why it serves the approach:_ regional organizations get zero-ops hosting and automatic bug fixes while keeping complete ownership and portability of their business list.
 
-_Why it serves the approach:_ this is where the curation bar lives, and the curation bar is the killer feature of the catalog.
+### Curation & business portal (Phase 2)
 
-### Consumer surface (v1 + v1.5)
+Built-in web workflows replacing Google Sheets / third-party CMS tools. Regional admins approve and manage listings; small businesses sign in via **Google or Apple** to claim/update their listing (gated by admin approval) and access their promotional tools.
 
-The public site the consumer taps: map, type filters, location pages, look and feel. v1 includes the data-backbone migration. v1.5 adds public stories rendering, gated by an employee-consent workflow.
+_Why it serves the approach:_ lowers friction for both curators and businesses while keeping the human-vetted curation bar intact.
 
-_Why it serves the approach:_ the curation only matters if the consumer can find the catalog and use it without friction.
+### Consumer surface & embeddable map (Phase 1 + Phase 3)
 
-### Partnership outreach (v1, parallel with the build)
+The public Astro + MapLibre + OpenFreeMap experience: interactive map, type filters, SSR per-location pages with instant Open Graph social previews, and a copy-paste **`<iframe>` embeddable map** (`/<tenant>/embed` for all businesses in a tenant, or `/<tenant>/<business>/embed` for a single business) with configurable sizing for partner websites.
 
-The relationships that make a curated catalog real. Andy leverages the Denver coffee-shop circle and the LinkedIn map post that started the project. David leans on the recovery-friendly-workplace network. The v1 target is three confirmed real businesses for cutover and a warm pipeline for v1.5 expansion.
+_Why it serves the approach:_ meets consumers wherever they already browse local community sites without friction.
 
-_Why it serves the approach:_ a curated catalog with zero listings teaches funders nothing. Partnership outreach is what makes the curation bar visible at launch.
+### Promotional QR & pluggable campaign tracking (Phase 3)
 
-### Referral loop (v1.5)
+Per-business promotional toolkit: print-ready counter/event flyers, downloadable PNG/SVG QR codes, rich social sharing, and lightweight first-party event/campaign tracking behind a swappable `CampaignTracker` interface that rolls up traffic to each business.
 
-The network mechanic in two flavors. The first is peer-to-peer phone-to-phone QR scans where a viewer shares the page they are on with someone beside them. The second is business-printed unique-per-business signage that turns each participating business into a tracked entry point. The implementation plan names the specific instrumentation.
-
-_Why it serves the approach:_ this turns every participating business into an entry point and creates the cross-business compounding that no generic directory has.
+_Why it serves the approach:_ turns every participating business and local event into a measurable entry point and gives small businesses tangible promotional value.
 
 ## Milestones
 
-We ship in timeboxed Shape Up bets: fixed appetite, variable scope. Scope is cut to fit the timebox; the date does not slip.
+- **Phase 1 — Hardened pnpm/mise TDD gates, multi-tenant core & data safety.** `mise.toml` + `pnpm` toolchain, Astro SSR, strict Firestore tenant isolation + security rules, versioned Zod schemas with read-time upcasting, and JSON/CSV export/import.
+- **Phase 2 — Auth, admin & business portal.** Google/Apple Sign-In, regional admin dashboard, and business-owner claim/edit approval workflow.
+- **Phase 3 — Embeddable map & promo kit.** `/<tenant>/embed` + `/<tenant>/<business>/embed` + embed builder, printable QR flyers, SSR social previews, and pluggable `CampaignTracker` with business traffic rollups.
+- **Phase 4 — Release channels & deploy pipeline.** Cloud Run packaging, slim tag-triggered release automation (`stable` / `latest` channels), and restore drills.
 
-- **v1 — Production-ready data backbone.** Roughly five-week bet from 2026-05-05 targeting a mid-June 2026 public launch. Detailed scope, units, and gates live in [docs/plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md](docs/plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md).
-- **v1.5 — Distribution and Stories public.** Next bet, scoped after v1 lives. Brings the referral loop online, ships public stories with consent workflow, and reopens the public suggest-an-edit form.
-- **v2 — Multi-city.** Extends the catalog beyond Denver. Per-city ownership and per-city editorial.
+Detailed architecture and unit breakdown live in [docs/plans/2026-12-30-001-feat-multi-tenant-firebase-platform-plan.md](docs/plans/2026-12-30-001-feat-multi-tenant-firebase-platform-plan.md).
 
 ## Not working on
 
 - No paid placements or sponsored listings, because they would compromise the curation bet.
-- No reviews or ratings, because that is a different product solving a different problem.
+- No reviews, ratings, or consumer accounts — visitors browse anonymously.
 - No duplication of hours, menus, or deep mission content, because those already live on each business's own site.
-- No public suggestion form in v1; that ships in v1.5 once the editor self-service flow has lived a few weeks.
-- No fundraising in 2026; the project runs on volunteer time and a roughly $40/month cost envelope.
+- No coupons, discounts, or POS integrations — pure lightweight landing campaign tracking only, kept pluggable for future tools.
+- No third-party ad/analytics trackers (no GA, no cookies, no PII).
 
 ## Marketing
 
-**One-liner:** A curated catalog of small businesses whose mission is to employ and uplift people in recovery, reentry, and underserved communities — so consumers can spend with intention and see who their dollars support.
+**One-liner:** A curated, embeddable catalog of small businesses whose mission is to employ and uplift people in recovery, reentry, and underserved communities — with built-in QR/social promotion and zero-ops setup for regional organizers.
