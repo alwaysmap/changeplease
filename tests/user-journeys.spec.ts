@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers & embeds', () => {
   test('admin creates, uses, tracks, and undoes business, member, and QR campaign across pages', async ({

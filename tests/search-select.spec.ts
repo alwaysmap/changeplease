@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 // Search → select integration matrix. Covers the starting-state ×

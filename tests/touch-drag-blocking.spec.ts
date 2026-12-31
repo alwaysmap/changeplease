@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // Reproduction attempt for the user-reported regression: back-to-back map
 // drags on mobile/tablet lose every other input under load. Hypothesis:
