@@ -89,7 +89,22 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
   let distinctCanvasColors = 0;
 
   if (canvasVisible) {
-    const pngBuffer = await canvasLocator.screenshot();
+    // Hide DOM overlays (pins, map controls, mobile bottom sheet) for the
+    // screenshot so distinctCanvasColors measures only the WebGL basemap
+    // canvas itself — preventing DOM markers from masking a blank basemap or
+    // tripping the tile-failure test after revealMap() runs.
+    const pngBuffer = await canvasLocator.screenshot({
+      style: [
+        '.maplibregl-marker,',
+        '.maplibregl-control-container,',
+        '.maplibregl-popup,',
+        '.locator__sidebar,',
+        '.map-wrap__pending,',
+        '.map-wrap__denied {',
+        '  visibility: hidden !important;',
+        '}',
+      ].join('\n'),
+    });
     const dataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
 
     distinctCanvasColors = await page.evaluate(async (src: string) => {
@@ -97,15 +112,22 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
       img.src = src;
       await img.decode();
 
+      // Crop a small inset from the edges so fractional-pixel container
+      // borders / border-radius anti-aliasing on 2x/3x DPR screens cannot
+      // introduce extra edge colors on an otherwise blank canvas.
+      const inset = Math.min(8, Math.floor(Math.min(img.naturalWidth, img.naturalHeight) / 10));
+      const sw = img.naturalWidth - inset * 2;
+      const sh = img.naturalHeight - inset * 2;
+
       // Downsample slightly for speed while preserving roads/labels/parks.
-      const w = Math.min(img.naturalWidth, 240);
-      const h = Math.min(img.naturalHeight, 240);
+      const w = Math.min(sw, 240);
+      const h = Math.min(sh, 240);
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
       const ctx = c.getContext('2d');
       if (!ctx) return 0;
-      ctx.drawImage(img, 0, 0, w, h);
+      ctx.drawImage(img, inset, inset, sw, sh, 0, 0, w, h);
       const { data } = ctx.getImageData(0, 0, w, h);
 
       // Quantize each channel to 8-step buckets so subtle dithering doesn't
