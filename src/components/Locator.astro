@@ -1,11 +1,13 @@
 ---
 import type { Location, LocationType } from '../services/types';
 import { selectFeaturedSlugs } from '../lib/filterLocations';
+import { buildLocationPath, serializeJsonForScript } from '../lib/html';
 import TypeFilter from './TypeFilter.astro';
 
 interface Props {
   locations: Location[];
   types: LocationType[];
+  tenantId?: string;
   tenantSlug?: string;
   defaultLat?: number;
   defaultLng?: number;
@@ -15,12 +17,13 @@ interface Props {
 const {
   locations,
   types,
+  tenantId: rawTenantId,
   tenantSlug,
   defaultLat = 39.7392,
   defaultLng = -104.9903,
   defaultZoom = 11,
 } = Astro.props;
-const locationBase = tenantSlug ? `/${encodeURIComponent(tenantSlug)}/location` : '/location';
+const tenantId = rawTenantId ?? tenantSlug;
 
 // Server-side payload for the client. Only the fields the locator needs.
 // Approved + Soon both appear on the map. Hidden locations keep their detail
@@ -62,7 +65,7 @@ for (const l of approved) {
   else initialCounts[l.type] = 1;
 }
 ---
-<section class="locator" aria-label="Location finder">
+<section class="locator" aria-label="Location finder" data-tenant-id={tenantId ?? ''}>
   <div class="locator__controls">
     <TypeFilter types={types} counts={initialCounts} />
     <label class="radius-select">
@@ -123,7 +126,6 @@ for (const l of approved) {
       data-default-lat={defaultLat}
       data-default-lng={defaultLng}
       data-default-zoom={defaultZoom}
-      data-location-base={locationBase}
     >
       {/* Visible only while .map-wrap--loading is set (see the script: we
           wait for geolocation before revealing the map on return visits to
@@ -230,7 +232,10 @@ for (const l of approved) {
                       target="_blank"
                       rel="noopener"
                     >Directions</a>
-                    <a class="cafe-card__action cafe-card__action--primary" href={`${locationBase}/${encodeURIComponent(c.slug)}`}>Details →</a>
+                    <a
+                      class="cafe-card__action cafe-card__action--primary"
+                      href={buildLocationPath(c.slug, tenantId)}
+                    >Details →</a>
                   </div>
                 </div>
               </li>
@@ -248,8 +253,8 @@ for (const l of approved) {
   </div>
 </section>
 
-<script type="application/json" id="locator-data" is:inline set:html={JSON.stringify(approved)} />
-<script type="application/json" id="locator-types" is:inline set:html={JSON.stringify(types)} />
+<script type="application/json" id="locator-data" is:inline set:html={serializeJsonForScript(approved)} />
+<script type="application/json" id="locator-types" is:inline set:html={serializeJsonForScript(types)} />
 
 <script>
   import * as maplibregl from 'maplibre-gl';
@@ -269,7 +274,8 @@ for (const l of approved) {
     stripNoisyBasemapLayers,
   } from '../lib/map-visuals';
   import type { LocationType } from '../services/types';
-  import { escapeHtml } from '../lib/html';
+  import { buildLocationPath, escapeHtml } from '../lib/html';
+  const locatorTenantId = document.querySelector<HTMLElement>('section.locator')?.dataset.tenantId || undefined;
   import { haversineMeters, formatDistance, latLngDeltaToMeters } from '../lib/distance';
   import { searchLocations } from '../lib/search';
   import {
@@ -564,7 +570,6 @@ for (const l of approved) {
   }
 
   // ---- Marker bookkeeping ----
-  const locationBase = mapEl.dataset.locationBase || '/location';
   type MarkerEntry = { location: LocatorLocation; marker: maplibregl.Marker; popup: maplibregl.Popup; pinEl: HTMLElement };
   const entries: MarkerEntry[] = locations.map((c) => {
     const popup = new maplibregl.Popup({
@@ -581,7 +586,7 @@ for (const l of approved) {
       maxWidth: '260px',
     }).setHTML(
       `<div class="popup">` +
-        `<a class="popup__name" href="${locationBase}/${encodeURIComponent(c.slug)}">` +
+        `<a class="popup__name" href="${buildLocationPath(c.slug, locatorTenantId)}">` +
           (c.featured ? '<span class="featured-star" aria-label="Featured">\u2605</span> ' : '') +
           `${escapeHtml(c.name)}` +
         `</a>` +
