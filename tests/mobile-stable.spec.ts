@@ -23,7 +23,7 @@ function mobileOnly(testInfo: { project: { use: { viewport?: { width: number } |
 
 test('mobile: header/map/controls do not shift when a card is tapped', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.evaluate(() => window.scrollTo(0, 500));
   await page.waitForTimeout(150);
@@ -72,7 +72,7 @@ test('mobile: header/map/controls do not shift when a card is tapped', async ({ 
 
 test('mobile: tapping a card pops it to the top of the visible list', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.evaluate(() => window.scrollTo(0, 500));
   const targetSlug = await page.evaluate(() => {
@@ -94,7 +94,7 @@ test('mobile: tapping a card pops it to the top of the visible list', async ({ p
 
 test('mobile: popped-to-top card lands with a visible gap below the map', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.evaluate(() => window.scrollTo(0, 500));
   const targetSlug = await page.evaluate(() => {
@@ -115,7 +115,7 @@ test('mobile: popped-to-top card lands with a visible gap below the map', async 
 
 test('mobile: gap above first card is identical on fresh load and after a click', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   const measureGap = () => page.evaluate(() => {
@@ -159,7 +159,7 @@ test('landscape phone: first card is clickable even with a short viewport', asyn
   // under a full card's worth of room for the list.
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const p = await ctx.newPage();
-  await p.goto('/');
+  await p.goto('/denver');
   await waitForMapReady(p);
   const m = await p.evaluate(() => {
     const first = document.querySelector('.cafe-list > .cafe-card:not([style*="display: none"])') as HTMLElement | null;
@@ -179,7 +179,7 @@ test('landscape phone: first card is clickable even with a short viewport', asyn
 
 test('mobile: card list fills all available space between map and footer', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // The list is the scroll container; the footer is compact (see
   // global.css: padding: 2px on mobile) but visible. The sidebar's bottom
@@ -202,7 +202,7 @@ test('mobile: card list fills all available space between map and footer', async
 
 test('mobile: cafe-search dropdown results are visible below the input', async ({ page }, testInfo) => {
   mobileOnly(testInfo);
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('#cafe-search-input').fill('coffee');
   await expect(page.locator('.cafe-search__result').first()).toBeAttached();
@@ -244,7 +244,7 @@ test('map pins render at distinct positions, not stacked vertically in flow', as
   // positioned by their inline `transform: translate(Xpx, Ypx)`, so the
   // canvas container grew to ~3000px tall and every pin stacked into a
   // single column below the map. This test rejects either failure mode.
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.waitForTimeout(500);
   const m = await page.evaluate(() => {
@@ -282,7 +282,7 @@ test('mobile: site header is visible from first paint on refresh', async ({ page
     await new Promise((r) => setTimeout(r, 2500));
     await route.continue();
   });
-  const nav = page.goto('/', { waitUntil: 'domcontentloaded' });
+  const nav = page.goto('/denver', { waitUntil: 'domcontentloaded' });
   // As soon as DOMContentLoaded fires, the header must be visible even if
   // the fonts stylesheet is still pending. One assertion, early.
   await nav;

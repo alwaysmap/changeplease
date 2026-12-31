@@ -45,7 +45,7 @@ const CAFE_SLUG = 'park-hill-perch';
 const CAFE_QUERY = 'perch';
 
 async function waitReady(page: Page) {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 }
 
