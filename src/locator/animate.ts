@@ -16,6 +16,10 @@ export function animate<T>(opts: {
   ease?: (t: number) => number;
 }): AnimateHandle {
   const ease = opts.ease ?? easeOutCubic;
+  if (opts.ms <= 0) {
+    opts.onTick(opts.to);
+    return { cancel: () => {} };
+  }
   const start = performance.now();
   let raf = 0;
   // `cancelAnimationFrame` only cancels frames not yet dispatched; a frame
@@ -26,7 +30,7 @@ export function animate<T>(opts: {
   let cancelled = false;
   const step = (now: number) => {
     if (cancelled) return;
-    const t = Math.min(1, (now - start) / opts.ms);
+    const t = Math.max(0, Math.min(1, (now - start) / opts.ms));
     const value = opts.lerp(opts.from, opts.to, ease(t));
     opts.onTick(value);
     if (t < 1) raf = requestAnimationFrame(step);

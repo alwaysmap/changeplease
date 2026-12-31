@@ -43,67 +43,87 @@ export async function fetchLocations(): Promise<Location[]> {
     throw new Error(`[sheets] CSV fetch failed: ${res.status} ${await res.text().catch(() => '')}`);
   }
   const csv = await res.text();
+  return parseLocationsFromCsv(csv, sheetTab);
+}
+
+/** Pure CSV-to-Location[] parser shared by Google Sheets fetch and unit tests. */
+export function parseLocationsFromCsv(csv: string, sheetTab = 'Locations'): Location[] {
   const rows = parseCsv(csv);
   if (rows.length === 0) return [];
 
-  const headers = rows[0].map((h) => h.trim());
-  const indexOf = (name: string) => {
-    const i = headers.indexOf(name);
-    if (i < 0) {
+  const headerIndex = new Map<string, number>();
+  rows[0].forEach((h, i) => {
+    const trimmed = h.trim();
+    if (trimmed && !headerIndex.has(trimmed)) headerIndex.set(trimmed, i);
+  });
+
+  const cols: Record<string, number> = {};
+  for (const name of REQUIRED_HEADERS) {
+    const idx = headerIndex.get(name);
+    if (idx === undefined) {
       throw new Error(
         `[sheets] Required column header "${name}" not found in sheet "${sheetTab}". ` +
-        `Found headers: ${headers.join(', ')}. ` +
-        `If you renamed this column, either rename it back or update src/services/sheets.ts.`
+          `Found headers: ${rows[0].map((h) => h.trim()).join(', ')}. ` +
+          `If you renamed this column, either rename it back or update src/services/sheets.ts.`,
       );
     }
-    return i;
-  };
-  for (const h of REQUIRED_HEADERS) indexOf(h);
+    cols[name] = idx;
+  }
 
-  const cols = Object.fromEntries(REQUIRED_HEADERS.map((h) => [h, indexOf(h)])) as Record<string, number>;
+  const optionalIdx = (name: string): number => headerIndex.get(name) ?? -1;
+  const colVal = (row: string[], name: string): string => {
+    const idx = cols[name] ?? optionalIdx(name);
+    return idx >= 0 ? (row[idx] ?? '').trim() : '';
+  };
 
   const locations: Location[] = [];
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
     if (!row || row.length === 0) continue;
-    const name = (row[cols.Name] ?? '').trim();
-    const statusRaw = (row[cols.Status] ?? '').trim();
+    const name = colVal(row, 'Name');
+    const statusRaw = colVal(row, 'Status');
     if (!name) continue;
     if (statusRaw !== 'Approved' && statusRaw !== 'Hidden' && statusRaw !== 'Soon') continue;
 
-    const lat = Number(row[cols.Lat]);
-    const lng = Number(row[cols.Lng]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const rawLat = colVal(row, 'Lat');
+    const rawLng = colVal(row, 'Lng');
+    let lat: number | null = null;
+    let lng: number | null = null;
+    if (rawLat !== '' || rawLng !== '') {
+      const parsedLat = Number(rawLat);
+      const parsedLng = Number(rawLng);
+      if (rawLat === '' || rawLng === '' || !Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+        continue;
+      }
+      lat = parsedLat;
+      lng = parsedLng;
+    }
 
-    const slug = (row[cols.Slug] ?? '').trim() || slugify(name);
-    const type = (row[cols.Type] ?? '').trim().toLowerCase() || 'other';
-    const photoUrl = (row[cols['Photo URL']] ?? '').trim();
-    const featuredRaw = (row[cols.Featured] ?? '').trim().toLowerCase();
+    const slug = colVal(row, 'Slug') || slugify(name);
+    const type = colVal(row, 'Type').toLowerCase() || 'other';
+    const photoUrl = colVal(row, 'Photo URL') || colVal(row, 'Photo');
+    const featuredRaw = colVal(row, 'Featured').toLowerCase();
 
     const candidate = {
       id: slug,
       name,
       slug,
-      address: (row[cols.Address] ?? '').trim(),
-      city: (row[cols.City] ?? '').trim(),
-      state: (row[cols.State] ?? '').trim(),
+      address: colVal(row, 'Address'),
+      city: colVal(row, 'City'),
+      state: colVal(row, 'State'),
       lat,
       lng,
-      website: (row[cols.Website] ?? '').trim() || null,
-      mission: (row[cols.Mission] ?? '').trim(),
-      populationsServed: parseMulti(row[cols['Populations Served']] ?? ''),
-      hiringModel: (row[cols['Hiring Model']] ?? '').trim() || null,
+      website: colVal(row, 'Website') || null,
+      mission: colVal(row, 'Mission'),
+      populationsServed: parseMulti(colVal(row, 'Populations Served') || colVal(row, 'Populations')),
+      hiringModel: colVal(row, 'Hiring Model') || colVal(row, 'HiringModel') || null,
       photo: photoUrl ? { url: photoUrl } : null,
       type,
       featured: featuredRaw === 'true' || featuredRaw === 'yes',
-      lastModified: (row[cols['Last Modified']] ?? '').trim() || null,
+      lastModified: colVal(row, 'Last Modified') || null,
       status: statusRaw,
     };
 
-    // Schema gate: per-row safeParse so a single bad row warns and is skipped,
-    // not the whole sheet. Structural shape errors (missing headers) already
-    // threw at the REQUIRED_HEADERS check above; this catches per-row
-    // semantic issues (bad slug format, unknown status, type mismatches).
     const parsed = LocationSchema.safeParse(candidate);
     if (parsed.success) {
       locations.push(parsed.data);
@@ -126,17 +146,24 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-// Defensive: if two locations end up with the same slug, suffix the duplicates
-// so URLs stay unique and the build doesn't crash on a getStaticPaths collision.
+// Defensive: if two locations end up with the same slug (including collisions
+// with an already-suffixed slug like `a-2`), increment until strictly unique.
 function ensureUniqueSlugs(locations: Location[]): Location[] {
-  const seen = new Map<string, number>();
+  const used = new Set<string>();
   return locations.map((loc) => {
-    const count = (seen.get(loc.slug) ?? 0) + 1;
-    seen.set(loc.slug, count);
-    if (count === 1) return loc;
-    const uniqueSlug = `${loc.slug}-${count}`;
-    console.warn(`[sheets] duplicate slug "${loc.slug}" — using "${uniqueSlug}". Fix this in the sheet.`);
-    return { ...loc, slug: uniqueSlug, id: uniqueSlug };
+    if (!used.has(loc.slug)) {
+      used.add(loc.slug);
+      return loc;
+    }
+    let suffix = 2;
+    let candidate = `${loc.slug}-${suffix}`;
+    while (used.has(candidate)) {
+      suffix += 1;
+      candidate = `${loc.slug}-${suffix}`;
+    }
+    used.add(candidate);
+    console.warn(`[sheets] duplicate slug "${loc.slug}" — using "${candidate}". Fix this in the sheet.`);
+    return { ...loc, slug: candidate, id: candidate };
   });
 }
 
