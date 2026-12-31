@@ -22,11 +22,14 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     expect(loginResp?.status()).toBe(200);
     await expect(page.getByRole('heading', { name: /sign in/i })).toBeVisible();
 
-    // 2. Submit a public enrollment request on /enroll
+    // 2. Submit a public enrollment request on /enroll with region, website & note
     await page.goto('/enroll');
     await page.locator('input[name="displayName"]').fill(newName);
     await page.locator('input[name="slug"]').fill(newSlug);
     await page.locator('input[name="contactEmail"]').fill(`lead-${tag}@oaklandhub.org`);
+    await page.locator('input[name="region"]').fill('Oakland, CA');
+    await page.locator('input[name="websiteUrl"]').fill('https://oaklandhub.org');
+    await page.locator('textarea[name="note"]').fill('Regional collective of Oakland social enterprises.');
     await page.locator('input[name="listedPublicly"]').check();
     await page.getByRole('button', { name: /request enrollment/i }).click();
     await expect(page.locator('#enroll-status')).toContainText(/submitted/i);
@@ -45,10 +48,20 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     await page.getByRole('button', { name: /site owner/i }).click();
     await expect(page).toHaveURL(/\/site-owner$/);
 
-    // 5. Approve enrollment in 1 click -> new org appears in tenants list & /platform
+    // 5. Open dedicated per-request review page, verify full decision context, then approve
     const enrollRow = page.locator('#enrollments-table tbody tr', { hasText: newSlug });
     await expect(enrollRow).toBeVisible();
-    await enrollRow.getByRole('button', { name: /approve/i }).click();
+    await expect(enrollRow).toContainText('Organization / Coalition');
+    await enrollRow.getByRole('link', { name: /review request/i }).click();
+    await expect(page).toHaveURL(/\/site-owner\/enrollments\/enr-/);
+    await expect(page.getByRole('heading', { name: newName })).toBeVisible();
+    await expect(page.getByText('Organization / Coalition').first()).toBeVisible();
+    await expect(page.getByText('Oakland, CA')).toBeVisible();
+    await expect(page.getByText('https://oaklandhub.org/')).toBeVisible();
+    await expect(page.getByText('Regional collective of Oakland social enterprises.')).toBeVisible();
+
+    await page.getByRole('button', { name: /approve & create directory/i }).click();
+    await expect(page).toHaveURL(/\/site-owner$/);
     await expect(page.locator('#tenants-table')).toContainText(newSlug);
 
     // 6. Verify Site Owner API bulk export & tenant listing
@@ -63,5 +76,72 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     const tenantRow = page.locator('#tenants-table tbody tr', { hasText: newSlug });
     await tenantRow.getByRole('button', { name: /delete/i }).click();
     await expect(page.locator('#tenants-table')).not.toContainText(newSlug);
+  });
+
+  test('business owner opts a business into a coalition organization and org admin approves it', async ({
+    page,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${testInfo.retry}`.replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const bizName = `OptIn Roasters ${tag}`;
+
+    // 1. Create a uniquely tagged business in portland-arts (owned by demo business owner)
+    await page.goto('/portland-arts/login');
+    await page.getByRole('button', { name: /organization admin/i }).click();
+    await expect(page).toHaveURL(/\/portland-arts\/admin$/);
+    const createRes = await page.request.post('/api/portland-arts/admin/locations', {
+      data: {
+        name: bizName,
+        address: '777 Burnside St',
+        city: 'Portland',
+        state: 'OR',
+        mission: 'Youth-run specialty coffee training program.',
+      },
+    });
+    expect(createRes.ok()).toBe(true);
+    const createdLoc = (await createRes.json()) as { location: { id: string } };
+    const createdLocId = createdLoc.location.id;
+
+    // 2. Sign out -> Sign in as Portland business owner -> pick the business and opt into Denver
+    await page.getByRole('button', { name: /sign out/i }).click();
+    await page.goto('/portland-arts/login');
+    await page.getByRole('button', { name: /business owner/i }).click();
+    await expect(page).toHaveURL(/\/portland-arts\/portal$/);
+
+    const joinForm = page.locator('#join-orgs-form');
+    await expect(joinForm).toBeVisible();
+    // Uncheck any pre-checked default business and explicitly pick our test business
+    const allBizBoxes = joinForm.locator('input[name="locationIds"]');
+    const count = await allBizBoxes.count();
+    for (let i = 0; i < count; i++) {
+      await allBizBoxes.nth(i).uncheck();
+    }
+    await joinForm.locator(`input[name="locationIds"][value="${createdLocId}"]`).check();
+    await joinForm.locator('input[name="targetTenantIds"][value="denver"]').check();
+    await joinForm
+      .locator('textarea[name="joinNote"]')
+      .fill(`Expanding ${bizName} to Denver partners.`);
+    await joinForm.getByRole('button', { name: /request to join organizations/i }).click();
+
+    await expect(page.locator('#owner-join-requests')).toContainText(bizName);
+    await expect(page.locator('#owner-join-requests')).toContainText('Pending approval');
+
+    // 3. Sign out -> Sign in as Denver Organization Admin -> approve the join request
+    await page.getByRole('button', { name: /sign out/i }).click();
+    await page.goto('/denver/login');
+    await page.getByRole('button', { name: /organization admin/i }).click();
+    await expect(page).toHaveURL(/\/denver\/admin$/);
+
+    const joinCard = page.locator('#join-requests-list .draft-card', {
+      hasText: bizName,
+    });
+    await expect(joinCard).toBeVisible();
+    await expect(joinCard).toContainText(`Expanding ${bizName} to Denver partners.`);
+    await joinCard.getByRole('button', { name: /approve & add business/i }).click();
+
+    // 4. Business now appears in Denver's Businesses table; clean up in Denver
+    const addedRow = page.locator('#locations-table tbody tr', { hasText: bizName });
+    await expect(addedRow).toBeVisible();
+    await addedRow.getByRole('button', { name: /delete/i }).click();
+    await expect(page.locator('#locations-table')).not.toContainText(bizName);
   });
 });
