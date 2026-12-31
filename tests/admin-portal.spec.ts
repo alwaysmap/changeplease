@@ -37,7 +37,7 @@ test.describe('Phase 2 — Auth, Business Owner Portal & Regional Admin Dashboar
     // 4. Sign out and sign in as Regional Admin (Google)
     await page.getByRole('button', { name: /sign out/i }).click();
     await expect(page).toHaveURL(/\/denver\/login/);
-    await page.getByRole('button', { name: /regional admin/i }).click();
+    await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin/);
 
     // 5. Inspect the diff view and approve the draft

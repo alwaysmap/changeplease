@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { assertSameOrigin } from '../../../../lib/security';
+import { assertSameOrigin, sanitizeHttpUrl, sanitizePlainText } from '../../../../lib/security';
 import { resolveTenantId } from '../../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../../services/admin';
 import { AuthError, assertTenantRole } from '../../../../services/auth/rbac';
@@ -23,13 +23,27 @@ export const POST: APIRoute = async ({ params, request }) => {
     const store = await getAdminStore();
     const patch: Record<string, unknown> = {};
     if (typeof body.displayName === 'string' && body.displayName.trim()) {
-      patch.displayName = body.displayName.trim();
+      patch.displayName = sanitizePlainText(body.displayName, 120);
     }
     if (body.mode === 'single' || body.mode === 'coalition') {
       patch.mode = body.mode;
     }
     if (body.releaseChannel === 'stable' || body.releaseChannel === 'latest') {
       patch.releaseChannel = body.releaseChannel;
+    }
+    if (typeof body.listedPublicly === 'boolean') {
+      patch.listedPublicly = body.listedPublicly;
+    }
+    if (typeof body.aboutText === 'string') {
+      patch.aboutText = sanitizePlainText(body.aboutText, 4000);
+    }
+    if (body.websiteUrl === null || typeof body.websiteUrl === 'string') {
+      patch.websiteUrl = sanitizeHttpUrl(body.websiteUrl);
+    }
+    if (body.heroGraphicUrl === null) {
+      patch.heroGraphic = null;
+    } else if (typeof body.heroGraphicUrl === 'string' && body.heroGraphicUrl.trim()) {
+      patch.heroGraphic = { url: body.heroGraphicUrl.trim() };
     }
     if (typeof body.defaultZoom === 'number' && Number.isFinite(body.defaultZoom)) {
       patch.defaultZoom = body.defaultZoom;
