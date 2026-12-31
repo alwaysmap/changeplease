@@ -98,12 +98,13 @@ describe('Wave 4 — Data integrity, import/export round-trip & numeric edge cas
 
   it('parseLocationsFromCsv maps blank Lat/Lng to null (not 0,0) and avoids slug collisions', () => {
     const csv = [
-      'Name,Address,City,State,Lat,Lng,Website,Mission,Populations,HiringModel,Photo,Type,Featured,Status',
-      'Cafe One,1 Main,Denver,CO,,,,,,Direct,,coffee-shop,false,Approved',
-      'Cafe One,2 Main,Denver,CO,39.7,-104.9,,,,Direct,,coffee-shop,false,Approved',
-      'Cafe One 2,3 Main,Denver,CO,39.7,-104.9,,,,Direct,,coffee-shop,false,Approved',
+      'Name,Slug,Address,City,State,Lat,Lng,Geocoded Address,Website,Mission,Populations Served,Hiring Model,Photo URL,Type,Featured,Status,Notes,Last Modified',
+      'Cafe One,,1 Main,Denver,CO,,,,,,,Direct,,coffee-shop,false,Approved,,',
+      'Cafe One,,2 Main,Denver,CO,39.7,-104.9,,,,,Direct,,coffee-shop,false,Approved,,',
+      'Cafe One 2,,3 Main,Denver,CO,39.7,-104.9,,,,,Direct,,coffee-shop,false,Approved,,',
     ].join('\n');
     const rows = parseLocationsFromCsv(csv);
+    expect(rows).toHaveLength(3);
     expect(rows[0].lat).toBeNull();
     expect(rows[0].lng).toBeNull();
     const slugs = rows.map((r) => r.slug);
