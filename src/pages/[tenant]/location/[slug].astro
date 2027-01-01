@@ -1,6 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import MiniMap from '../../../components/MiniMap.astro';
+import { buildSocialShareLinks } from '../../../lib/qr';
 import { dataSource } from '../../../services';
 import { getAdminStore } from '../../../services/admin';
 import { isFixtureAuthMode } from '../../../services/auth/session';
@@ -15,18 +16,20 @@ if (!isValidTenantSlug(tenantParam)) {
   return new Response('Tenant not found', { status: 404 });
 }
 
-const store = isFixtureAuthMode() || tenantParam === 'example' ? await getAdminStore() : null;
-let [locations, types] = isFixtureAuthMode() && store
-  ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
-  : await Promise.all([
-      dataSource.fetchLocations(tenantParam),
-      dataSource.fetchTypes(tenantParam),
-    ]);
+const adminStore = await getAdminStore();
+const tenant = await adminStore.findTenant(tenantParam);
+let [locations, types] =
+  isFixtureAuthMode() || tenantParam === 'example'
+    ? await Promise.all([adminStore.listLocations(tenantParam), adminStore.listTypes(tenantParam)])
+    : await Promise.all([
+        dataSource.fetchLocations(tenantParam),
+        dataSource.fetchTypes(tenantParam),
+      ]);
 
-if (tenantParam === 'example' && store && locations.length === 0) {
+if (tenantParam === 'example' && locations.length === 0) {
   [locations, types] = await Promise.all([
-    store.listLocations(tenantParam),
-    store.listTypes(tenantParam),
+    adminStore.listLocations(tenantParam),
+    adminStore.listTypes(tenantParam),
   ]);
 }
 
@@ -37,12 +40,22 @@ if (!location) {
 
 // Record lightweight, zero-PII, zero-coupon QR campaign scan when `?c=<code>` is present.
 const campaignCode = Astro.url.searchParams.get('c')?.trim() ?? '';
-if (campaignCode && store) {
-  const camp = await store.findCampaignByCode(tenantParam, campaignCode);
+if (campaignCode) {
+  const camp = await adminStore.findCampaignByCode(tenantParam, campaignCode);
   if (camp && camp.active && camp.locationId === location.id) {
     await campaignTracker.recordScan(tenantParam, camp.id, location.id);
   }
 }
+
+const sharePrompted = Astro.url.searchParams.get('share') === '1';
+const coalitionName = tenant?.displayName ?? tenantParam;
+const cleanOrigin = Astro.url.origin.replace(/\/+$/, '');
+const shareUrl = `${cleanOrigin}/${encodeURIComponent(tenantParam)}/location/${encodeURIComponent(location.slug)}`;
+const shareLinks = buildSocialShareLinks({
+  businessName: location.name,
+  coalitionName,
+  url: shareUrl,
+});
 
 const typeStyle = resolveTypeStyle(location.type, types);
 const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
@@ -50,12 +63,16 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
 )}`;
 ---
 <Base
-  title={`${location.name} — Social Impact Businesses`}
+  title={`${location.name} — ${coalitionName}`}
   description={location.mission}
   ogImage={location.photo?.url ?? null}
+  tenantSlug={tenantParam}
+  brandName={coalitionName}
 >
   <article class="cafe-page">
-    <a class="back-link" href={`/${encodeURIComponent(tenantParam)}?focus=${encodeURIComponent(location.slug)}`}>← Back to the map</a>
+    <a class="back-link" href={`/${encodeURIComponent(tenantParam)}?focus=${encodeURIComponent(location.slug)}`}>
+      ← Explore all businesses in {coalitionName}
+    </a>
 
     {location.status === 'Hidden' && (
       <div class="closed-banner">
@@ -82,6 +99,51 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
         <a href={directionsUrl} target="_blank" rel="noopener noreferrer">Directions</a>
         {location.website && <a href={location.website} target="_blank" rel="noopener noreferrer">Website</a>}
       </div>
+    )}
+
+    {location.status === 'Approved' && (
+      <section
+        class={`share-panel${sharePrompted ? ' share-panel--highlight' : ''}`}
+        aria-labelledby="share-business-heading"
+        data-share-panel
+        data-share-title={location.name}
+        data-share-text={shareLinks.shareText}
+        data-share-url={shareUrl}
+      >
+        <div class="share-panel__head">
+          <h2 id="share-business-heading">
+            {sharePrompted ? 'Enjoying your visit? Share this business!' : 'Share & promote this business'}
+          </h2>
+          <p class="share-panel__lead">
+            Help neighbors discover <strong>{location.name}</strong> and other mission-driven
+            businesses in <strong>{coalitionName}</strong>.
+          </p>
+        </div>
+        <div class="share-panel__buttons">
+          <button type="button" class="share-btn share-btn--primary" data-native-share>
+            Share now
+          </button>
+          <button type="button" class="share-btn" data-copy-share-link>
+            Copy link
+          </button>
+          <a class="share-btn" href={shareLinks.linkedin} target="_blank" rel="noopener noreferrer">
+            LinkedIn
+          </a>
+          <a class="share-btn" href={shareLinks.facebook} target="_blank" rel="noopener noreferrer">
+            Facebook
+          </a>
+          <a class="share-btn" href={shareLinks.bluesky} target="_blank" rel="noopener noreferrer">
+            Bluesky
+          </a>
+          <a class="share-btn" href={shareLinks.x} target="_blank" rel="noopener noreferrer">
+            X
+          </a>
+          <a class="share-btn" href={shareLinks.email}>
+            Email
+          </a>
+        </div>
+        <p class="share-panel__status" data-share-status role="status" aria-live="polite" hidden></p>
+      </section>
     )}
 
     {location.photo && (
@@ -112,3 +174,102 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
     )}
   </article>
 </Base>
+
+<script>
+  const panel = document.querySelector<HTMLElement>('[data-share-panel]');
+  const statusEl = panel?.querySelector<HTMLElement>('[data-share-status]');
+  const nativeBtn = panel?.querySelector<HTMLButtonElement>('[data-native-share]');
+  const copyBtn = panel?.querySelector<HTMLButtonElement>('[data-copy-share-link]');
+
+  function setStatus(msg: string) {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    statusEl.hidden = false;
+  }
+
+  async function copyUrl(url: string) {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      setStatus('Link copied — paste anywhere to share!');
+    } else {
+      setStatus(`Share link: ${url}`);
+    }
+  }
+
+  if (panel) {
+    const title = panel.dataset.shareTitle ?? document.title;
+    const text = panel.dataset.shareText ?? '';
+    const url = panel.dataset.shareUrl ?? window.location.href;
+
+    nativeBtn?.addEventListener('click', async () => {
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title, text, url });
+          setStatus('Thanks for sharing!');
+          return;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+        }
+      }
+      await copyUrl(url);
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      await copyUrl(url);
+    });
+  }
+</script>
+
+<style>
+  .share-panel {
+    margin: 1.25rem 0;
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface, #fff);
+  }
+  .share-panel--highlight {
+    border-color: var(--accent, #2c5e3b);
+    background: #f3f8f4;
+  }
+  .share-panel__head h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.05rem;
+  }
+  .share-panel__lead {
+    margin: 0 0 0.85rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .share-panel__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .share-btn {
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+  .share-btn--primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border-color: transparent;
+  }
+  .share-panel__status {
+    margin: 0.65rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+  }
+</style>

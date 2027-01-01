@@ -5,6 +5,7 @@ import NotFound from '../../components/NotFound.astro';
 import { dataSource } from '../../services';
 import { getAdminStore } from '../../services/admin';
 import { isFixtureAuthMode } from '../../services/auth/session';
+import { campaignTracker } from '../../services/tracking/tracker';
 import { isValidTenantSlug } from '../../lib/tenant-slugs';
 
 const tenantParam = Astro.params.tenant ?? '';
@@ -13,6 +14,16 @@ const tenant = isValidTenantSlug(tenantParam) ? await store.findTenant(tenantPar
 
 if (!tenant) {
   Astro.response.status = 404;
+}
+
+// Record cookie-free Coalition Discovery QR scan when `?c=<code>` is present,
+// rolling up to the originating business and coalition metrics.
+const campaignCode = Astro.url.searchParams.get('c')?.trim() ?? '';
+if (tenant && campaignCode) {
+  const camp = await store.findCampaignByCode(tenantParam, campaignCode);
+  if (camp && camp.active) {
+    await campaignTracker.recordScan(tenantParam, camp.id, camp.locationId);
+  }
 }
 
 let [locations, types] = tenant

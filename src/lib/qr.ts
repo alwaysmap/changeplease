@@ -34,6 +34,79 @@ export function formatQrCoalitionLabel(
   return name ? `Part of the ${name}` : 'Part of our community directory';
 }
 
+/**
+ * Builds the in-store "Share & Promote This Business" QR URL (`?share=1`),
+ * preserving an optional campaign tracking code (`?c=<code>`).
+ */
+export function buildBusinessShareUrl(
+  origin: string,
+  tenantId: string,
+  locationSlug: string,
+  campaignCode?: string,
+): string {
+  const base = buildCampaignUrl(origin, tenantId, locationSlug, campaignCode);
+  return base.includes('?') ? `${base}&share=1` : `${base}?share=1`;
+}
+
+/**
+ * Builds the "Discover More Businesses Like This" coalition map QR URL,
+ * optionally attributing the originating business (`from`) and campaign (`c`).
+ */
+export function buildCoalitionDiscoveryUrl(
+  origin: string,
+  tenantId: string,
+  fromLocationSlug?: string,
+  campaignCode?: string,
+): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const resolved = resolveTenantId(tenantId);
+  const params = new URLSearchParams();
+  const from = fromLocationSlug?.trim();
+  const code = campaignCode?.trim();
+  if (from) params.set('from', from);
+  if (code) params.set('c', code);
+  const qs = params.toString();
+  const base = `${cleanOrigin}/${encodeURIComponent(resolved)}`;
+  return qs ? `${base}?${qs}` : base;
+}
+
+export interface SocialShareLinks {
+  shareText: string;
+  facebook: string;
+  linkedin: string;
+  bluesky: string;
+  x: string;
+  email: string;
+}
+
+/**
+ * Pure, zero-SDK social share URLs for promoting a business online.
+ */
+export function buildSocialShareLinks(opts: {
+  businessName: string;
+  coalitionName?: string;
+  url: string;
+}): SocialShareLinks {
+  const biz = opts.businessName.trim();
+  const coalition = opts.coalitionName?.trim();
+  const shareText = coalition
+    ? `Check out ${biz} — part of the ${coalition}! Support local mission-driven businesses:`
+    : `Check out ${biz}! Support local mission-driven businesses:`;
+  const encodedUrl = encodeURIComponent(opts.url);
+  const encodedText = encodeURIComponent(shareText);
+  const encodedCombo = encodeURIComponent(`${shareText} ${opts.url}`);
+  const encodedSubject = encodeURIComponent(`Check out ${biz}`);
+
+  return {
+    shareText,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
+    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
+    bluesky: `https://bsky.app/intent/compose?text=${encodedCombo}`,
+    x: `https://x.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+    email: `mailto:?subject=${encodedSubject}&body=${encodedCombo}`,
+  };
+}
+
 export async function generateQrSvg(url: string): Promise<string> {
   return QRCode.toString(url, {
     type: 'svg',
