@@ -21,3 +21,11 @@ coverage/
 
 # compound-engineering ce-review run artifacts
 .context/
+
+# Terraform local working files & personal config
+infra/.terraform/
+infra/.terraform.lock.hcl
+infra/*.tfstate
+infra/*.tfstate.*
+infra/backend.hcl
+infra/*.tfvars

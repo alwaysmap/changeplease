@@ -1,0 +1,3 @@
+# Copy to infra/backend.hcl (gitignored) and set your GCS state bucket name,
+# or pass -backend-config="bucket=<YOUR_PROJECT_ID>-tfstate" to `terraform init`.
+bucket = "YOUR_GCP_PROJECT_ID-tfstate"
