@@ -6,9 +6,22 @@ interface Props {
   description: string;
   ogImage?: string | null;
   canonical?: string;
+  tenantSlug?: string;
+  brandName?: string;
+  brandHref?: string;
+  tagline?: string;
 }
 
-const { title, description, ogImage, canonical } = Astro.props;
+const {
+  title,
+  description,
+  ogImage,
+  canonical,
+  tenantSlug,
+  brandName = 'Social Impact Directories',
+  brandHref = tenantSlug ? `/${encodeURIComponent(tenantSlug)}` : '/',
+  tagline = 'Community directories of local organizations with a mission.',
+} = Astro.props;
 const siteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://impact-cafes.pages.dev';
 const url = canonical ?? new URL(Astro.url.pathname, siteUrl).toString();
 // Default OG image. Social crawlers (LinkedIn, Facebook, Twitter) require
@@ -17,7 +30,7 @@ const url = canonical ?? new URL(Astro.url.pathname, siteUrl).toString();
 // PNG by dropping it at public/og-default.png and changing this URL to
 // `${siteUrl}/og-default.png`.
 const image = ogImage ??
-  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=Social+Impact+Businesses%0AA+map+with+a+mission';
+  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=Social+Impact+Directories%0AA+map+with+a+mission';
 ---
 <!doctype html>
 <html lang="en">
@@ -67,20 +80,36 @@ const image = ogImage ??
     </noscript>
   </head>
   <body>
-    <header class="site">
-      <h1><a href="/" style="text-decoration:none;color:inherit;">Social Impact Businesses</a></h1>
-      <nav>
-        <a href="/">Map</a>
-        {/* TODO: restore <a href="/suggest">Suggest a location</a> once the form flow works */}
-        <a href="/about">About</a>
+    <header class:list={['site', !tenantSlug && 'site--platform']}>
+      <h1><a href={brandHref} style="text-decoration:none;color:inherit;">{brandName}</a></h1>
+      <nav aria-label="Primary">
+        {tenantSlug ? (
+          <>
+            <a
+              href={`/${encodeURIComponent(tenantSlug)}`}
+              aria-current={Astro.url.pathname === `/${tenantSlug}` ? 'page' : undefined}
+            >Map</a>
+            <a
+              href={`/${encodeURIComponent(tenantSlug)}/about`}
+              aria-current={Astro.url.pathname === `/${tenantSlug}/about` ? 'page' : undefined}
+            >About</a>
+          </>
+        ) : (
+          <>
+            <a href="/" aria-current={Astro.url.pathname === '/' ? 'page' : undefined}>Directories</a>
+            <a href="/enroll" aria-current={Astro.url.pathname === '/enroll' ? 'page' : undefined}>Enroll</a>
+            <a href="/help" aria-current={Astro.url.pathname === '/help' ? 'page' : undefined}>Help</a>
+            <a href="/login" aria-current={Astro.url.pathname === '/login' ? 'page' : undefined}>Sign In</a>
+            <a href="/about" aria-current={Astro.url.pathname === '/about' ? 'page' : undefined}>About</a>
+          </>
+        )}
       </nav>
     </header>
     <main>
       <slot />
     </main>
     <footer class="site">
-      {/* TODO: restore "Know one we're missing?" link to /suggest once the form flow works */}
-      <p>A map of local businesses with a mission.</p>
+      <p>{tagline}</p>
     </footer>
   </body>
 </html>

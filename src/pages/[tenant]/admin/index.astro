@@ -1,0 +1,980 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { buildEmbedSnippet } from '../../../lib/qr';
+import { resolveTenantId } from '../../../lib/tenant-slugs';
+import { getAdminStore } from '../../../services/admin';
+import { canAccessAdmin } from '../../../services/auth/rbac';
+import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../../services/auth/session';
+import { campaignTracker } from '../../../services/tracking/tracker';
+
+for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
+  Astro.response.headers.set(k, v);
+}
+
+const tenantId = resolveTenantId(Astro.params.tenant);
+const user = await getSessionFromRequest(Astro.request);
+if (!user) {
+  return Astro.redirect(`/${tenantId}/login?next=${encodeURIComponent(`/${tenantId}/admin`)}`);
+}
+if (!canAccessAdmin(user, tenantId)) {
+  return new Response('Forbidden: Regional Admin access is required for this tenant.', {
+    status: 403,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', ...ADMIN_SECURITY_HEADERS },
+  });
+}
+
+const store = await getAdminStore();
+const [tenant, locations, drafts, members, campaigns, types, pendingJoinRequests] = await Promise.all([
+  store.getTenant(tenantId),
+  store.listLocations(tenantId),
+  store.listDrafts(tenantId),
+  store.listMembers(tenantId),
+  store.listCampaigns(tenantId),
+  store.listTypes(tenantId),
+  store.listOrganizationJoinRequestsForTenant(tenantId, { status: 'pending' }),
+]);
+
+const uniqueLocationIds = [...new Set(campaigns.map((c) => c.locationId))];
+const summaries = await Promise.all(
+  uniqueLocationIds.map(async (locId) => [
+    locId,
+    await campaignTracker.getBusinessSummary(tenantId, locId),
+  ] as const),
+);
+const summaryByLoc = new Map(summaries);
+const campaignScans = new Map<string, number>();
+for (const camp of campaigns) {
+  campaignScans.set(camp.id, summaryByLoc.get(camp.locationId)?.byCampaign[camp.id]?.scans ?? 0);
+}
+
+const initialEmbedSnippet = buildEmbedSnippet({
+  origin: Astro.url.origin,
+  tenantId,
+  sizing: 'responsive',
+  heightPx: 480,
+});
+---
+
+<Base
+  title={`Regional Admin — ${tenant.displayName}`}
+  description={`Regional Admin Dashboard for ${tenant.displayName}.`}
+>
+  <section
+    class="admin-shell"
+    data-tenant-id={tenantId}
+    data-origin={Astro.url.origin}
+  >
+    <header class="admin-header">
+      <div>
+        <h1>Regional Admin Dashboard</h1>
+        <p class="admin-sub">
+          {tenant.displayName} (<code>/{tenantId}</code>) · Signed in as{' '}
+          <strong>{user.displayName}</strong>
+        </p>
+      </div>
+      <div class="admin-actions">
+        <a href={`/${tenantId}`}>View Map</a>
+        <a href={`/${tenantId}/portal`}>Owner Portal</a>
+        <button type="button" id="admin-sign-out" class="btn-outline">Sign out</button>
+      </div>
+    </header>
+
+    {tenant.mode === 'coalition' && (
+      <section class="admin-panel" aria-labelledby="join-requests-heading">
+        <h2 id="join-requests-heading">
+          Business Join Requests ({pendingJoinRequests.length})
+        </h2>
+        <p id="join-action-status" class="admin-status" role="status" hidden></p>
+        {pendingJoinRequests.length === 0 ? (
+          <p class="admin-sub">No pending business requests to join this organization.</p>
+        ) : (
+          <ul class="draft-list" id="join-requests-list">
+            {pendingJoinRequests.map((req) => (
+              <li class="draft-card" data-join-request-id={req.id}>
+                <div class="draft-card__head">
+                  <strong>{req.businessName}</strong>
+                  <span class="draft-note">
+                    Requested by {req.ownerDisplayName} ({req.ownerEmail}) · from{' '}
+                    <code>/{req.sourceTenantId}</code>
+                  </span>
+                </div>
+                <dl class="join-detail-grid">
+                  <div>
+                    <dt>Location</dt>
+                    <dd>
+                      {[req.businessAddress, req.businessCity, req.businessState]
+                        .filter(Boolean)
+                        .join(', ') || '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Website</dt>
+                    <dd>
+                      {req.businessWebsite ? (
+                        <a
+                          href={req.businessWebsite}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {req.businessWebsite}
+                        </a>
+                      ) : (
+                        '—'
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Mission</dt>
+                    <dd>{req.businessMission || '—'}</dd>
+                  </div>
+                  {req.note && (
+                    <div>
+                      <dt>Note from Business Owner</dt>
+                      <dd>{req.note}</dd>
+                    </div>
+                  )}
+                </dl>
+                <div class="draft-card__actions">
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    data-join-action="approve"
+                    data-join-id={req.id}
+                  >
+                    Approve &amp; Add Business
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-outline"
+                    data-join-action="reject"
+                    data-join-id={req.id}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    )}
+
+    <section class="admin-panel" aria-labelledby="drafts-heading">
+      <h2 id="drafts-heading">Pending Drafts &amp; Submissions ({drafts.length})</h2>
+      <p id="draft-action-status" class="admin-status" role="status" hidden></p>
+      {drafts.length === 0 ? (
+        <p class="admin-sub">No pending business-owner edits right now.</p>
+      ) : (
+        <ul class="draft-list">
+          {drafts.map((item) => (
+            <li class="draft-card" data-draft-id={item.locationId}>
+              <div class="draft-card__head">
+                <strong>{item.live?.name ?? item.draft.name ?? item.locationId}</strong>
+                {item.draft.note && <span class="draft-note">Note: {item.draft.note}</span>}
+              </div>
+              <table class="diff-table">
+                <thead>
+                  <tr>
+                    <th>Field</th>
+                    <th>Current</th>
+                    <th>Proposed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {item.diff.map((d) => (
+                    <tr>
+                      <td>{d.label}</td>
+                      <td class="diff-before">{d.before ?? '—'}</td>
+                      <td class="diff-after">{d.after ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div class="draft-card__actions">
+                <button
+                  type="button"
+                  class="btn-primary"
+                  data-draft-action="approve"
+                  data-location-id={item.locationId}
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  class="btn-outline"
+                  data-draft-action="reject"
+                  data-location-id={item.locationId}
+                >
+                  Reject
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="admin-panel" aria-labelledby="locations-heading">
+      <h2 id="locations-heading">Businesses ({locations.length})</h2>
+      <form id="add-location-form" class="crud-form">
+        <div class="crud-grid">
+          <label>
+            <span>Business Name</span>
+            <input type="text" name="name" required placeholder="e.g., Sunrise Bakery" />
+          </label>
+          <label>
+            <span>Category</span>
+            <select name="type">
+              {(types.length > 0
+                ? types
+                : [{ key: 'coffee-shop', label: 'Coffee Shop' }]
+              ).map((t) => (
+                <option value={t.key}>{t.label}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Address</span>
+            <input type="text" name="address" placeholder="123 Main St" />
+          </label>
+          <label>
+            <span>City</span>
+            <input type="text" name="city" placeholder="Denver" />
+          </label>
+          <label>
+            <span>State</span>
+            <input type="text" name="state" placeholder="CO" />
+          </label>
+          <label>
+            <span>Latitude</span>
+            <input type="number" step="any" name="lat" placeholder="39.7392" />
+          </label>
+          <label>
+            <span>Longitude</span>
+            <input type="number" step="any" name="lng" placeholder="-104.9903" />
+          </label>
+        </div>
+        <label>
+          <span>Mission</span>
+          <textarea name="mission" rows="2" placeholder="Describe the social impact mission"></textarea>
+        </label>
+        <button type="submit" class="btn-primary">Add business</button>
+      </form>
+
+      <div class="table-wrap">
+        <table id="locations-table" class="loc-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Slug</th>
+              <th>City</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {locations.map((loc) => (
+              <tr data-location-id={loc.id}>
+                <td>
+                  <a href={`/${tenantId}/location/${loc.slug}`}>{loc.name}</a>
+                </td>
+                <td><code>{loc.slug}</code></td>
+                <td>{loc.city}</td>
+                <td>{loc.status}</td>
+                <td class="row-actions">
+                  <a href={`/${tenantId}/location/${loc.slug}/flyer`}>Flyer</a>
+                  <button
+                    type="button"
+                    class="btn-sm btn-danger"
+                    data-delete-location={loc.id}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="members-heading">
+      <h2 id="members-heading">Coalition Members &amp; Business Owners ({members.length})</h2>
+      <form id="add-member-form" class="crud-form">
+        <div class="crud-grid">
+          <label>
+            <span>Full Name</span>
+            <input type="text" name="displayName" required placeholder="Alex Rivera" />
+          </label>
+          <label>
+            <span>Email</span>
+            <input type="email" name="email" required placeholder="alex@example.org" />
+          </label>
+          <label>
+            <span>Role</span>
+            <select name="role">
+              <option value="business_owner">Business Owner</option>
+              <option value="tenant_admin">Regional Admin</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit" class="btn-primary">Add member</button>
+      </form>
+
+      <div class="table-wrap">
+        <table id="members-table" class="loc-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((m) => (
+              <tr data-member-id={m.id}>
+                <td>{m.displayName}</td>
+                <td>{m.email}</td>
+                <td><code>{m.role}</code></td>
+                <td>
+                  <button type="button" class="btn-sm btn-danger" data-remove-member={m.id}>
+                    Remove
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="campaigns-heading">
+      <h2 id="campaigns-heading">QR Tracking Campaigns ({campaigns.length})</h2>
+      <p class="admin-sub">
+        Create event or counter QR tracking links (zero cookies, zero third-party scripts).
+      </p>
+      <form id="add-campaign-form" class="crud-form">
+        <div class="crud-grid">
+          <label>
+            <span>Business</span>
+            <select name="locationId" required>
+              {locations.map((loc) => (
+                <option value={loc.id}>{loc.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Campaign / Event Name</span>
+            <input type="text" name="name" required placeholder="e.g., Farmers Market" />
+          </label>
+          <label>
+            <span>Tracking Code</span>
+            <input type="text" name="code" required placeholder="e.g., farmers-market" />
+          </label>
+        </div>
+        <button type="submit" class="btn-primary">Create tracking link</button>
+      </form>
+
+      <div class="table-wrap">
+        <table id="campaigns-table" class="loc-table">
+          <thead>
+            <tr>
+              <th>Campaign</th>
+              <th>Code</th>
+              <th>Scans</th>
+              <th>Flyer</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {campaigns.map((camp) => (
+              <tr data-campaign-id={camp.id}>
+                <td>{camp.name}</td>
+                <td><code>{camp.code}</code></td>
+                <td>{campaignScans.get(camp.id) ?? 0}</td>
+                <td>
+                  <a href={`/${encodeURIComponent(tenantId)}/location/${encodeURIComponent(camp.locationSlug)}/flyer?c=${encodeURIComponent(camp.code)}`}>
+                    Print QR Flyer
+                  </a>
+                </td>
+                <td>
+                  <button type="button" class="btn-sm btn-danger" data-delete-campaign={camp.id}>
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="embed-heading">
+      <h2 id="embed-heading">Embed Builder</h2>
+      <p class="admin-sub">
+        Embed either all businesses in this directory or a single business map into any website.
+      </p>
+      <div class="crud-grid">
+        <label>
+          <span>Map Scope</span>
+          <select id="embed-scope">
+            <option value="">All tenant businesses (/{tenantId}/embed)</option>
+            {locations.map((loc) => (
+              <option value={loc.slug}>{loc.name} (/{tenantId}/{loc.slug}/embed)</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Sizing</span>
+          <select id="embed-sizing">
+            <option value="responsive">Responsive (100% width)</option>
+            <option value="fixed">Fixed (640 × 480)</option>
+          </select>
+        </label>
+      </div>
+      <label class="embed-code-label">
+        <span>Copy-paste iframe HTML</span>
+        <textarea id="embed-snippet" rows="3" readonly>{initialEmbedSnippet}</textarea>
+      </label>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="portability-heading">
+      <h2 id="portability-heading">Data Safety: Export &amp; Import</h2>
+      <p class="admin-sub">
+        Download a lossless JSON archive or CSV spreadsheet of your directory at any time.
+      </p>
+      <div class="export-row">
+        <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=json`}>Export JSON</a>
+        <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=csv`}>Export CSV</a>
+      </div>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="settings-heading">
+      <h2 id="settings-heading">Organization Settings</h2>
+      <form id="settings-form" class="settings-form">
+        <label>
+          <span>Display Name</span>
+          <input type="text" name="displayName" value={tenant.displayName} required />
+        </label>
+        <div class="settings-grid">
+          <label>
+            <span>Tenant Mode</span>
+            <select name="mode">
+              <option value="coalition" selected={tenant.mode === 'coalition'}>
+                Coalition (Multiple Businesses)
+              </option>
+              <option value="single" selected={tenant.mode === 'single'}>
+                Single Business
+              </option>
+            </select>
+          </label>
+          <label>
+            <span>Release Channel</span>
+            <select name="releaseChannel">
+              <option value="stable" selected={tenant.releaseChannel === 'stable'}>
+                Stable (Recommended)
+              </option>
+              <option value="latest" selected={tenant.releaseChannel === 'latest'}>
+                Latest (Early Access)
+              </option>
+            </select>
+          </label>
+        </div>
+        <label>
+          <span>About Page Text</span>
+          <textarea name="aboutText" rows="3" placeholder="Tell visitors about your coalition or directory">{tenant.aboutText}</textarea>
+        </label>
+        <label>
+          <span>Main Organization Website URL</span>
+          <input type="url" name="websiteUrl" placeholder="https://example.org" value={tenant.websiteUrl ?? ''} />
+        </label>
+        <label>
+          <span>About Page Graphic (JPEG, PNG, or WebP, max 5 MB)</span>
+          <input type="file" id="tenant-hero-input" accept="image/jpeg,image/png,image/webp" />
+        </label>
+        <input type="hidden" name="heroGraphicUrl" id="tenant-hero-url" value={tenant.heroGraphic?.url ?? ''} />
+        <p id="tenant-hero-status" class="admin-sub" role="status"></p>
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            name="listedPublicly"
+            checked={tenant.listedPublicly}
+          />
+          <span>List this organization publicly on the platform home page</span>
+        </label>
+        <button type="submit" class="btn-primary">Save settings</button>
+        <p id="settings-status" class="admin-status" role="status" hidden></p>
+      </form>
+    </section>
+  </section>
+</Base>
+
+<script>
+  const shell = document.querySelector<HTMLElement>('.admin-shell');
+  const tenantId = shell?.dataset.tenantId ?? 'denver';
+  const origin = shell?.dataset.origin ?? window.location.origin;
+  const draftStatus = document.getElementById('draft-action-status');
+  const joinStatus = document.getElementById('join-action-status');
+  const settingsStatus = document.getElementById('settings-status');
+
+  document.getElementById('admin-sign-out')?.addEventListener('click', async () => {
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    window.location.assign(`/${tenantId}/login`);
+  });
+
+  // ---- Business Join Request approval / rejection ----
+  document.querySelectorAll<HTMLButtonElement>('[data-join-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.joinAction;
+      const id = btn.dataset.joinId;
+      const res = await fetch(`/api/${tenantId}/admin/join-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, id }),
+      });
+      if (res.ok) {
+        if (action === 'approve') {
+          window.location.reload();
+          return;
+        }
+        if (joinStatus) {
+          joinStatus.hidden = false;
+          joinStatus.textContent = 'Join request rejected.';
+        }
+        btn.closest('.draft-card')?.remove();
+      } else if (joinStatus) {
+        joinStatus.hidden = false;
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        joinStatus.textContent = data.error ?? 'Could not process join request.';
+      }
+    });
+  });
+
+  // ---- Draft approval / rejection ----
+  document.querySelectorAll<HTMLButtonElement>('[data-draft-action]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.draftAction;
+      const locationId = btn.dataset.locationId;
+      const res = await fetch(`/api/${tenantId}/admin/drafts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, locationId }),
+      });
+      if (draftStatus) {
+        draftStatus.hidden = false;
+        if (res.ok) {
+          draftStatus.textContent =
+            action === 'approve' ? 'Draft approved and published.' : 'Draft rejected.';
+          btn.closest('.draft-card')?.remove();
+        } else {
+          const data = (await res.json()) as { error?: string };
+          draftStatus.textContent = data.error ?? 'Action failed.';
+        }
+      }
+    });
+  });
+
+  // ---- Business CRUD (Create + Delete) ----
+  const addLocForm = document.getElementById('add-location-form') as HTMLFormElement | null;
+  addLocForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(addLocForm);
+    const latStr = String(fd.get('lat') ?? '').trim();
+    const lngStr = String(fd.get('lng') ?? '').trim();
+    const res = await fetch(`/api/${tenantId}/admin/locations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: String(fd.get('name') ?? ''),
+        type: String(fd.get('type') ?? 'coffee-shop'),
+        address: String(fd.get('address') ?? ''),
+        city: String(fd.get('city') ?? ''),
+        state: String(fd.get('state') ?? ''),
+        lat: latStr ? Number(latStr) : null,
+        lng: lngStr ? Number(lngStr) : null,
+        mission: String(fd.get('mission') ?? ''),
+      }),
+    });
+    if (res.ok) {
+      window.location.reload();
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-delete-location]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.deleteLocation;
+      const res = await fetch(`/api/${tenantId}/admin/locations`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        btn.closest('tr')?.remove();
+      }
+    });
+  });
+
+  // ---- Coalition Members CRUD (Create + Remove) ----
+  const addMemberForm = document.getElementById('add-member-form') as HTMLFormElement | null;
+  addMemberForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(addMemberForm);
+    const res = await fetch(`/api/${tenantId}/admin/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: String(fd.get('displayName') ?? ''),
+        email: String(fd.get('email') ?? ''),
+        role: String(fd.get('role') ?? 'business_owner'),
+      }),
+    });
+    if (res.ok) {
+      window.location.reload();
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-remove-member]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.removeMember;
+      const res = await fetch(`/api/${tenantId}/admin/members`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        btn.closest('tr')?.remove();
+      }
+    });
+  });
+
+  // ---- Campaigns CRUD (Create + Delete) ----
+  const addCampForm = document.getElementById('add-campaign-form') as HTMLFormElement | null;
+  addCampForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(addCampForm);
+    const res = await fetch(`/api/${tenantId}/admin/campaigns`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        locationId: String(fd.get('locationId') ?? ''),
+        name: String(fd.get('name') ?? ''),
+        code: String(fd.get('code') ?? ''),
+      }),
+    });
+    if (res.ok) {
+      window.location.reload();
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-delete-campaign]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.deleteCampaign;
+      const res = await fetch(`/api/${tenantId}/admin/campaigns`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        btn.closest('tr')?.remove();
+      }
+    });
+  });
+
+  // ---- Embed Builder live snippet ----
+  const scopeSelect = document.getElementById('embed-scope') as HTMLSelectElement | null;
+  const sizingSelect = document.getElementById('embed-sizing') as HTMLSelectElement | null;
+  const snippetArea = document.getElementById('embed-snippet') as HTMLTextAreaElement | null;
+
+  function updateEmbedSnippet() {
+    if (!scopeSelect || !sizingSelect || !snippetArea) return;
+    const slug = scopeSelect.value.trim();
+    const sizing = sizingSelect.value;
+    const src = slug
+      ? `${origin}/${tenantId}/${slug}/embed`
+      : `${origin}/${tenantId}/embed`;
+    const width = sizing === 'fixed' ? '640' : '100%';
+    snippetArea.value = `<iframe src="${src}" title="Social impact map" width="${width}" height="480" style="border:0;border-radius:12px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+  }
+
+  scopeSelect?.addEventListener('change', updateEmbedSnippet);
+  sizingSelect?.addEventListener('change', updateEmbedSnippet);
+
+  // ---- Org settings & About page graphic ----
+  const heroInput = document.getElementById('tenant-hero-input') as HTMLInputElement | null;
+  const heroUrlInput = document.getElementById('tenant-hero-url') as HTMLInputElement | null;
+  const heroStatus = document.getElementById('tenant-hero-status');
+
+  heroInput?.addEventListener('change', async () => {
+    const file = heroInput.files?.[0];
+    if (!file || !heroUrlInput) return;
+    const uploadForm = new FormData();
+    uploadForm.append('locationId', 'tenant-about');
+    uploadForm.append('file', file);
+    const res = await fetch(`/api/${tenantId}/media/upload`, {
+      method: 'POST',
+      body: uploadForm,
+    });
+    const data = (await res.json()) as { media?: { url: string }; error?: string };
+    if (res.ok && data.media?.url) {
+      heroUrlInput.value = data.media.url;
+      if (heroStatus) heroStatus.textContent = 'Graphic uploaded — click Save settings.';
+    } else if (heroStatus) {
+      heroStatus.textContent = data.error ?? 'Graphic upload failed.';
+    }
+  });
+
+  const settingsForm = document.getElementById('settings-form') as HTMLFormElement | null;
+  settingsForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(settingsForm);
+    const websiteRaw = String(fd.get('websiteUrl') ?? '').trim();
+    const heroRaw = String(fd.get('heroGraphicUrl') ?? '').trim();
+    const res = await fetch(`/api/${tenantId}/admin/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: String(fd.get('displayName') ?? ''),
+        mode: String(fd.get('mode') ?? 'coalition'),
+        releaseChannel: String(fd.get('releaseChannel') ?? 'stable'),
+        listedPublicly: fd.get('listedPublicly') === 'on',
+        aboutText: String(fd.get('aboutText') ?? ''),
+        websiteUrl: websiteRaw || null,
+        heroGraphicUrl: heroRaw || null,
+      }),
+    });
+    if (settingsStatus) {
+      settingsStatus.hidden = false;
+      settingsStatus.textContent = res.ok ? 'Settings saved.' : 'Could not save settings.';
+    }
+  });
+</script>
+
+<style>
+  .admin-shell {
+    max-width: 960px;
+    margin: 1.5rem auto 3rem;
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .admin-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .admin-header h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.5rem;
+  }
+  .admin-sub {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .admin-actions,
+  .export-row,
+  .draft-card__actions,
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .admin-panel {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+  .admin-panel h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.15rem;
+  }
+  .crud-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .crud-grid,
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.75rem;
+  }
+  .crud-form label,
+  .settings-form label,
+  .embed-code-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-weight: 600;
+    font-size: 0.88rem;
+  }
+  .crud-form input,
+  .crud-form select,
+  .crud-form textarea,
+  .settings-form input,
+  .settings-form select,
+  .embed-code-label textarea,
+  .crud-grid select {
+    font: inherit;
+    font-weight: 400;
+    min-height: 40px;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .embed-code-label {
+    margin-top: 0.75rem;
+  }
+  .draft-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .draft-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .draft-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .draft-note {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  .diff-table,
+  .loc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    margin-bottom: 0.75rem;
+  }
+  .diff-table th,
+  .diff-table td,
+  .loc-table th,
+  .loc-table td {
+    text-align: left;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .diff-before {
+    color: #9a3412;
+  }
+  .diff-after {
+    color: #166534;
+    font-weight: 500;
+  }
+  .settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 560px;
+  }
+  .btn-primary,
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.55rem 1rem;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border: none;
+    align-self: flex-start;
+  }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: inherit;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-danger {
+    background: #fff;
+    color: #b42318;
+    border: 1px solid #f0b4ae;
+  }
+  .join-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.65rem 1rem;
+    margin: 0.65rem 0 0.85rem;
+    padding: 0.75rem;
+    background: #fafaf9;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .join-detail-grid dt {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .join-detail-grid dd {
+    margin: 0.15rem 0 0;
+    font-size: 0.9rem;
+    word-break: break-word;
+  }
+  .admin-status {
+    margin: 0.5rem 0;
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+  }
+  @media (max-width: 640px) {
+    .loc-table thead {
+      display: none;
+    }
+    .loc-table,
+    .loc-table tbody,
+    .loc-table tr,
+    .loc-table td {
+      display: block;
+      width: 100%;
+    }
+    .loc-table tr {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      margin-bottom: 0.6rem;
+    }
+    .loc-table td {
+      border-bottom: none;
+      padding: 0.2rem 0;
+      word-break: break-word;
+    }
+  }
+</style>

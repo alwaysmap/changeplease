@@ -1,0 +1,87 @@
+---
+import Base from '../layouts/Base.astro';
+
+interface Props {
+  heading?: string;
+  message?: string;
+}
+
+const {
+  heading = "We couldn't find that page",
+  message = 'The directory or page you followed may have moved, been removed, or the link might have a typo.',
+} = Astro.props;
+---
+
+<Base
+  title="Page Not Found — Social Impact Directories"
+  description="The page or directory you were looking for could not be found."
+>
+  <section class="not-found" aria-labelledby="not-found-heading">
+    <p class="not-found__code" aria-hidden="true">404</p>
+    <h1 id="not-found-heading">{heading}</h1>
+    <p class="not-found__lead">{message}</p>
+    <div class="not-found__actions">
+      <a class="btn-primary" href="/">Browse Public Directories</a>
+      <a class="btn-outline" href="/enroll">Enroll Your Organization</a>
+      <a class="btn-outline" href="/login">Sign In</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .not-found {
+    max-width: 560px;
+    margin: 4rem auto 5rem;
+    padding: 2.25rem 1.75rem;
+    text-align: center;
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .not-found__code {
+    display: inline-block;
+    margin: 0 0 0.75rem;
+    padding: 0.25rem 0.85rem;
+    border-radius: 999px;
+    background: #eef5f0;
+    color: var(--accent, #2c5e3b);
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 0.08em;
+  }
+  .not-found h1 {
+    margin: 0 0 0.65rem;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+  }
+  .not-found__lead {
+    margin: 0 auto 1.75rem;
+    max-width: 44ch;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .not-found__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .btn-primary,
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.55rem 1.1rem;
+    border-radius: var(--radius);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+  }
+  .btn-outline {
+    border: 1px solid var(--border);
+    color: inherit;
+    background: var(--surface, #fff);
+  }
+</style>

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // Reproduction attempt for the user-reported regression: back-to-back map
 // drags on mobile/tablet lose every other input under load. Hypothesis:
@@ -89,7 +89,7 @@ for (const vp of viewports) {
       page.on('console', msg => {
         if (msg.text().startsWith('[render]')) console.log(`[${vp.name}]`, msg.text());
       });
-      await page.goto('/');
+      await page.goto('/denver');
       await waitForMapIdle(page);
       // Small dwell — webkit occasionally reports `idle` while dragpan
       // handlers are still being wired, which surfaces as a no-op first

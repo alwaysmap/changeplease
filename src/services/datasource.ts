@@ -13,7 +13,7 @@
 import type { Location, LocationType, Story } from './types';
 
 export interface DataSource {
-  fetchLocations(): Promise<Location[]>;
-  fetchTypes(): Promise<LocationType[]>;
-  fetchStories(): Promise<Story[]>;
+  fetchLocations(tenantId?: string): Promise<Location[]>;
+  fetchTypes(tenantId?: string): Promise<LocationType[]>;
+  fetchStories(tenantId?: string): Promise<Story[]>;
 }

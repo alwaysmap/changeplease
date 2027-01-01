@@ -1,0 +1,258 @@
+---
+import Base from '../layouts/Base.astro';
+import { serializeJsonForScript } from '../lib/html';
+import { getAdminStore } from '../services/admin';
+import { resolvePostLoginRedirect } from '../services/auth/rbac';
+import {
+  ADMIN_SECURITY_HEADERS,
+  getFirebaseWebConfig,
+  getSessionFromRequest,
+  isFixtureAuthMode,
+} from '../services/auth/session';
+
+for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) {
+  Astro.response.headers.set(k, v);
+}
+
+const existingUser = await getSessionFromRequest(Astro.request);
+if (existingUser) {
+  return Astro.redirect(resolvePostLoginRedirect(existingUser, null));
+}
+
+const fixtureMode = isFixtureAuthMode();
+const store = await getAdminStore();
+const tenants = fixtureMode ? await store.listTenants() : [];
+const firebaseWebConfig = fixtureMode ? null : getFirebaseWebConfig();
+---
+
+<Base
+  title="Sign In — Social Impact Directories"
+  description="Sign in to manage your directory, organization listing, or platform administration."
+>
+  <section class="auth-shell">
+    <h1>Sign In</h1>
+    <p class="auth-shell__lead">
+      Sign in with your Google or Apple account. You'll be routed straight to your organization's
+      admin dashboard, your listing portal, or the Site Owner console.
+    </p>
+
+    <div class="auth-card">
+      {fixtureMode ? (
+        <div class="auth-stack">
+          <p class="auth-badge">Local offline dev mode — pick a persona to test any role or tenant</p>
+          <button
+            type="button"
+            class="btn-auth btn-auth--primary"
+            data-demo-role="super_admin"
+            data-tenant-id="platform"
+            data-provider="google"
+          >
+            Site Owner — Platform Console (/site-owner)
+          </button>
+
+          {tenants.map((t) => (
+            <div class="tenant-group">
+              <p class="tenant-group__label">
+                {t.displayName} <code>/{t.slug}</code>
+                {t.listedPublicly ? '' : ' (private / unlisted)'}
+              </p>
+              <div class="tenant-group__btns">
+                <button
+                  type="button"
+                  class="btn-auth"
+                  data-demo-role="tenant_admin"
+                  data-tenant-id={t.slug}
+                  data-provider="google"
+                >
+                  Organization Admin
+                </button>
+                <button
+                  type="button"
+                  class="btn-auth btn-auth--secondary"
+                  data-demo-role="business_owner"
+                  data-tenant-id={t.slug}
+                  data-provider="apple"
+                >
+                  Member Owner
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div class="auth-stack">
+          <button type="button" class="btn-auth btn-auth--primary" data-oauth-provider="google">
+            Continue with Google
+          </button>
+          <button type="button" class="btn-auth btn-auth--secondary" data-oauth-provider="apple">
+            Continue with Apple
+          </button>
+        </div>
+      )}
+      <p id="auth-error" class="auth-error" role="alert" hidden></p>
+    </div>
+
+    <p class="auth-back">
+      <a href="/">← Back to Directories</a>
+    </p>
+  </section>
+</Base>
+
+{firebaseWebConfig && (
+  <script
+    type="application/json"
+    id="firebase-web-config"
+    set:html={serializeJsonForScript(firebaseWebConfig)}
+  />
+)}
+
+<script>
+  import { getApps, initializeApp } from 'firebase/app';
+  import { GoogleAuthProvider, OAuthProvider, getAuth, signInWithPopup } from 'firebase/auth';
+
+  const errorEl = document.getElementById('auth-error');
+
+  function showError(msg: string) {
+    if (!errorEl) return;
+    errorEl.textContent = msg;
+    errorEl.hidden = false;
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-demo-role]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const demoRole = btn.dataset.demoRole;
+      const tenantId = btn.dataset.tenantId ?? 'platform';
+      const provider = btn.dataset.provider ?? 'google';
+      try {
+        const res = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ demoRole, tenantId, provider, next: null }),
+        });
+        const data = (await res.json()) as { error?: string; redirectTo?: string };
+        if (!res.ok) {
+          showError(data.error ?? 'Sign-in failed.');
+          return;
+        }
+        window.location.assign(data.redirectTo ?? '/');
+      } catch {
+        showError('Network error while signing in.');
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-oauth-provider]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const configEl = document.getElementById('firebase-web-config');
+      if (!configEl?.textContent) {
+        showError(
+          'Firebase Web sign-in is not configured yet (set PUBLIC_FIREBASE_API_KEY and PUBLIC_FIREBASE_PROJECT_ID on Cloud Run).',
+        );
+        return;
+      }
+      try {
+        const cfg = JSON.parse(configEl.textContent) as {
+          apiKey: string;
+          authDomain: string;
+          projectId: string;
+        };
+        const app = getApps()[0] ?? initializeApp(cfg);
+        const auth = getAuth(app);
+        const provider =
+          btn.dataset.oauthProvider === 'apple'
+            ? new OAuthProvider('apple.com')
+            : new GoogleAuthProvider();
+        const cred = await signInWithPopup(auth, provider);
+        const idToken = await cred.user.getIdToken();
+        const res = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken, next: null }),
+        });
+        const data = (await res.json()) as { error?: string; redirectTo?: string };
+        if (!res.ok) {
+          showError(data.error ?? 'Sign-in failed.');
+          return;
+        }
+        window.location.assign(data.redirectTo ?? '/');
+      } catch (err) {
+        showError(err instanceof Error ? err.message : 'Sign-in failed.');
+      }
+    });
+  });
+</script>
+
+<style>
+  .auth-shell {
+    max-width: 520px;
+    margin: 2.5rem auto;
+    padding: 0 1rem;
+  }
+  .auth-shell h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.65rem;
+  }
+  .auth-shell__lead {
+    color: var(--muted);
+    margin: 0 0 1.5rem;
+  }
+  .auth-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+  }
+  .auth-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .auth-badge {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .tenant-group {
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+  }
+  .tenant-group__label {
+    margin: 0 0 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .tenant-group__btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .btn-auth {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.65rem 0.9rem;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface, #fff);
+  }
+  .btn-auth--primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border-color: transparent;
+  }
+  .btn-auth--secondary {
+    background: #1c1c1c;
+    color: #fff;
+    border-color: transparent;
+  }
+  .auth-error {
+    margin: 1rem 0 0;
+    color: #b42318;
+    font-size: 0.9rem;
+  }
+  .auth-back {
+    margin-top: 1.25rem;
+  }
+</style>

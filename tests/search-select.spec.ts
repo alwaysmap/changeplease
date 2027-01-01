@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 // Search → select integration matrix. Covers the starting-state ×
@@ -45,7 +45,7 @@ const CAFE_SLUG = 'park-hill-perch';
 const CAFE_QUERY = 'perch';
 
 async function waitReady(page: Page) {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 }
 

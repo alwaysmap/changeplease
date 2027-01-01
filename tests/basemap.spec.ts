@@ -57,7 +57,7 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
       }
     });
 
-    let renderedBasemapFeatureCount = 0;
+    let renderedBasemapFeatureCount: number;
     try {
       const features = map.queryRenderedFeatures();
       renderedBasemapFeatureCount = features.filter(
@@ -89,7 +89,22 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
   let distinctCanvasColors = 0;
 
   if (canvasVisible) {
-    const pngBuffer = await canvasLocator.screenshot();
+    // Hide DOM overlays (pins, map controls, mobile bottom sheet) for the
+    // screenshot so distinctCanvasColors measures only the WebGL basemap
+    // canvas itself — preventing DOM markers from masking a blank basemap or
+    // tripping the tile-failure test after revealMap() runs.
+    const pngBuffer = await canvasLocator.screenshot({
+      style: [
+        '.maplibregl-marker,',
+        '.maplibregl-control-container,',
+        '.maplibregl-popup,',
+        '.locator__sidebar,',
+        '.map-wrap__pending,',
+        '.map-wrap__denied {',
+        '  visibility: hidden !important;',
+        '}',
+      ].join('\n'),
+    });
     const dataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
 
     distinctCanvasColors = await page.evaluate(async (src: string) => {
@@ -97,15 +112,22 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
       img.src = src;
       await img.decode();
 
+      // Crop a small inset from the edges so fractional-pixel container
+      // borders / border-radius anti-aliasing on 2x/3x DPR screens cannot
+      // introduce extra edge colors on an otherwise blank canvas.
+      const inset = Math.min(8, Math.floor(Math.min(img.naturalWidth, img.naturalHeight) / 10));
+      const sw = img.naturalWidth - inset * 2;
+      const sh = img.naturalHeight - inset * 2;
+
       // Downsample slightly for speed while preserving roads/labels/parks.
-      const w = Math.min(img.naturalWidth, 240);
-      const h = Math.min(img.naturalHeight, 240);
+      const w = Math.min(sw, 240);
+      const h = Math.min(sh, 240);
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
       const ctx = c.getContext('2d');
       if (!ctx) return 0;
-      ctx.drawImage(img, 0, 0, w, h);
+      ctx.drawImage(img, inset, inset, sw, sh, 0, 0, w, h);
       const { data } = ctx.getImageData(0, 0, w, h);
 
       // Quantize each channel to 8-step buckets so subtle dithering doesn't
@@ -129,7 +151,7 @@ async function inspectBasemap(page: Page): Promise<BasemapStatus> {
 }
 
 test('renders geospatial basemap tiles and features in the background', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   // Wait for MapLibre to finish loading style + initial vector tiles.
@@ -168,7 +190,7 @@ test('detects missing geospatial data when tile requests fail', async ({ page })
   // the app HTML, JS, and DOM pins still load normally.
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
 
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   const status = await inspectBasemap(page);
@@ -177,3 +199,125 @@ test('detects missing geospatial data when tile requests fail', async ({ page })
   expect(status.renderedBasemapFeatureCount).toBe(0);
   expect(status.distinctCanvasColors).toBeLessThanOrEqual(1);
 });
+
+test('embedded map renders geospatial basemap tiles and matches main map visuals 1:1', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/denver/embed?compact=1');
+
+  // Pins must use the exact same 48x60 teardrop SVG marker (.cafe-pin.embed-pin) as the main map.
+  const firstPin = page.locator('.cafe-pin.embed-pin').first();
+  await expect(firstPin).toBeVisible({ timeout: 10_000 });
+
+  const pinBox = await firstPin.boundingBox();
+  expect(pinBox, 'Expected .cafe-pin.embed-pin to have a bounding box').not.toBeNull();
+  expect(Math.round(pinBox!.width), 'Expected teardrop pin width of 48px').toBe(48);
+  expect(Math.round(pinBox!.height), 'Expected teardrop pin height of 60px').toBe(60);
+
+  const pinSvg = firstPin.locator('svg.cafe-pin__svg');
+  await expect(pinSvg).toHaveAttribute('viewBox', '-2 -2 48 60');
+  expect(await pinSvg.locator('path').count()).toBeGreaterThanOrEqual(2);
+
+  // Zoom controls match the main map's top-right NavigationControl.
+  await expect(page.locator('.maplibregl-ctrl-zoom-in')).toBeVisible();
+  await expect(page.locator('.maplibregl-ctrl-zoom-out')).toBeVisible();
+
+  const canvasLocator = page.locator('#embed-map canvas.maplibregl-canvas');
+  await expect(canvasLocator).toBeVisible({ timeout: 10_000 });
+
+  // Wait for MapLibre style to finish loading and confirm noisy POI/housenumber/transit layers are stripped.
+  await page.waitForFunction(
+    () => {
+      const m = (window as unknown as {
+        __embedMap?: { isStyleLoaded(): boolean; loaded(): boolean };
+      }).__embedMap;
+      return Boolean(m && m.isStyleLoaded() && m.loaded());
+    },
+    null,
+    { timeout: 8_000 },
+  );
+
+  const visibleNoisyLayers = await page.evaluate(() => {
+    const m = (window as unknown as {
+      __embedMap?: {
+        getStyle(): { layers?: Array<{ id: string }> } | undefined;
+        getLayoutProperty(id: string, name: string): unknown;
+      };
+    }).__embedMap;
+    if (!m) return ['__embedMap missing'];
+    const noisy = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
+    return (m.getStyle()?.layers ?? [])
+      .filter((l) => noisy.some((re) => re.test(l.id)))
+      .filter((l) => m.getLayoutProperty(l.id, 'visibility') !== 'none')
+      .map((l) => l.id);
+  });
+  expect(visibleNoisyLayers, 'Noisy basemap layers should be hidden just like Locator').toEqual([]);
+
+  // Poll until the WebGL basemap canvas paints real geospatial tiles (>= 4 quantized colors).
+  await expect
+    .poll(
+      async () => {
+        const pngBuffer = await canvasLocator.screenshot({
+          style: [
+            '.maplibregl-marker,',
+            '.maplibregl-control-container,',
+            '.maplibregl-popup {',
+            '  visibility: hidden !important;',
+            '}',
+          ].join('\n'),
+        });
+        const dataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+        return page.evaluate(async (src: string) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          const inset = Math.min(8, Math.floor(Math.min(img.naturalWidth, img.naturalHeight) / 10));
+          const sw = img.naturalWidth - inset * 2;
+          const sh = img.naturalHeight - inset * 2;
+          const w = Math.min(sw, 240);
+          const h = Math.min(sh, 240);
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d');
+          if (!ctx) return 0;
+          ctx.drawImage(img, inset, inset, sw, sh, 0, 0, w, h);
+          const { data } = ctx.getImageData(0, 0, w, h);
+          const colors = new Set<number>();
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i] >> 3;
+            const g = data[i + 1] >> 3;
+            const b = data[i + 2] >> 3;
+            colors.add((r << 10) | (g << 5) | b);
+          }
+          return colors.size;
+        }, dataUrl);
+      },
+      {
+        message: 'Embedded map basemap canvas looks blank / single-color — vector tiles failed to render',
+        timeout: 8_000,
+      },
+    )
+    .toBeGreaterThanOrEqual(4);
+
+  // Clicking the topmost pin activates it and opens the same MapLibre .popup as the main map.
+  const topPin = page.locator('.cafe-pin.embed-pin').last();
+  await topPin.click();
+  await expect(topPin).toHaveClass(/cafe-pin--active/);
+  const popup = page.locator('.maplibregl-popup #embed-card.popup');
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('.popup__name')).toBeVisible();
+  await expect(popup.locator('.popup__addr')).toBeVisible();
+  await expect(popup.locator('.popup__close')).toBeVisible();
+
+  expect(pageErrors, `Unexpected page errors: ${pageErrors.join('; ')}`).toEqual([]);
+  expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+});
+

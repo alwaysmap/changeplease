@@ -1,0 +1,313 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="Enroll — Social Impact Directories"
+  description="Request a free interactive map for your collective of local businesses or your own individual business."
+>
+  <section class="enroll-shell">
+    <h1>Request to Enroll</h1>
+    <p class="enroll-lead">
+      First, choose whether you're enrolling a <strong>group/collective</strong> that represents
+      multiple businesses, or a single <strong>individual business</strong> that customers visit or
+      buy from. <a href="/help#collective-vs-business">See how they compare →</a>
+    </p>
+
+    <form id="enroll-form" class="enroll-form">
+      <fieldset class="mode-fieldset">
+        <legend>Who are you enrolling?</legend>
+        <div class="mode-grid">
+          <label class="mode-card">
+            <input type="radio" name="mode" value="coalition" checked />
+            <span class="mode-card__body">
+              <strong class="mode-card__title">Coalition or Collective</strong>
+              <span class="mode-card__tag">Parent group for multiple businesses</span>
+              <span class="mode-card__desc">
+                For a regional network, chamber, or parent organization that represents several
+                local businesses or nonprofits. You'll get a shared map of all member businesses,
+                an admin dashboard to invite and approve business owners, and printable QR flyers
+                for each member and event.
+              </span>
+            </span>
+          </label>
+
+          <label class="mode-card">
+            <input type="radio" name="mode" value="single" />
+            <span class="mode-card__body">
+              <strong class="mode-card__title">Individual Business</strong>
+              <span class="mode-card__tag">A place customers can visit or buy from</span>
+              <span class="mode-card__desc">
+                For one social-impact coffee shop, bakery, thrift store, or storefront (even if you
+                have multiple locations). You'll get your own focused map, printable QR flyers,
+                visit tracking, and a drop-in map for your website — without managing other
+                businesses.
+              </span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <label>
+        <span>Collective or Business Name</span>
+        <input
+          type="text"
+          name="displayName"
+          required
+          placeholder="e.g., Austin Impact Collective or Sunrise Roasters"
+        />
+      </label>
+
+      <label>
+        <span>Preferred Web Address</span>
+        <div class="slug-input-wrap">
+          <span class="slug-prefix" aria-hidden="true">/</span>
+          <input
+            type="text"
+            name="slug"
+            required
+            placeholder="e.g., austin-impact"
+          />
+        </div>
+        <span class="field-hint">
+          Lowercase letters, numbers, and hyphens only — this becomes your shareable map link.
+        </span>
+      </label>
+
+      <label>
+        <span>Primary Contact Email (becomes your Admin)</span>
+        <input type="email" name="contactEmail" required placeholder="you@yourgroup.org" />
+      </label>
+
+      <div class="enroll-grid">
+        <label>
+          <span>City or Region (optional)</span>
+          <input type="text" name="region" placeholder="e.g., Austin, TX" />
+        </label>
+        <label>
+          <span>Website URL (optional)</span>
+          <input type="url" name="websiteUrl" placeholder="https://yourgroup.org" />
+        </label>
+      </div>
+
+      <label>
+        <span>Tell us about your community or business (optional)</span>
+        <textarea
+          name="note"
+          rows="3"
+          placeholder="Who you serve, your social impact mission, or any questions"
+        ></textarea>
+      </label>
+
+      <label class="checkbox-label">
+        <input type="checkbox" name="listedPublicly" />
+        <span>
+          Show our directory on the public home page (optional — off by default so you can keep
+          your link private if you prefer)
+        </span>
+      </label>
+
+      <button type="submit" class="btn-primary">Request enrollment</button>
+      <p id="enroll-status" class="enroll-status" role="status" hidden></p>
+    </form>
+  </section>
+</Base>
+
+<script>
+  const form = document.getElementById('enroll-form') as HTMLFormElement | null;
+  const statusEl = document.getElementById('enroll-status');
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const res = await fetch('/api/enrollments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: String(fd.get('displayName') ?? ''),
+        slug: String(fd.get('slug') ?? ''),
+        mode: String(fd.get('mode') ?? 'coalition'),
+        contactEmail: String(fd.get('contactEmail') ?? ''),
+        region: String(fd.get('region') ?? ''),
+        websiteUrl: String(fd.get('websiteUrl') ?? ''),
+        note: String(fd.get('note') ?? ''),
+        listedPublicly: fd.get('listedPublicly') === 'on',
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.textContent = res.ok
+        ? 'Enrollment request submitted — pending Site Owner approval.'
+        : (data.error ?? 'Could not submit request.');
+    }
+    if (res.ok) form.reset();
+  });
+</script>
+
+<style>
+  .enroll-shell {
+    max-width: 720px;
+    margin: 2rem auto 3.5rem;
+    padding: 0 1rem;
+  }
+  .enroll-lead {
+    color: var(--muted);
+    margin: 0 0 1.5rem;
+    line-height: 1.55;
+  }
+  .enroll-form {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+  .mode-fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
+  .mode-fieldset legend {
+    font-weight: 700;
+    font-size: 0.98rem;
+    margin-bottom: 0.65rem;
+  }
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+  }
+  .mode-card {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 1rem;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    background: #fafafa;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .mode-card:has(input:checked) {
+    border-color: var(--accent, #2c5e3b);
+    background: #f3f9f5;
+  }
+  .mode-card input[type='radio'] {
+    margin-top: 0.25rem;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent, #2c5e3b);
+  }
+  .mode-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-weight: 400;
+  }
+  .mode-card__title {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .mode-card__tag {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+  }
+  .mode-card__desc {
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--muted);
+    margin-top: 0.2rem;
+  }
+  .enroll-form > label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .enroll-form > label.checkbox-label {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.55rem;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  .enroll-form > label.checkbox-label input {
+    margin-top: 0.2rem;
+    flex-shrink: 0;
+  }
+  .slug-input-wrap {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .slug-prefix {
+    padding: 0 0.65rem;
+    color: var(--muted);
+    background: #f5f5f5;
+    align-self: stretch;
+    display: inline-flex;
+    align-items: center;
+    border-right: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .slug-input-wrap input {
+    border: none !important;
+    border-radius: 0 !important;
+    flex: 1;
+  }
+  .field-hint {
+    font-weight: 400;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .enroll-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.85rem;
+  }
+  .enroll-grid > label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .enroll-form input[type='text'],
+  .enroll-form input[type='email'],
+  .enroll-form input[type='url'],
+  .enroll-form textarea {
+    font: inherit;
+    font-weight: 400;
+    min-height: 40px;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .btn-primary {
+    min-height: 44px;
+    padding: 0.6rem 1.2rem;
+    border-radius: var(--radius);
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    border: none;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    align-self: flex-start;
+  }
+  .enroll-status {
+    margin: 0;
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+  }
+</style>

@@ -14,7 +14,7 @@ test('homepage title and OG meta do not use old cafe framing', async ({ page }) 
   // <title> tag.
   const title = await page.title();
   expect(title).not.toMatch(FRAMING);
-  expect(title).toContain('Social Impact Businesses');
+  expect(title).toContain('Social Impact Directories');
 
   // <meta property="og:title">.
   const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
@@ -39,7 +39,7 @@ test('site header brand and footer tagline do not use old cafe framing', async (
   const brand = await page.locator('header.site h1 a').textContent();
   expect(brand).not.toBeNull();
   expect(brand!).not.toMatch(FRAMING);
-  expect(brand!.trim()).toBe('Social Impact Businesses');
+  expect(brand!.trim()).toBe('Social Impact Directories');
 
   // Footer tagline.
   const footer = await page.locator('footer.site p').textContent();
@@ -61,5 +61,5 @@ test('about page mission paragraphs do not use old cafe framing', async ({ page 
   // And the page <title>.
   const title = await page.title();
   expect(title).not.toMatch(FRAMING);
-  expect(title).toContain('Social Impact Businesses');
+  expect(title).toContain('Social Impact Directories');
 });

@@ -1,0 +1,114 @@
+---
+import Base from '../../../layouts/Base.astro';
+import MiniMap from '../../../components/MiniMap.astro';
+import { dataSource } from '../../../services';
+import { getAdminStore } from '../../../services/admin';
+import { isFixtureAuthMode } from '../../../services/auth/session';
+import { campaignTracker } from '../../../services/tracking/tracker';
+import { isValidTenantSlug } from '../../../lib/tenant-slugs';
+import { resolveTypeStyle } from '../../../lib/type-styles';
+
+const tenantParam = Astro.params.tenant ?? '';
+const slug = Astro.params.slug ?? '';
+
+if (!isValidTenantSlug(tenantParam)) {
+  return new Response('Tenant not found', { status: 404 });
+}
+
+const store = isFixtureAuthMode() || tenantParam === 'example' ? await getAdminStore() : null;
+let [locations, types] = isFixtureAuthMode() && store
+  ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
+  : await Promise.all([
+      dataSource.fetchLocations(tenantParam),
+      dataSource.fetchTypes(tenantParam),
+    ]);
+
+if (tenantParam === 'example' && store && locations.length === 0) {
+  [locations, types] = await Promise.all([
+    store.listLocations(tenantParam),
+    store.listTypes(tenantParam),
+  ]);
+}
+
+const location = locations.find((l) => l.slug === slug);
+if (!location) {
+  return new Response('Location not found', { status: 404 });
+}
+
+// Record lightweight, zero-PII, zero-coupon QR campaign scan when `?c=<code>` is present.
+const campaignCode = Astro.url.searchParams.get('c')?.trim() ?? '';
+if (campaignCode && store) {
+  const camp = await store.findCampaignByCode(tenantParam, campaignCode);
+  if (camp && camp.active && camp.locationId === location.id) {
+    await campaignTracker.recordScan(tenantParam, camp.id, location.id);
+  }
+}
+
+const typeStyle = resolveTypeStyle(location.type, types);
+const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+  `${location.address}, ${location.city}, ${location.state}`,
+)}`;
+---
+<Base
+  title={`${location.name} — Social Impact Businesses`}
+  description={location.mission}
+  ogImage={location.photo?.url ?? null}
+>
+  <article class="cafe-page">
+    <a class="back-link" href={`/${encodeURIComponent(tenantParam)}?focus=${encodeURIComponent(location.slug)}`}>← Back to the map</a>
+
+    {location.status === 'Hidden' && (
+      <div class="closed-banner">
+        <strong>This location is no longer operating.</strong> We're keeping this page so older links still work.
+      </div>
+    )}
+
+    <h1>{location.name}</h1>
+    <div class="meta">
+      <span
+        class="type-pill"
+        style={`--type-color: ${typeStyle.color}`}
+        aria-label={`Type: ${typeStyle.label}`}
+      >
+        <span class="type-pill__dot" aria-hidden="true"></span>
+        <span class="type-pill__label">{typeStyle.label}</span>
+      </span>
+      <span class="meta__sep" aria-hidden="true">·</span>
+      {location.city}, {location.state}
+    </div>
+
+    {location.status === 'Approved' && (
+      <div class="actions">
+        <a href={directionsUrl} target="_blank" rel="noopener noreferrer">Directions</a>
+        {location.website && <a href={location.website} target="_blank" rel="noopener noreferrer">Website</a>}
+      </div>
+    )}
+
+    {location.photo && (
+      <img
+        src={location.photo.url}
+        alt={location.name}
+        class="cafe-photo"
+        loading="lazy"
+      />
+    )}
+
+    <p class="mission">{location.mission}</p>
+
+    {location.hiringModel && (
+      <p><strong>Hiring model:</strong> {location.hiringModel}</p>
+    )}
+    {location.populationsServed.length > 0 && (
+      <p>
+        <strong>Populations served:</strong>{' '}
+        {location.populationsServed.map((p) => (
+          <span class="pill">{p}</span>
+        ))}
+      </p>
+    )}
+
+    {location.status === 'Approved' && location.lat != null && location.lng != null && (
+      <MiniMap location={location} types={types} />
+    )}
+  </article>
+</Base>

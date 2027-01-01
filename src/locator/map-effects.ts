@@ -54,6 +54,17 @@ export function panToPinOnPopup(
   });
 }
 
+function computeFitPadding(map: maplibregl.Map, maxPad = 60) {
+  const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
+  const padY = container?.clientHeight
+    ? Math.min(maxPad, Math.max(16, Math.floor(container.clientHeight * 0.15)))
+    : maxPad;
+  const padX = container?.clientWidth
+    ? Math.min(maxPad, Math.max(16, Math.floor(container.clientWidth * 0.15)))
+    : maxPad;
+  return { top: padY, bottom: padY, left: padX, right: padX };
+}
+
 /** Fit the map to a circle of `miles` around a given center. */
 export function frameRadius(
   map: maplibregl.Map,
@@ -69,7 +80,7 @@ export function frameRadius(
     [center.lng + dLng, center.lat + dLat],
   );
   map.fitBounds(bounds, {
-    padding: { top: 90, bottom: 60, left: 60, right: 90 },
+    padding: computeFitPadding(map, 60),
     duration: TIMINGS.fitRadius.duration,
   });
 }
@@ -98,7 +109,7 @@ export function frameAll(
   );
   for (const c of locations) bounds.extend([c.lng, c.lat]);
   map.fitBounds(bounds, {
-    padding: { top: 90, bottom: 60, left: 60, right: 90 },
+    padding: computeFitPadding(map, 60),
     maxZoom: 12,
     duration,
     animate,
@@ -130,7 +141,7 @@ export function frameUserAndNearest(
   for (const c of nearest) bounds.extend([c.lng, c.lat]);
   bounds.extend([userLng, userLat]);
   map.fitBounds(bounds, {
-    padding: { top: 110, bottom: 80, left: 80, right: 110 },
+    padding: computeFitPadding(map, 80),
     maxZoom: 13,
     duration: animate ? TIMINGS.frame.duration : 0,
     animate,

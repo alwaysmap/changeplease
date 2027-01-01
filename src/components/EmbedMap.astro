@@ -1,0 +1,352 @@
+---
+// Chrome-free embeddable map component shared by:
+//   - /<tenant>/embed (all approved businesses for that tenant)
+//   - /<tenant>/<businessSlug>/embed (single business pinned & centered)
+//
+// Uses the exact same MapLibre teardrop SVG pins, category icons, basemap
+// layer filtering, zoom controls, attribution, and MapLibre popups as the
+// main directory map (Locator.astro).
+
+import type { Location, LocationType } from '../services/types';
+import { resolveTypeStyle } from '../lib/type-styles';
+
+interface Props {
+  tenantId: string;
+  locations: Location[];
+  types: LocationType[];
+  singleMode?: boolean;
+  compact?: boolean;
+  initialCenter?: { lat: number; lng: number } | null;
+  initialZoom?: number | null;
+}
+
+const {
+  tenantId,
+  locations,
+  types,
+  singleMode = false,
+  compact = false,
+  initialCenter = null,
+  initialZoom = null,
+} = Astro.props;
+
+const mappable = locations.filter(
+  (l): l is Location & { lat: number; lng: number } =>
+    l.status === 'Approved' && l.lat !== null && l.lng !== null,
+);
+
+const items = mappable.map((l) => {
+  const style = resolveTypeStyle(l.type, types);
+  const formattedAddress = [l.address, l.city, l.state].filter(Boolean).join(', ');
+  return {
+    id: l.id,
+    name: l.name,
+    slug: l.slug,
+    address: formattedAddress,
+    city: l.city,
+    state: l.state,
+    lat: l.lat,
+    lng: l.lng,
+    mission: l.mission,
+    featured: Boolean(l.featured),
+    typeLabel: style.label,
+    typeColor: style.color,
+    typeSvgPath: style.svgPath,
+    url: `/${encodeURIComponent(tenantId)}/location/${encodeURIComponent(l.slug)}`,
+  };
+});
+
+const defaultLat = initialCenter?.lat ?? items[0]?.lat ?? 39.7392;
+const defaultLng = initialCenter?.lng ?? items[0]?.lng ?? -104.9903;
+const defaultZoom = initialZoom ?? (singleMode ? 14 : 11);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embedded Map — {tenantId}</title>
+    <style>
+      :root {
+        --accent-h: 167;
+        --accent-s: 39%;
+        --accent-l: 30%;
+        --accent: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
+        --accent-hover: hsl(var(--accent-h) var(--accent-s) 22%);
+        --active-glow: hsl(calc(var(--accent-h) + 35) 78% 55%);
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background: #f0ede6;
+        color: #1c1c1c;
+      }
+      .embed-root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+      .embed-map {
+        width: 100%;
+        height: 100%;
+        touch-action: none !important;
+      }
+      :global(.popup__close::after) {
+        content: '';
+        position: absolute;
+        inset: -10px;
+      }
+      :global(.featured-star) {
+        color: #d4a017;
+        font-size: 0.95em;
+        margin-right: 0.25rem;
+        vertical-align: baseline;
+      }
+      :global(.popup__more) {
+        display: inline-block;
+        margin-top: 0.25rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--accent);
+        text-decoration: none;
+      }
+      :global(.popup__more:hover) {
+        color: var(--accent-hover);
+        text-decoration: underline;
+      }
+      :global(astro-dev-toolbar) {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      class:list={['embed-root', compact && 'embed-root--compact']}
+      data-items={JSON.stringify(items)}
+      data-default-lat={defaultLat}
+      data-default-lng={defaultLng}
+      data-default-zoom={defaultZoom}
+      data-single-mode={singleMode ? '1' : '0'}
+    >
+      <div id="embed-map" class="embed-map" role="region" aria-label="Embedded business map"></div>
+    </div>
+
+    <script>
+      import * as maplibregl from 'maplibre-gl';
+      import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+      maplibregl.setWorkerUrl(maplibreWorkerUrl);
+      import 'maplibre-gl/dist/maplibre-gl.css';
+      import '../styles/maplibre.css';
+      import { escapeHtml } from '../lib/html';
+      import {
+        PIN_MARKER_OPTIONS,
+        POPUP_OFFSET,
+        buildPinSvg,
+        createTapGuard,
+        stripNoisyBasemapLayers,
+      } from '../lib/map-visuals';
+
+      interface EmbedItem {
+        id: string;
+        name: string;
+        slug: string;
+        address: string;
+        city: string;
+        state: string;
+        lat: number;
+        lng: number;
+        mission: string;
+        featured: boolean;
+        typeLabel: string;
+        typeColor: string;
+        typeSvgPath: string;
+        url: string;
+      }
+
+      const root = document.querySelector<HTMLElement>('.embed-root');
+      const mapEl = document.getElementById('embed-map');
+
+      const items: EmbedItem[] = JSON.parse(root?.dataset.items ?? '[]');
+      const defaultLat = Number(root?.dataset.defaultLat ?? 39.7392);
+      const defaultLng = Number(root?.dataset.defaultLng ?? -104.9903);
+      const defaultZoom = Number(root?.dataset.defaultZoom ?? 11);
+      const singleMode = root?.dataset.singleMode === '1';
+
+      if (mapEl) {
+        const TILE_ORIGIN = 'https://tiles.openfreemap.org';
+        const devTileTransform: maplibregl.RequestTransformFunction | undefined = import.meta.env.DEV
+          ? (url) =>
+              url.startsWith(TILE_ORIGIN)
+                ? { url: `${location.origin}/__tiles${url.slice(TILE_ORIGIN.length)}` }
+                : { url }
+          : undefined;
+
+        const map = new maplibregl.Map({
+          container: mapEl,
+          style: `${TILE_ORIGIN}/styles/positron`,
+          transformRequest: devTileTransform,
+          center: [defaultLng, defaultLat],
+          zoom: defaultZoom,
+          attributionControl: { compact: true },
+        });
+        map.addControl(
+          new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }),
+          'top-right',
+        );
+        (window as unknown as { __embedMap?: maplibregl.Map }).__embedMap = map;
+
+        const resizeObserver = new ResizeObserver(() => {
+          const c = map.getCenter();
+          map.resize();
+          map.jumpTo({ center: c });
+        });
+        resizeObserver.observe(mapEl);
+
+        map.on('style.load', () => {
+          stripNoisyBasemapLayers(map);
+        });
+
+        map.once('load', () => {
+          mapEl
+            .querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show')
+            ?.classList.remove('maplibregl-compact-show');
+        });
+
+        const tapGuard = createTapGuard(8);
+        mapEl.addEventListener(
+          'pointerdown',
+          (e) => tapGuard.onStart(e.clientX, e.clientY),
+          { capture: true, passive: true },
+        );
+        window.addEventListener(
+          'pointermove',
+          (e) => tapGuard.onMove(e.clientX, e.clientY),
+          { passive: true },
+        );
+        mapEl.addEventListener(
+          'touchstart',
+          (e) => {
+            const t = e.touches[0];
+            if (t) tapGuard.onStart(t.clientX, t.clientY);
+          },
+          { capture: true, passive: true },
+        );
+        window.addEventListener(
+          'touchmove',
+          (e) => {
+            const t = e.touches[0];
+            if (t) tapGuard.onMove(t.clientX, t.clientY);
+          },
+          { passive: true },
+        );
+        map.on('dragstart', () => {
+          tapGuard.onDragStart();
+        });
+
+        type EmbedEntry = {
+          item: EmbedItem;
+          marker: maplibregl.Marker;
+          popup: maplibregl.Popup;
+          pinEl: HTMLButtonElement;
+        };
+
+        let activeEntry: EmbedEntry | null = null;
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && activeEntry?.popup.isOpen()) {
+            activeEntry.popup.remove();
+          }
+        });
+
+        const entries: EmbedEntry[] = items.map((item) => {
+          const popup = new maplibregl.Popup({
+            offset: POPUP_OFFSET,
+            closeButton: false,
+            closeOnClick: true,
+            closeOnMove: false,
+            focusAfterOpen: false,
+            maxWidth: '260px',
+          }).setHTML(
+            `<div id="embed-card" class="popup">` +
+              `<a class="popup__name" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">` +
+                (item.featured ? '<span class="featured-star" aria-label="Featured">\u2605</span> ' : '') +
+                `${escapeHtml(item.name)}` +
+              `</a>` +
+              `<div class="popup__addr">${escapeHtml(item.address)}</div>` +
+              `<a id="embed-card-link" class="popup__more" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">View full page \u2192</a>` +
+              `<button type="button" class="popup__close" aria-label="Dismiss">\u00d7</button>` +
+            `</div>`,
+          );
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cafe-pin embed-pin';
+          btn.dataset.slug = item.slug;
+          btn.setAttribute('aria-label', `${item.typeLabel}: show details for ${item.name}`);
+          btn.innerHTML = buildPinSvg({ color: item.typeColor, svgPath: item.typeSvgPath });
+
+          const marker = new maplibregl.Marker({ element: btn, ...PIN_MARKER_OPTIONS })
+            .setLngLat([item.lng, item.lat])
+            .addTo(map);
+
+          const entry: EmbedEntry = { item, marker, popup, pinEl: btn };
+
+          popup.on('open', () => {
+            const closeBtn = popup.getElement()?.querySelector<HTMLButtonElement>('.popup__close');
+            if (closeBtn && !closeBtn.dataset.bound) {
+              closeBtn.dataset.bound = '1';
+              closeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+              closeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                popup.remove();
+              });
+            }
+          });
+
+          popup.on('close', () => {
+            btn.classList.remove('cafe-pin--active');
+            if (activeEntry === entry) activeEntry = null;
+          });
+
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (tapGuard.shouldIgnoreClick(e.detail)) return;
+            if (activeEntry === entry && entry.popup.isOpen()) {
+              entry.popup.remove();
+              return;
+            }
+            if (activeEntry && activeEntry !== entry) {
+              activeEntry.popup.remove();
+            }
+            activeEntry = entry;
+            btn.classList.add('cafe-pin--active');
+            popup.setLngLat([item.lng, item.lat]).addTo(map);
+            map.easeTo({ center: [item.lng, item.lat], duration: 300 });
+          });
+
+          return entry;
+        });
+
+        if (singleMode && entries[0]) {
+          const first = entries[0];
+          activeEntry = first;
+          first.pinEl.classList.add('cafe-pin--active');
+          first.popup.setLngLat([first.item.lng, first.item.lat]).addTo(map);
+        } else if (items.length > 1) {
+          const bounds = new maplibregl.LngLatBounds();
+          for (const item of items) bounds.extend([item.lng, item.lat]);
+          map.fitBounds(bounds, {
+            padding: { top: 76, right: 48, bottom: 40, left: 48 },
+            maxZoom: 14,
+            duration: 0,
+          });
+        }
+      }
+    </script>
+  </body>
+</html>

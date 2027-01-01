@@ -1,0 +1,48 @@
+---
+import Base from '../../layouts/Base.astro';
+import Locator from '../../components/Locator.astro';
+import NotFound from '../../components/NotFound.astro';
+import { dataSource } from '../../services';
+import { getAdminStore } from '../../services/admin';
+import { isFixtureAuthMode } from '../../services/auth/session';
+import { isValidTenantSlug } from '../../lib/tenant-slugs';
+
+const tenantParam = Astro.params.tenant ?? '';
+const store = await getAdminStore();
+const tenant = isValidTenantSlug(tenantParam) ? await store.findTenant(tenantParam) : null;
+
+if (!tenant) {
+  Astro.response.status = 404;
+}
+
+let [locations, types] = tenant
+  ? isFixtureAuthMode()
+    ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
+    : await Promise.all([
+        dataSource.fetchLocations(tenantParam),
+        dataSource.fetchTypes(tenantParam),
+      ])
+  : [[], []];
+
+if (tenant && tenantParam === 'example' && locations.length === 0) {
+  [locations, types] = await Promise.all([
+    store.listLocations(tenantParam),
+    store.listTypes(tenantParam),
+  ]);
+}
+---
+{tenant ? (
+  <Base
+    title={`${tenant.displayName} — Directory Map`}
+    description={tenant.aboutText || `Interactive directory map of organizations in ${tenant.displayName}.`}
+    tenantSlug={tenantParam}
+    brandName={tenant.displayName}
+  >
+    <Locator locations={locations} types={types} tenantId={tenantParam} />
+  </Base>
+) : (
+  <NotFound
+    heading="Directory not found"
+    message="We couldn't find a community directory at that address. Browse public directories below or enroll a new one."
+  />
+)}

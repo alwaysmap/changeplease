@@ -1,56 +1,44 @@
 ---
 import Base from '../layouts/Base.astro';
-
-// Edit this file directly to update About copy. Plain prose, no CMS round-trip.
 ---
 <Base
-  title="About — Social Impact Businesses"
-  description="What this site is, who runs it, and how to get in touch."
+  title="About — Social Impact Directories"
+  description="What Social Impact Directories is, how coalitions and nonprofits use it, and how to launch your own directory."
 >
   <article class="prose">
-    <h1>About</h1>
+    <h1>About Social Impact Directories</h1>
 
     <p>
-      <strong>Social Impact Businesses</strong> is a directory of local businesses with a
-      social-impact mission — places that train and employ people in recovery, in reentry,
-      with disabilities, and from other under-served communities.
+      <strong>Social Impact Directories</strong> is an open-source, multi-tenant directory platform
+      for regional coalitions, nonprofits, and social enterprises — helping communities discover
+      organizations that train and employ people in recovery, reentry, with disabilities, and from
+      other under-served communities.
     </p>
 
     <p>
-      Most business-finder apps surface convenience metrics — Wi-Fi, hours, ratings. They don't
-      tell you which places are doing meaningful work behind the counter. This site exists to make
-      that visible, so a routine errand can be a small choice that compounds.
+      Most map apps surface convenience metrics — Wi-Fi, hours, ratings. They don't tell you which
+      local organizations are doing meaningful work behind the counter. This platform makes that
+      visible so a routine visit becomes a choice that compounds.
     </p>
 
-    <h2>What's listed here</h2>
-    <p>
-      Listings are added by us after a public submission, or directly by the business
-      owner. Each one covers the basics (location, hours via the business's own site) plus the
-      mission-specific details a Google listing doesn't capture: training partner, populations
-      served, and hiring model.
-    </p>
-
-    {/* TODO: restore "Suggest a location" section once /suggest works. */}
-
-    <h2>Contact</h2>
-    <p>
-      <!-- TODO: replace placeholders with real contact info before launch. -->
-      Run by <a href="https://example.org">Organization Name</a>.<br />
-      Questions, corrections, or partnership ideas: <a href="mailto:hello@example.org">hello@example.org</a>.
-    </p>
-
-    <h2>Credits</h2>
+    <h2>How it works</h2>
     <ul>
-      <li>Map tiles &amp; geocoding: <a href="https://www.maptiler.com/" rel="noopener">MapTiler</a>, with data from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>.</li>
-      <li>Built with <a href="https://astro.build/" rel="noopener">Astro</a> and <a href="https://maplibre.org/" rel="noopener">MapLibre GL</a>.</li>
-      <li>Hosted on <a href="https://pages.cloudflare.com/" rel="noopener">Cloudflare Pages</a>.</li>
-      <li>Source code: <a href="https://github.com/alwaysmap/changeplease">github.com/alwaysmap/changeplease</a>.</li>
+      <li><strong>Dedicated organization maps</strong>: Each enrolled coalition or organization gets its own <code>/&lt;slug&gt;</code> map, custom About page, and embeddable widget.</li>
+      <li><strong>Printable QR flyers &amp; privacy-first tracking</strong>: Generate print-ready QR posters for storefronts and events with zero cookies and zero third-party trackers.</li>
+      <li><strong>Full data portability</strong>: Export your directory as JSON at any time so your community never loses its data.</li>
     </ul>
+
+    <h2>Get involved</h2>
+    <p>
+      Want to launch a directory for your community? <a href="/enroll">Request enrollment here</a>,
+      or explore the open-source codebase at{' '}
+      <a href="https://github.com/alwaysmap/changeplease">github.com/alwaysmap/changeplease</a>.
+    </p>
   </article>
 </Base>
 
 <style>
-  .prose { max-width: 680px; }
+  .prose { max-width: 680px; margin: 2rem auto 3rem; padding: 0 1.25rem; }
   .prose p { margin: 0.75rem 0 1.25rem; }
   .prose h2 { margin-top: 2rem; }
   .prose ul { padding-left: 1.25rem; }

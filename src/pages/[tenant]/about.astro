@@ -1,0 +1,98 @@
+---
+import Base from '../../layouts/Base.astro';
+import NotFound from '../../components/NotFound.astro';
+import { isValidTenantSlug } from '../../lib/tenant-slugs';
+import { getAdminStore } from '../../services/admin';
+
+const tenantParam = Astro.params.tenant ?? '';
+const store = await getAdminStore();
+const tenant = isValidTenantSlug(tenantParam) ? await store.findTenant(tenantParam) : null;
+
+if (!tenant) {
+  Astro.response.status = 404;
+}
+
+const description = tenant
+  ? tenant.aboutText.trim() ||
+    `${tenant.displayName} — a community directory of local social impact organizations.`
+  : '';
+---
+
+{tenant ? (
+  <Base
+    title={`About — ${tenant.displayName}`}
+    description={description}
+    ogImage={tenant.heroGraphic?.url ?? null}
+    tenantSlug={tenantParam}
+    brandName={tenant.displayName}
+  >
+    <article class="tenant-about">
+      <a class="back-link" href={`/${encodeURIComponent(tenantParam)}`}>← Back to the map</a>
+      <h1>About {tenant.displayName}</h1>
+
+    {tenant.heroGraphic && (
+      <img
+        src={tenant.heroGraphic.url}
+        alt={tenant.displayName}
+        class="tenant-about__hero"
+        loading="lazy"
+      />
+    )}
+
+    <p class="tenant-about__body">{description}</p>
+
+    {tenant.websiteUrl && (
+      <p class="tenant-about__link">
+        <a href={tenant.websiteUrl} target="_blank" rel="noopener noreferrer" class="btn-site">
+          Visit main website →
+        </a>
+      </p>
+    )}
+    </article>
+  </Base>
+) : (
+  <NotFound
+    heading="Directory not found"
+    message="We couldn't find a community directory at that address. Browse public directories below or enroll a new one."
+  />
+)}
+
+<style>
+  .tenant-about {
+    max-width: 720px;
+    margin: 1.5rem auto 3rem;
+    padding: 0 1rem;
+  }
+  .tenant-about h1 {
+    margin: 0.75rem 0 1rem;
+    font-size: 1.8rem;
+  }
+  .tenant-about__hero {
+    display: block;
+    width: 100%;
+    max-height: 360px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    margin-bottom: 1.25rem;
+  }
+  .tenant-about__body {
+    font-size: 1.05rem;
+    line-height: 1.65;
+    white-space: pre-line;
+  }
+  .tenant-about__link {
+    margin-top: 1.5rem;
+  }
+  .btn-site {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius);
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+  }
+</style>

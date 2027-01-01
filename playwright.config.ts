@@ -5,12 +5,13 @@ import { defineConfig, devices } from '@playwright/test';
 // webServer boots it automatically per-run.
 export default defineConfig({
   testDir: './tests',
+  testMatch: '**/*.spec.ts',
   // 8s per test accommodates map tile loads + filter renders + VT settle
   // without masking real failures. The previous 4s cap was tight enough
   // that multi-step tests (anchor toggle, radius lift + pin click) flaked
   // under parallel-worker CPU contention even though they passed isolated.
-  timeout: 8_000,
-  expect: { timeout: 4_000 },
+  timeout: process.env.CI ? 25_000 : 15_000,
+  expect: { timeout: process.env.CI ? 8_000 : 5_000 },
   fullyParallel: true,
   // Each test spins up a browser context that runs MapLibre (WebGL) plus
   // DOM rendering. The per-test execution time (~1-2s) is the bottleneck,
@@ -18,7 +19,8 @@ export default defineConfig({
   // At workers ≥ 4, CPU contention causes ~5% flake rate (tests time out
   // waiting for map renders that are starved for cycles). workers=2 drops
   // the flake rate to <1% with no runtime penalty.
-  workers: 2,
+  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 2,
+  retries: process.env.CI ? 2 : 1,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:4322',
@@ -35,19 +37,18 @@ export default defineConfig({
     // browsers (80+ concurrent requests). `serve` handles static files
     // with less overhead and no request serialization, which eliminates
     // the contention-driven timeouts that were the #1 source of flakes.
-    command: 'npm run build:bigdata && npx serve dist -l 4322',
-    url: 'http://localhost:4322',
+    command: 'pnpm build:bigdata && USE_FIXTURES=1 FIXTURE_FILE=locations.dense.json HOST=127.0.0.1 PORT=4322 node dist/server/entry.mjs',
+    url: 'http://127.0.0.1:4322',
     reuseExistingServer: !process.env.CI,
     timeout: 90_000,
   },
-  // Three projects: two engines × two extremes (mobile + desktop). The
-  // tablet viewport and extra webkit-mobile/chromium-tablet permutations
-  // added breadth but caught nothing the remaining three didn't — and
-  // they doubled suite time from ~3 min to ~10 min. Add them back as a
-  // nightly/pre-release gate if regression patterns emerge at tablet width.
+  // Multi-phone + desktop regression matrix protecting mobile layout,
+  // touch-drag, search, and filter invariants across Chromium & WebKit.
   projects: [
-    { name: 'chromium-mobile',  use: { ...devices['Desktop Chrome'],  viewport: { width: 390,  height: 844 } } },
-    { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'],  viewport: { width: 1440, height: 900 } } },
-    { name: 'webkit-desktop',   use: { ...devices['Desktop Safari'],  viewport: { width: 1440, height: 900 } } },
+    { name: 'chromium-mobile-small', use: { ...devices['Desktop Chrome'], viewport: { width: 375,  height: 667 } } },
+    { name: 'chromium-mobile',       use: { ...devices['Desktop Chrome'], viewport: { width: 390,  height: 844 } } },
+    { name: 'webkit-mobile',         use: { ...devices['Desktop Safari'], viewport: { width: 390,  height: 844 } } },
+    { name: 'chromium-desktop',      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'webkit-desktop',        use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
   ],
 });

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // Local waitForMapReady with a more forgiving timeout than helpers.ts —
 // this spec overrides viewport inside describe blocks, and the resulting
@@ -159,7 +159,7 @@ for (const vp of viewports) {
       const okProjects = new Set(['chromium-mobile', 'webkit-desktop']);
       test.skip(!okProjects.has(testInfo.project.name),
         'touch-drag matrix runs once per engine');
-      await page.goto('/');
+      await page.goto('/denver');
       await waitForMapReady(page);
     });
 

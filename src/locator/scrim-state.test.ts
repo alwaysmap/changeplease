@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createScrimState, type ScrimStateFilters } from './scrim-state';
-import { METERS_PER_MILE } from '../lib/filterLocations';
 
 // Fake MapLibre surface — enough to satisfy the tracker (`on`/`off`/`getCenter`)
 // and the scrim-data writer (`getSource` returning a stub with `setData`).

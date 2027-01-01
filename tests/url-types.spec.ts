@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 // ?types= URL param: pre-assignable filter state that round-trips via
@@ -10,7 +10,7 @@ test('?types=coffee-shop pre-populates a pill and narrows the list', async ({ pa
   // type filter narrows the list to fewer than 50 cards. We assert the pill
   // is present and the visible-card count is strictly less than the total
   // card count in the DOM.
-  await page.goto('/?types=coffee-shop');
+  await page.goto('/denver?types=coffee-shop');
   await waitForMapReady(page);
 
   // Pill present (seed flowed through the store → setSelected subscriber).
@@ -27,7 +27,7 @@ test('?types= composes with ?focus= — both apply independently', async ({ page
   // Use a slug we know is present in the dense fixture.
   const slug = 'sunrise-grounds-denver';
 
-  await page.goto(`/?types=coffee-shop&focus=${slug}`);
+  await page.goto(`/denver?types=coffee-shop&focus=${slug}`);
   await waitForMapReady(page);
 
   // Filter is applied (pill present).
@@ -41,7 +41,7 @@ test('?types= composes with ?focus= — both apply independently', async ({ page
 
 test('param order does not matter: ?focus=<slug>&types=<k> also works', async ({ page }) => {
   const slug = 'sunrise-grounds-denver';
-  await page.goto(`/?focus=${slug}&types=coffee-shop`);
+  await page.goto(`/denver?focus=${slug}&types=coffee-shop`);
   await waitForMapReady(page);
 
   await expect(page.locator('.type-filter__pill[data-key="coffee-shop"]')).toHaveCount(1);
@@ -49,7 +49,7 @@ test('param order does not matter: ?focus=<slug>&types=<k> also works', async ({
 });
 
 test('changing the filter via UI updates the URL without a history entry', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
 
   const historyLenBefore = await page.evaluate(() => window.history.length);
@@ -72,7 +72,7 @@ test('?types=zebra (unknown key) is silently dropped; no crash; filter empty', a
   const pageErrors: Error[] = [];
   page.on('pageerror', (err) => pageErrors.push(err));
 
-  await page.goto('/?types=zebra');
+  await page.goto('/denver?types=zebra');
   await waitForMapReady(page);
 
   // No pill because "zebra" is not a known type.

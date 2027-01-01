@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 // All tests use the dense fixture (50 locations across 4 types — coffee-shop,
@@ -7,7 +7,7 @@ import { waitForMapReady } from './helpers';
 // radius. Default state (no pills) is pass-through.
 
 test('trigger is visible on load and picker starts closed', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('[data-type-filter-trigger]')).toBeVisible();
   await expect(page.locator('[data-type-filter-picker]')).toBeHidden();
@@ -15,7 +15,7 @@ test('trigger is visible on load and picker starts closed', async ({ page }) => 
 });
 
 test('tapping the trigger opens the picker with one row per type', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
   await expect(page.locator('[data-type-filter-picker]')).toBeVisible();
@@ -24,7 +24,7 @@ test('tapping the trigger opens the picker with one row per type', async ({ page
 });
 
 test('selecting a type adds a pill and narrows the list', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const initialCount = await page.locator('.cafe-card:visible').count();
   await page.locator('[data-type-filter-trigger]').click();
@@ -39,7 +39,7 @@ test('selecting a type adds a pill and narrows the list', async ({ page }) => {
 });
 
 test("removing a pill via its × restores the full list", async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const initialCount = await page.locator('.cafe-card:visible').count();
   await page.locator('[data-type-filter-trigger]').click();
@@ -57,7 +57,7 @@ test("removing a pill via its × restores the full list", async ({ page }) => {
 });
 
 test('Clear all appears with 2+ pills and clears them all', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
   // Select two types.
@@ -74,7 +74,7 @@ test('Clear all appears with 2+ pills and clears them all', async ({ page }) => 
 });
 
 test('single pill does NOT show Clear all', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
   await page.locator('.type-filter__option').first().click();
@@ -83,7 +83,7 @@ test('single pill does NOT show Clear all', async ({ page }) => {
 });
 
 test('Esc closes the open picker', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
   await expect(page.locator('[data-type-filter-picker]')).toBeVisible();
@@ -92,16 +92,16 @@ test('Esc closes the open picker', async ({ page }) => {
 });
 
 test('clicking the scrim closes the picker', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
   await expect(page.locator('[data-type-filter-picker]')).toBeVisible();
-  await page.locator('[data-type-filter-scrim]').click({ force: true });
+  await page.locator('[data-type-filter-scrim]').click({ position: { x: 10, y: 10 } });
   await expect(page.locator('[data-type-filter-picker]')).toBeHidden();
 });
 
 test('zero-results state shows Clear filters link and dims the map pins', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // Set a tight radius (1 mi) AND a type to create a likely zero-match window.
   await page.locator('#radius-select').selectOption('1');
@@ -137,11 +137,16 @@ test('zero-results state shows Clear filters link and dims the map pins', async 
 });
 
 test('arrow keys navigate options and Enter toggles', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('[data-type-filter-trigger]').click();
-  // First option auto-focused on open. Press ArrowDown to move to second.
+  // TypeFilter focuses the first option inside requestAnimationFrame — wait
+  // deterministically for focus to land before sending ArrowDown / Enter so
+  // slower WebKit frames never drop the keypress.
+  const options = page.locator('.type-filter__option');
+  await expect(options.first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(options.nth(1)).toBeFocused();
   await page.keyboard.press('Enter');
   // One pill appears for the second option.
   await expect(page.locator('.type-filter__pill')).toHaveCount(1);

@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tdd-and-lint:
+    name: 1. TDD History & Lint (Fail-Fast)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ci:tdd-and-lint
+
+  unit-and-rules:
+    name: 2. Unit Coverage & Firestore Rules
+    needs: tdd-and-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ci:unit-and-rules
+
+  a11y:
+    name: 3a. SSR Build & WCAG A11y
+    needs: unit-and-rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+
+  e2e:
+    name: 3b. E2E (${{ matrix.project }})
+    needs: unit-and-rules
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        project:
+          - chromium-mobile-small
+          - chromium-mobile
+          - webkit-mobile
+          - chromium-desktop
+          - webkit-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browser for ${{ matrix.project }}
+        run: |
+          if [[ "${{ matrix.project }}" == webkit* ]]; then
+            pnpm exec playwright install --with-deps webkit
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
+      - name: Run Playwright E2E (${{ matrix.project }})
+        run: |
+          if [[ "${{ matrix.project }}" == webkit* ]]; then
+            pnpm exec playwright test --project=${{ matrix.project }} --workers=1 --max-failures=1
+          else
+            pnpm exec playwright test --project=${{ matrix.project }} --max-failures=1
+          fi

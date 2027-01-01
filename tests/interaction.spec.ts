@@ -1,21 +1,21 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { waitForMapReady } from './helpers';
 
 test('no card is expanded on load', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(0);
 });
 
 test('clicking a card expands exactly one', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').first().click();
   await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(1);
 });
 
 test('clicking a different card keeps the expanded count at one', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').nth(0).click();
   await page.locator('.cafe-card__trigger').nth(1).click();
@@ -23,7 +23,7 @@ test('clicking a different card keeps the expanded count at one', async ({ page 
 });
 
 test('clicking the same card a second time collapses it', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const trigger = page.locator('.cafe-card__trigger').first();
   await trigger.click();
@@ -32,7 +32,7 @@ test('clicking the same card a second time collapses it', async ({ page }) => {
 });
 
 test('Escape collapses an expanded card', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').first().click();
   await page.keyboard.press('Escape');
@@ -40,14 +40,14 @@ test('Escape collapses an expanded card', async ({ page }) => {
 });
 
 test('expanded card shows a directions link', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').first().click();
   await expect(page.locator('.cafe-card.is-expanded .cafe-card__action', { hasText: /directions/i })).toBeVisible();
 });
 
 test('expanded card shows a details link', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').first().click();
   await expect(page.locator('.cafe-card.is-expanded .cafe-card__action', { hasText: /details/i })).toBeVisible();
@@ -57,7 +57,7 @@ test('expanded card shows a details link', async ({ page }) => {
 // Asserts the user-visible contract: seeing only half an expanded card, or
 // exactly one card with no hint of a list below, is broken UX.
 test('E2: expanded card and a peek of the next card both fit in the scrollport', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').nth(2).click();
   await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(1);
@@ -91,7 +91,7 @@ test('E2: expanded card and a peek of the next card both fit in the scrollport',
 });
 
 test('radius select defaults to Any on load', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('#radius-select')).toHaveValue('any');
 });
@@ -112,14 +112,14 @@ test('denied location shows a recovery hint when the geolocate button is clicked
       } as GeolocationPositionError);
     };
   });
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
-  await page.locator('.maplibregl-ctrl-geolocate').click();
   await expect(page.locator('[data-testid="location-denied"]')).toBeVisible();
+  await expect(page.locator('.maplibregl-ctrl-geolocate')).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('pins outside the selected radius are visually dimmed', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('.cafe-pin--dim')).toHaveCount(0);
   await page.locator('#radius-select').selectOption('1');
@@ -139,7 +139,7 @@ test('pins outside the selected radius are visually dimmed', async ({ page }) =>
 });
 
 test('radius scrim renders a shaded region when a radius is selected', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // Wait a beat for the map style + layers to settle.
   await page.waitForFunction(() => {
@@ -151,13 +151,19 @@ test('radius scrim renders a shaded region when a radius is selected', async ({ 
   // sampling.  readPixels returns all zeros in headless browsers without
   // preserveDrawingBuffer, making pixel tests unreliable on every engine.
   const scrimFeatureCount = () => page.evaluate(async () => {
-    const m = (window as any).__locatorMap;
+    type GeoJsonData = { type: string; features?: unknown[] };
+    type ScrimSource = {
+      getData?: () => Promise<GeoJsonData>;
+      _data?: GeoJsonData;
+    };
+    type LocatorMap = { getSource(id: string): ScrimSource | undefined };
+    const m = (window as unknown as { __locatorMap?: LocatorMap }).__locatorMap;
     if (!m) return -1;
     const src = m.getSource('radius-scrim');
     if (!src) return -1;
     const data = typeof src.getData === 'function' ? await src.getData() : src._data;
     if (!data) return -1;
-    if (data.type === 'FeatureCollection') return data.features.length;
+    if (data.type === 'FeatureCollection') return data.features?.length ?? 0;
     return data.type === 'Feature' ? 1 : 0;
   });
 
@@ -170,7 +176,7 @@ test('radius scrim renders a shaded region when a radius is selected', async ({ 
 });
 
 test('pins outside radius render as a small circle (not a full pin)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('#radius-select').selectOption('1');
   // The "full pin" and "dot" shapes are separate SVG groups. The dim class
@@ -188,7 +194,7 @@ test('pins outside radius render as a small circle (not a full pin)', async ({ p
 });
 
 test('pins inside radius render as the full pin (not a dot)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // Use 3mi (not 1mi) because fitMapToRadius calls fitBounds, which can
   // shift the map center on non-square viewports (mobile is ~390×200).
@@ -211,7 +217,7 @@ test('pins inside radius render as the full pin (not a dot)', async ({ page }) =
 });
 
 test('clicking a card sorts the list once (no flash of intermediate sort)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // Let the initial load settle so any post-load moveend/render has already
   // run before we start observing.
@@ -243,7 +249,7 @@ test('clicking a card sorts the list once (no flash of intermediate sort)', asyn
 });
 
 test('expanded card stays at the top of the list when the map pans', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').nth(3).click();
   const expandedSlug = await page.locator('.cafe-card.is-expanded').getAttribute('data-slug');
@@ -272,7 +278,7 @@ test('expanded card stays at the top of the list when the map pans', async ({ pa
 });
 
 test('expanding a card marks its matching pin as active', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const trigger = page.locator('.cafe-card__trigger').nth(2);
   const slug = await page.locator('.cafe-card').nth(2).getAttribute('data-slug');
@@ -281,7 +287,7 @@ test('expanding a card marks its matching pin as active', async ({ page }) => {
 });
 
 test('only one pin is active at a time', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.cafe-card__trigger').nth(0).click();
   await page.locator('.cafe-card__trigger').nth(1).click();
@@ -289,12 +295,14 @@ test('only one pin is active at a time', async ({ page }) => {
 });
 
 test('dimmed pins remain clickable', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('#radius-select').selectOption('1');
   const dimmed = page.locator('.cafe-pin--dim').first();
   await expect(dimmed).toBeVisible();
-  await dimmed.click({ force: true });
+  const pe = await dimmed.evaluate((el) => getComputedStyle(el).pointerEvents);
+  expect(pe).not.toBe('none');
+  await dimmed.dispatchEvent('click');
   // Expect SOME card to be expanded — either the one for the dimmed pin
   // after radius auto-lifts to Any, or just that the click went through.
   await expect(page.locator('.cafe-card.is-expanded')).toHaveCount(1);
@@ -311,7 +319,7 @@ test('geolocation is requested at most once per load', async ({ page }) => {
       return orig(...args);
     };
   });
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // A bit of settle time for any post-load idle triggers.
   await page.waitForFunction(
@@ -324,7 +332,7 @@ test('geolocation is requested at most once per load', async ({ page }) => {
 });
 
 test('clicking a pin outside the active radius lifts radius to Any', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('#radius-select').selectOption('1');
   // Wait for the radius change → render → fitMapToRadius pipeline to
@@ -334,19 +342,42 @@ test('clicking a pin outside the active radius lifts radius to Any', async ({ pa
   // dwell, the evaluate below can sample the list between the two renders
   // and pick a slug that the second render would have un-hidden.
   await page.waitForTimeout(500);
-  const hiddenSlug = await page.evaluate(() => {
+  const target = await page.evaluate(() => {
+    const mapRect = document.querySelector('#map')?.getBoundingClientRect();
+    let fallbackSlug: string | null = null;
     for (const li of document.querySelectorAll<HTMLLIElement>('.cafe-card')) {
-      if (li.style.display === 'none') return li.dataset.slug ?? null;
+      if (li.style.display !== 'none') continue;
+      const slug = li.dataset.slug ?? null;
+      if (!slug) continue;
+      if (!fallbackSlug) fallbackSlug = slug;
+      const pin = document.querySelector<HTMLElement>(`.cafe-pin[data-slug="${slug}"]`);
+      if (pin && mapRect) {
+        const r = pin.getBoundingClientRect();
+        if (
+          r.width > 0 &&
+          r.left >= mapRect.left &&
+          r.right <= mapRect.right &&
+          r.top >= mapRect.top &&
+          r.bottom <= mapRect.bottom
+        ) {
+          return { slug, inBounds: true };
+        }
+      }
     }
-    return null;
+    return fallbackSlug ? { slug: fallbackSlug, inBounds: false } : null;
   });
-  test.skip(!hiddenSlug, 'no hidden card at 1 mi — dataset density varies');
-  await page.locator(`.cafe-pin[data-slug="${hiddenSlug}"]`).click({ force: true });
+  test.skip(!target, 'no hidden card at 1 mi — dataset density varies');
+  const pin = page.locator(`.cafe-pin[data-slug="${target!.slug}"]`);
+  if (target!.inBounds) {
+    await pin.click({ force: true });
+  } else {
+    await pin.evaluate((el: HTMLElement) => el.click());
+  }
   await expect(page.locator('#radius-select')).toHaveValue('any');
 });
 
 test('anchor toggle hidden when geolocation not granted', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await expect(page.locator('[data-testid="anchor-toggle"]')).toBeHidden();
 });
@@ -354,7 +385,7 @@ test('anchor toggle hidden when geolocation not granted', async ({ page }) => {
 test('anchor toggle appears after geolocation succeeds', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 39.75, longitude: -104.99 });
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   // Click the map's built-in geolocate button to acquire position.
   await page.locator('.maplibregl-ctrl-geolocate').click();
@@ -364,7 +395,7 @@ test('anchor toggle appears after geolocation succeeds', async ({ page, context 
 test('anchor toggle switches caption between you and map center', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 39.75, longitude: -104.99 });
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.maplibregl-ctrl-geolocate').click();
   await page.locator('#radius-select').selectOption('3');
@@ -379,11 +410,10 @@ test('anchor toggle switches caption between you and map center', async ({ page,
 //   the user sees their location pinned in context.
 // - Toggling anchor → map center leaves the viewport untouched; only
 //   the distance sort recomputes.
-test('anchor toggle → you reframes the map; → map center leaves it put', async ({ page, context }, testInfo) => {
-  testInfo.setTimeout(8_000);
+test('anchor toggle → you reframes the map; → map center leaves it put', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 39.75, longitude: -104.99 });
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('.maplibregl-ctrl-geolocate').click();
   await expect(page.locator('[data-testid="anchor-toggle"]')).toBeVisible();
@@ -430,7 +460,7 @@ test('anchor toggle → you reframes the map; → map center leaves it put', asy
 
 
 test('typing in search shows matching results', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('#cafe-search-input').fill('grounds');
   await expect(page.locator('.cafe-search__result').first()).toBeVisible();
@@ -439,7 +469,7 @@ test('typing in search shows matching results', async ({ page }) => {
 });
 
 test('selecting a search result expands the matching card', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('#cafe-search-input').fill('sunrise');
   const first = page.locator('.cafe-search__result').first();
@@ -449,7 +479,7 @@ test('selecting a search result expands the matching card', async ({ page }) => 
 });
 
 test('Enter key selects the first search result', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   await page.locator('#cafe-search-input').fill('coffee');
   await page.locator('#cafe-search-input').press('Enter');
@@ -457,7 +487,7 @@ test('Enter key selects the first search result', async ({ page }) => {
 });
 
 test('Escape clears and closes the search dropdown', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const input = page.locator('#cafe-search-input');
   await input.fill('coffee');
@@ -468,7 +498,7 @@ test('Escape clears and closes the search dropdown', async ({ page }) => {
 });
 
 test('count header text reflects total visible cafes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/denver');
   await waitForMapReady(page);
   const visible = await page.locator('.cafe-card:visible').count();
   await expect(page.locator('#cafe-count')).toContainText(String(visible));

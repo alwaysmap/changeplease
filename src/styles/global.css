@@ -148,6 +148,10 @@ header.site h1 {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--fg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 header.site h1 a { color: inherit; }
 header.site h1 a:hover { text-decoration: none; color: var(--accent); }
@@ -167,10 +171,48 @@ header.site nav a {
   min-height: var(--tap-min);
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
 }
 header.site nav a:hover { color: var(--accent); text-decoration: none; }
+header.site nav a[aria-current="page"] {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+  text-decoration-thickness: 2px;
+}
+header.site nav a:focus-visible,
+header.site h1 a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 
-main { max-width: var(--maxw); margin: 0 auto; padding: 1rem 1rem 2rem; }
+/* Platform header has 4 nav links; stack brand above nav on narrow phones so
+   neither the brand title nor the nav links wrap awkwardly or clip offscreen. */
+@media (max-width: 639px) {
+  header.site.site--platform {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.1rem;
+    padding: 0.55rem 0.9rem 0.15rem;
+  }
+  header.site.site--platform h1 {
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+  header.site.site--platform nav {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.15rem 0.75rem;
+  }
+  header.site.site--platform nav a {
+    padding: 0.25rem 0.1rem;
+    letter-spacing: 0.06em;
+  }
+}
+
+main { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 1rem 1rem 2rem; }
 
 /* Locator page: the sticky filter bar sits directly below the sticky header,
    so main's top padding must be 0 — otherwise the bar's initial position
@@ -571,7 +613,7 @@ body:has(.locator) footer.site {
   letter-spacing: 0.06em;
   color: var(--fg);
 }
-.cafe-card__meta-sep { color: var(--border); }
+.cafe-card__meta-sep { color: var(--muted); }
 
 /* Full address is only shown when the card is expanded; collapsed cards
    use the compact meta line above. */
@@ -626,7 +668,7 @@ body:has(.locator) footer.site {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
-.cafe-page .meta__sep { color: var(--border); }
+.cafe-page .meta__sep { color: var(--muted); }
 /* Type pill on the location detail page. Mirrors the visual language of
    the filter pills (color dot + human label) so the connection to the
    Types tab reads at a glance. Uses a CSS custom property so the author

@@ -1,19 +1,531 @@
 ---
 import Base from '../layouts/Base.astro';
-import Locator from '../components/Locator.astro';
-import { dataSource } from '../services';
+import CollectiveDiagram from '../components/CollectiveDiagram.astro';
+import { buildCampaignUrl, formatQrCoalitionLabel, generateQrSvg } from '../lib/qr';
+import { getAdminStore } from '../services/admin';
 
-// Run the two reads in parallel — they're independent and (for SheetSource /
-// future DirectusSource) network-bound. The chooser in src/services/index.ts
-// picks the adapter from env (DATA_SOURCE / USE_FIXTURES).
-const [locations, types] = await Promise.all([
-  dataSource.fetchLocations(),
-  dataSource.fetchTypes(),
-]);
+const store = await getAdminStore();
+const publicDirectories = await store.listTenants({ onlyPublic: true });
+const showcaseTenant = publicDirectories[0] ?? null;
+const showcaseLocations = showcaseTenant ? await store.listLocations(showcaseTenant.slug) : [];
+const sampleBusiness = showcaseLocations[0] ?? null;
+const sampleFlyerPath =
+  showcaseTenant && sampleBusiness
+    ? `/${encodeURIComponent(showcaseTenant.slug)}/location/${encodeURIComponent(sampleBusiness.slug)}/flyer`
+    : null;
+const sampleCoalitionLabel = showcaseTenant
+  ? formatQrCoalitionLabel(showcaseTenant.displayName)
+  : null;
+const sampleQrUrl =
+  showcaseTenant && sampleBusiness
+    ? buildCampaignUrl(
+        Astro.url.origin,
+        showcaseTenant.slug,
+        sampleBusiness.slug,
+        'homepage-preview',
+      )
+    : null;
+const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
 ---
+
 <Base
-  title="Social Impact Businesses"
-  description="A directory of social impact businesses — places that train and employ people in recovery, reentry, and other under-served communities."
+  title="Social Impact Directories — Community Maps for Mission-Driven Organizations"
+  description="Launch a free, self-owned interactive map and directory for your regional coalition, nonprofit network, or social impact organization."
 >
-  <Locator locations={locations} types={types} />
+  <section class="landing-shell">
+    <div class="hero-grid">
+      <div class="hero">
+        <p class="eyebrow">Free Community Directory Platform</p>
+        <h1>Put your community's mission-driven businesses on the map</h1>
+        <p class="hero__lead">
+          Whether you run a local collective of businesses or a single shop customers can visit,
+          launch an interactive map with printable QR flyers, cookie-free visit tracking, an easy
+          drop-in map for your own website, and 1-click full backups.
+        </p>
+        <div class="hero__actions">
+          <a class="btn-primary" href="/enroll">Request to Enroll</a>
+          <a class="btn-outline" href="/example">Explore Sample Map</a>
+        </div>
+      </div>
+
+      <figure class="sample-map" aria-labelledby="sample-map-caption">
+        <div class="sample-map__bar">
+          <div class="sample-map__label">
+            <span class="badge">Live Sample</span>
+            <span class="slug">/example</span>
+          </div>
+          <a class="sample-map__open" href="/example">Open full map →</a>
+        </div>
+        <div class="sample-map__viewport">
+          <iframe
+            class="sample-map__frame"
+            src="/example/embed?compact=1"
+            title="Live sample directory map for Riverbend Community Network (/example)"
+            loading="eager"
+          ></iframe>
+        </div>
+        <figcaption id="sample-map-caption" class="sample-map__caption">
+          <strong>Riverbend Community Network</strong> — a fictional sample directory at
+          <code>/example</code>. Tap any pin to preview a listing.
+        </figcaption>
+      </figure>
+    </div>
+
+    {showcaseTenant && (
+      <section class="showcase" aria-labelledby="showcase-heading">
+        <div class="showcase__header">
+          <h2 id="showcase-heading">See It in Action</h2>
+          <p class="muted">
+            Explore a live interactive example map and a real print-ready QR flyer from{' '}
+            <strong>{showcaseTenant.displayName}</strong>.
+          </p>
+        </div>
+        <div class="showcase__grid">
+          <div class="showcase__map-card">
+            <div class="showcase__card-bar">
+              <span>Live Example Map · <code>/{showcaseTenant.slug}</code></span>
+              <a href={`/${encodeURIComponent(showcaseTenant.slug)}`}>Open full map →</a>
+            </div>
+            <iframe
+              src={`/${encodeURIComponent(showcaseTenant.slug)}/embed?compact=1`}
+              title={`Interactive example map for ${showcaseTenant.displayName}`}
+              class="showcase__embed"
+              loading="lazy"
+            />
+          </div>
+
+          {sampleBusiness && sampleQrSvg && sampleFlyerPath && sampleQrUrl && sampleCoalitionLabel && (
+            <aside class="showcase__qr-card" data-sample-qr>
+              <span class="badge">Print-Ready QR Flyer</span>
+              <p class="showcase__qr-coalition" data-qr-coalition>{sampleCoalitionLabel}</p>
+              <h3>{sampleBusiness.name}</h3>
+              <p class="muted">
+                Every business and event gets a scannable poster you can print or save as PDF —
+                tracking visits privately with zero cookies.
+              </p>
+              <div class="showcase__qr-svg" set:html={sampleQrSvg} />
+              <p class="showcase__qr-url" data-qr-url>{sampleQrUrl}</p>
+              <a class="btn-outline" href={sampleFlyerPath}>
+                Open Printable Flyer (PDF) →
+              </a>
+            </aside>
+          )}
+        </div>
+      </section>
+    )}
+
+    <CollectiveDiagram />
+
+    <section class="features" aria-label="Platform capabilities">
+      <div class="feature-card">
+        <h2>Shared or Solo Maps</h2>
+        <p>
+          Group multiple member businesses under one clean web address (<code>/your-group</code>),
+          or publish a focused map for your own storefront — ready to drop into your existing site.
+        </p>
+      </div>
+      <div class="feature-card">
+        <h2>Printable QR Flyers &amp; Tracking</h2>
+        <p>
+          Generate print-ready QR posters for storefronts and events with lightweight, cookie-free
+          visit tracking that rolls up scans to each business.
+        </p>
+      </div>
+      <div class="feature-card">
+        <h2>You Own Your Data</h2>
+        <p>
+          Download a complete backup of your directory and photos anytime — no lock-in, and built
+          to run at zero idle cost. <a href="/help">Read the Help Guide →</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="directories" aria-labelledby="public-directories-heading">
+      <div class="directories__header">
+        <h2 id="public-directories-heading">
+          Public Directories ({publicDirectories.length})
+        </h2>
+        <p class="muted">
+          Only organizations that explicitly opt into public discovery appear here.
+        </p>
+      </div>
+
+      {publicDirectories.length === 0 ? (
+        <div class="empty-box">
+          <p>No directories have opted into public listing yet.</p>
+          <a class="btn-outline" href="/enroll">Be the first to enroll →</a>
+        </div>
+      ) : (
+        <ul class="dir-grid">
+          {publicDirectories.map((org) => (
+            <li class="dir-card">
+              <div class="dir-card__meta">
+                <span class="badge">
+                  {org.slug === 'example'
+                    ? 'Sample'
+                    : org.mode === 'coalition'
+                      ? 'Coalition'
+                      : 'Organization'}
+                </span>
+                <span class="slug">/{org.slug}</span>
+              </div>
+              <h3>{org.displayName}</h3>
+              <p class="muted">
+                {org.aboutText || `Explore mission-driven organizations in /${org.slug}.`}
+              </p>
+              <div class="dir-card__links">
+                <a class="link-primary" href={`/${encodeURIComponent(org.slug)}`}>
+                  Explore Map →
+                </a>
+                <a href={`/${encodeURIComponent(org.slug)}/about`}>About</a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </section>
 </Base>
+
+<style>
+  .landing-shell {
+    width: 100%;
+    max-width: 100%;
+    margin: 0.25rem auto 2.5rem;
+    padding: 0;
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+    padding: 0.25rem 0 1.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero {
+    min-width: 0;
+  }
+  .eyebrow {
+    margin: 0 0 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent, #2c5e3b);
+  }
+  .hero h1 {
+    margin: 0 0 0.65rem;
+    font-size: clamp(1.35rem, 1.05rem + 1.8vw, 2.25rem);
+    line-height: 1.18;
+    letter-spacing: -0.015em;
+    max-width: 24ch;
+    text-wrap: balance;
+  }
+  .hero__lead {
+    color: var(--muted);
+    font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.05rem);
+    line-height: 1.55;
+    max-width: 60ch;
+    margin: 0 0 1.15rem;
+    text-wrap: pretty;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .sample-map {
+    margin: 0;
+    min-width: 0;
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  }
+  .sample-map__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    font-size: 0.82rem;
+  }
+  .sample-map__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .sample-map__open {
+    font-weight: 600;
+    color: var(--accent, #2c5e3b);
+    white-space: nowrap;
+  }
+  .sample-map__viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    min-height: 240px;
+    max-height: 380px;
+    background: #f0ede6;
+  }
+  .sample-map__frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .sample-map__caption {
+    padding: 0.6rem 0.8rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+  .sample-map__caption strong {
+    color: var(--fg);
+  }
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 0.9rem;
+    margin: 1.75rem 0 2.25rem;
+  }
+  .feature-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.1rem;
+    min-width: 0;
+  }
+  .feature-card h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
+  }
+  .feature-card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.93rem;
+    line-height: 1.55;
+  }
+  .directories__header {
+    margin-bottom: 1rem;
+  }
+  .directories__header h2 {
+    margin: 0 0 0.25rem;
+  }
+  .muted {
+    color: var(--muted);
+    font-size: 0.93rem;
+    margin: 0;
+  }
+  .empty-box {
+    background: var(--surface, #fff);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+  .dir-grid {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 0.9rem;
+  }
+  .dir-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .dir-card__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: #eef5f0;
+    color: var(--accent, #2c5e3b);
+    font-weight: 600;
+  }
+  .slug {
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-wrap: anywhere;
+  }
+  .dir-card h3 {
+    margin: 0.15rem 0 0;
+    font-size: 1.1rem;
+  }
+  .dir-card__links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: auto;
+    padding-top: 0.7rem;
+    font-weight: 600;
+  }
+  .link-primary {
+    color: var(--accent, #2c5e3b);
+  }
+  .btn-primary,
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    text-align: center;
+  }
+  .btn-primary {
+    background: var(--accent, #2c5e3b);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover, #1f452b);
+    color: #fff;
+    text-decoration: none;
+  }
+  .btn-outline {
+    border: 1px solid var(--border);
+    color: inherit;
+    background: var(--surface, #fff);
+  }
+  .btn-outline:hover {
+    border-color: var(--accent, #2c5e3b);
+    color: var(--accent, #2c5e3b);
+    text-decoration: none;
+  }
+
+  @media (min-width: 860px) {
+    .landing-shell {
+      margin: 1.25rem auto 3.5rem;
+    }
+    .hero-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 2rem;
+      align-items: center;
+      padding: 1rem 0 2.25rem;
+    }
+    .sample-map__viewport {
+      aspect-ratio: 5 / 4;
+      min-height: 320px;
+    }
+  }
+  .showcase {
+    margin: 2rem 0 2.25rem;
+  }
+  .showcase__header {
+    margin-bottom: 1rem;
+  }
+  .showcase__header h2 {
+    margin: 0 0 0.25rem;
+  }
+  .showcase__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+  }
+  @media (max-width: 760px) {
+    .showcase__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .showcase__map-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .showcase__card-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .showcase__embed {
+    width: 100%;
+    height: 360px;
+    border: 0;
+    display: block;
+    background: #f4efe6;
+  }
+  .showcase__qr-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+  .showcase__qr-card h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+  .showcase__qr-svg {
+    width: 148px;
+    height: 148px;
+    padding: 0.5rem;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    align-self: center;
+  }
+  .showcase__qr-svg :global(svg) {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .showcase__qr-coalition {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--accent, #2c5e3b);
+  }
+  .showcase__qr-url {
+    margin: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 0.76rem;
+    color: var(--muted);
+    word-break: break-all;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+</style>
