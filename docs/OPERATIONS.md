@@ -88,8 +88,11 @@ terraform apply \
 - Creates scale-to-zero Cloud Run v2 service (`min_instance_count = 0`, `cpu_idle = true`, 100% `TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST`).
 - Creates keyless GitHub Actions Workload Identity Federation (WIF) pool, OIDC provider locked to `github_repository`, and `<service_name>-deployer` service account.
 
-### 1.6 Configure GitHub Actions Repository Variables
-In **GitHub → Repository → Settings → Secrets and variables → Actions → Variables**, set:
+### 1.6 Configure GitHub Actions Repository Variables & Secrets
+In **GitHub → Repository → Settings → Secrets and variables → Actions**:
+
+- **Secrets tab:** **None required.** Deployment uses keyless Google Cloud Workload Identity Federation (no JSON service-account keys), and `PUBLIC_FIREBASE_API_KEY` is a public browser config identifier (not a private secret).
+- **Variables tab:** Set the following repository variables:
 
 | Variable | Value |
 | :--- | :--- |
@@ -98,10 +101,14 @@ In **GitHub → Repository → Settings → Secrets and variables → Actions �
 | `GCP_REGION` | `us-central1` *(optional; defaults to `us-central1`)* |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Terraform output `github_workload_identity_provider` |
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | Terraform output `github_deploy_service_account` |
+| `SITE_OWNER_EMAILS` | Comma-separated verified Google emails granted Site Owner (`/site-owner`) access (e.g. `dylan@alwaysmap.com,co-owner@example.org`) |
+| `PUBLIC_FIREBASE_API_KEY` | Public Firebase Web API key (`AIza...`) from Step 1.7 below |
+| `PUBLIC_FIREBASE_PROJECT_ID` | `<PROJECT_ID>` *(optional; defaults to `GCP_PROJECT_ID`)* |
+| `PUBLIC_FIREBASE_AUTH_DOMAIN` | `<PROJECT_ID>.firebaseapp.com` *(optional; defaults to `<PROJECT_ID>.firebaseapp.com`)* |
 
-*(No service-account JSON keys are created or stored in GitHub.)*
+*(All four auth variables are passed automatically to Cloud Run by `.github/workflows/release.yml` on every tagged release.)*
 
-### 1.7 Enable Firebase Authentication (CLI + One-Time Console Click)
+### 1.7 Enable Firebase Authentication & First Site Owner Login
 1. Attach Firebase to your existing GCP project directly from Cloud Shell (avoids Firebase Console's changing "Add project" UI):
    ```bash
    npx -y firebase-tools@latest projects:addfirebase <PROJECT_ID>
@@ -112,7 +119,12 @@ In **GitHub → Repository → Settings → Secrets and variables → Actions �
    - Set **Public-facing name for project** (e.g. `Employment Social Enterprises` — shown on the Google sign-in prompt).
    - Select your email in the **Support email for project** dropdown (required before **Save** activates).
    - Ignore the Android SHA-1 note (not needed for web) and click **Save**.
-4. Click the **Settings** tab at the top of Authentication → **Authorized domains** → **Add domain** → add your Cloud Run `*.run.app` hostname (and any custom domain).
+4. Click the **Settings** tab at the top of Authentication → **Authorized domains** → **Add domain** → add your Cloud Run `*.a.run.app` hostname (and any custom domain).
+5. Get your public Firebase Web API key (`AIza...`):
+   - Open `https://console.firebase.google.com/project/<PROJECT_ID>/settings/general`
+   - Scroll to **Your apps** (if none exists yet, click **Add app → Web `</>`** to create one) and copy the `apiKey` value (`AIza...` — this is a public browser config identifier, not a private secret).
+   - Save it as `PUBLIC_FIREBASE_API_KEY` in GitHub Actions Variables (Step 1.6), alongside `SITE_OWNER_EMAILS`.
+6. Trigger a release tag (Step 2.1), then open `https://<your-cloud-run-host>/login` and click **Continue with Google** using an email listed in `SITE_OWNER_EMAILS`. Verified emails in `SITE_OWNER_EMAILS` are automatically granted `super_admin` access and routed straight to `/site-owner` (no manual Firebase custom-claims script required).
 
 ### 1.8 (Optional) Custom Domain & DNS
 1. In **Cloud Run → `<service_name>` → Integrations / Domain Mappings**, map your custom domain.
