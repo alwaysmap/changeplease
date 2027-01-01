@@ -27,3 +27,8 @@ output "github_deploy_service_account" {
   description = "Value for GitHub Actions repository variable GCP_DEPLOY_SERVICE_ACCOUNT (when github_repository is set)."
   value       = length(google_service_account.deployer) > 0 ? google_service_account.deployer[0].email : null
 }
+
+output "custom_domain_url" {
+  description = "Mapped custom domain HTTPS URL (when custom_domain is set)."
+  value       = length(google_cloud_run_domain_mapping.app) > 0 ? "https://${google_cloud_run_domain_mapping.app[0].name}" : null
+}

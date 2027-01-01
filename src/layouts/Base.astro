@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { resolveRoleBanner } from '../lib/role-context';
+import { resolvePublicOrigin } from '../lib/security';
 import { getSessionFromRequest } from '../services/auth/session';
 
 interface Props {
@@ -24,7 +25,7 @@ const {
   brandHref = tenantSlug ? `/${encodeURIComponent(tenantSlug)}` : '/',
   tagline = 'Community directories of local organizations with a mission.',
 } = Astro.props;
-const siteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://impact-cafes.pages.dev';
+const siteUrl = resolvePublicOrigin(Astro.request);
 const url = canonical ?? new URL(Astro.url.pathname, siteUrl).toString();
 const image = ogImage ??
   'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=Social+Impact+Directories%0AA+map+with+a+mission';

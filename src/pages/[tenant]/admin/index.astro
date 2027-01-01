@@ -2,6 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import { resolveSelectableTypes } from '../../../lib/default-types';
 import { buildEmbedSnippet } from '../../../lib/qr';
+import { resolvePublicOrigin } from '../../../lib/security';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../services/admin';
 import { canAccessAdmin } from '../../../services/auth/rbac';
@@ -49,8 +50,9 @@ for (const camp of campaigns) {
   campaignScans.set(camp.id, summaryByLoc.get(camp.locationId)?.byCampaign[camp.id]?.scans ?? 0);
 }
 
+const publicOrigin = resolvePublicOrigin(Astro.request);
 const initialEmbedSnippet = buildEmbedSnippet({
-  origin: Astro.url.origin,
+  origin: publicOrigin,
   tenantId,
   sizing: 'responsive',
   heightPx: 480,
@@ -66,7 +68,7 @@ const initialEmbedSnippet = buildEmbedSnippet({
   <section
     class="admin-shell"
     data-tenant-id={tenantId}
-    data-origin={Astro.url.origin}
+    data-origin={publicOrigin}
   >
     <header class="admin-header">
       <div>

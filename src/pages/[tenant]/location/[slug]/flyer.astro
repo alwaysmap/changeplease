@@ -5,6 +5,7 @@ import {
   formatQrCoalitionLabel,
   generateQrSvg,
 } from '../../../../lib/qr';
+import { resolvePublicOrigin } from '../../../../lib/security';
 import { isValidTenantSlug } from '../../../../lib/tenant-slugs';
 import { dataSource } from '../../../../services';
 import { getAdminStore } from '../../../../services/admin';
@@ -35,7 +36,7 @@ const mode: 'both' | 'share' | 'coalition' =
 const campaign = campaignCode
   ? await adminStore.findCampaignByCode(tenantParam, campaignCode)
   : null;
-const cleanOrigin = Astro.url.origin.replace(/\/+$/, '');
+const cleanOrigin = resolvePublicOrigin(Astro.request);
 const coalitionName = tenant?.displayName ?? tenantParam;
 const coalitionLabel = formatQrCoalitionLabel(coalitionName);
 const shareTargetUrl = buildBusinessShareUrl(cleanOrigin, tenantParam, location.slug, campaignCode);

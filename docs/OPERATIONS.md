@@ -126,10 +126,28 @@ In **GitHub → Repository → Settings → Secrets and variables → Actions**:
    - Save it as `PUBLIC_FIREBASE_API_KEY` in GitHub Actions Variables (Step 1.6), alongside `SITE_OWNER_EMAILS`.
 6. Trigger a release tag (Step 2.1), then open `https://<your-cloud-run-host>/login` and click **Continue with Google** using an email listed in `SITE_OWNER_EMAILS`. Verified emails in `SITE_OWNER_EMAILS` are automatically granted `super_admin` access and routed straight to `/site-owner` (no manual Firebase custom-claims script required).
 
-### 1.8 (Optional) Custom Domain & DNS
-1. In **Cloud Run → `<service_name>` → Integrations / Domain Mappings**, map your custom domain.
-2. Add the printed DNS record (CNAME / A) at your DNS provider (e.g. Cloudflare DNS).
-3. Set `PUBLIC_SITE_URL=https://<your-domain>` on the Cloud Run service so canonical links, Open Graph tags, and printed QR codes use your custom domain.
+### 1.8 Custom Domain & DNS (Squarespace Domains → Cloud Run)
+1. Verify domain ownership once in [Cloud Run Domain Mappings](https://console.cloud.google.com/run/domains?project=employment-social-enterprises) (`google-site-verification=...` `TXT` record in Squarespace DNS) and add the 4 Google `A` records (`216.239.32/34/36/38.21`) + 4 `AAAA` records (`2001:4860:4802:32/34/36/38::15`) in **Squarespace → Domains → `<domain>` → DNS → Custom Records**.
+2. If you created the mapping in the Cloud Console first, import it into Terraform so Terraform manages it cleanly without recreating your SSL cert:
+   ```bash
+   cd ~/ese-web/infra
+   terraform import \
+     -var="project_id=<PROJECT_ID>" \
+     -var="service_name=ese-web" \
+     -var="github_repository=alwaysmap/ese-web" \
+     -var="custom_domain=esemaps.org" \
+     'google_cloud_run_domain_mapping.app[0]' \
+     'locations/us-central1/namespaces/<PROJECT_ID>/domainmappings/esemaps.org'
+   ```
+3. Apply Terraform with `custom_domain=esemaps.org` (this also sets `PUBLIC_SITE_URL=https://esemaps.org` on Cloud Run automatically):
+   ```bash
+   terraform apply \
+     -var="project_id=<PROJECT_ID>" \
+     -var="service_name=ese-web" \
+     -var="github_repository=alwaysmap/ese-web" \
+     -var="custom_domain=esemaps.org"
+   ```
+4. Add `esemaps.org` under **Firebase Console → Authentication → Settings → Authorized domains**.
 
 ---
 

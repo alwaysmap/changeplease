@@ -2,6 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import MiniMap from '../../../components/MiniMap.astro';
 import { buildSocialShareLinks } from '../../../lib/qr';
+import { resolvePublicOrigin } from '../../../lib/security';
 import { dataSource } from '../../../services';
 import { getAdminStore } from '../../../services/admin';
 import { isFixtureAuthMode } from '../../../services/auth/session';
@@ -49,7 +50,7 @@ if (campaignCode) {
 
 const sharePrompted = Astro.url.searchParams.get('share') === '1';
 const coalitionName = tenant?.displayName ?? tenantParam;
-const cleanOrigin = Astro.url.origin.replace(/\/+$/, '');
+const cleanOrigin = resolvePublicOrigin(Astro.request);
 const shareUrl = `${cleanOrigin}/${encodeURIComponent(tenantParam)}/location/${encodeURIComponent(location.slug)}`;
 const shareLinks = buildSocialShareLinks({
   businessName: location.name,

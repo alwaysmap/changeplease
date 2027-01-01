@@ -182,6 +182,13 @@ resource "google_cloud_run_v2_service" "app" {
         name  = "CAMPAIGN_TRACKER"
         value = "memory"
       }
+      dynamic "env" {
+        for_each = length(trimspace(var.public_site_url)) > 0 || length(trimspace(var.custom_domain)) > 0 ? [1] : []
+        content {
+          name  = "PUBLIC_SITE_URL"
+          value = length(trimspace(var.public_site_url)) > 0 ? trimspace(var.public_site_url) : "https://${trimspace(var.custom_domain)}"
+        }
+      }
     }
   }
 
@@ -193,4 +200,23 @@ resource "google_cloud_run_v2_service_iam_member" "public_invoker" {
   name     = google_cloud_run_v2_service.app.name
   role     = "roles/run.invoker"
   member   = "allUsers"
+}
+
+# Optional Cloud Run custom domain mapping (e.g. esemaps.org).
+# DNS records (4x A + 4x AAAA + Google TXT verification) live at your registrar
+# (e.g. Squarespace Domains); Google Cloud Run manages the HTTPS certificate.
+resource "google_cloud_run_domain_mapping" "app" {
+  count    = length(trimspace(var.custom_domain)) > 0 ? 1 : 0
+  location = var.region
+  name     = trimspace(var.custom_domain)
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.app.name
+  }
+
+  depends_on = [google_cloud_run_v2_service.app]
 }

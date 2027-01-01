@@ -334,3 +334,52 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     },
   };
 }
+
+/**
+ * Resolves the canonical public origin (`https://esemaps.org`, etc.) at request
+ * time without hardcoding any domain:
+ *   1. Runtime `PUBLIC_SITE_URL` env var (if valid http/https URL)
+ *   2. Reverse-proxy headers (`X-Forwarded-Proto` + `X-Forwarded-Host` / `Host`)
+ *   3. Incoming `request.url` origin (local dev fallback)
+ */
+export function resolvePublicOrigin(
+  request: Request,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const configured = env.PUBLIC_SITE_URL?.trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through to request headers
+    }
+  }
+
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || request.headers.get('host')?.trim();
+  if (host) {
+    const rawProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    const fallbackProto = (() => {
+      try {
+        return new URL(request.url).protocol.replace(/:$/, '');
+      } catch {
+        return 'https';
+      }
+    })();
+    const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : fallbackProto;
+    try {
+      return new URL(`${proto}://${host}`).origin;
+    } catch {
+      // fall through to request.url
+    }
+  }
+
+  try {
+    return new URL(request.url).origin;
+  } catch {
+    return 'http://localhost:4321';
+  }
+}

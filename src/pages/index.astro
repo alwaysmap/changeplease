@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import CollectiveDiagram from '../components/CollectiveDiagram.astro';
 import { buildCampaignUrl, formatQrCoalitionLabel, generateQrSvg } from '../lib/qr';
+import { resolvePublicOrigin } from '../lib/security';
 import { getAdminStore } from '../services/admin';
 
 const store = await getAdminStore();
@@ -16,10 +17,11 @@ const sampleFlyerPath =
 const sampleCoalitionLabel = exampleTenant
   ? formatQrCoalitionLabel(exampleTenant.displayName)
   : null;
+const publicOrigin = resolvePublicOrigin(Astro.request);
 const sampleQrUrl =
   exampleTenant && sampleBusiness
     ? buildCampaignUrl(
-        Astro.url.origin,
+        publicOrigin,
         exampleTenant.slug,
         sampleBusiness.slug,
         'homepage-example',

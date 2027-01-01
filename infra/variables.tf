@@ -38,3 +38,15 @@ variable "github_repository" {
   type        = string
   default     = ""
 }
+
+variable "custom_domain" {
+  description = "Optional verified custom domain to map to Cloud Run (e.g. esemaps.org). Leave empty to skip."
+  type        = string
+  default     = ""
+}
+
+variable "public_site_url" {
+  description = "Optional canonical public origin passed to Cloud Run as PUBLIC_SITE_URL (defaults to https://<custom_domain> when custom_domain is set)."
+  type        = string
+  default     = ""
+}

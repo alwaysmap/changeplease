@@ -4,6 +4,7 @@ import {
   assertSameOrigin,
   createRateLimiter,
   neutralizeCsvFormula,
+  resolvePublicOrigin,
   sanitizeHttpUrl,
   sanitizePlainText,
   sanitizeRedirectPath,
@@ -193,11 +194,27 @@ describe('Official user-input security checks', () => {
     it('resolves public site origin dynamically without legacy pages.dev fallbacks', async () => {
       const { readFileSync } = await import('node:fs');
       const { resolve } = await import('node:path');
-      const secSrc = readFileSync(resolve(process.cwd(), 'src/lib/security.ts'), 'utf8');
       const baseSrc = readFileSync(resolve(process.cwd(), 'src/layouts/Base.astro'), 'utf8');
-      expect(secSrc).toContain('resolvePublicOrigin');
       expect(baseSrc).not.toContain('pages.dev');
       expect(baseSrc).toContain('resolvePublicOrigin');
+
+      // 1. Runtime PUBLIC_SITE_URL wins over incoming headers
+      const req = new Request('http://localhost:8080/denver', {
+        headers: {
+          'x-forwarded-proto': 'https',
+          'x-forwarded-host': 'ese-web.run.app',
+        },
+      });
+      expect(resolvePublicOrigin(req, { PUBLIC_SITE_URL: 'https://esemaps.org/' })).toBe(
+        'https://esemaps.org',
+      );
+
+      // 2. Reverse-proxy headers win when PUBLIC_SITE_URL is unset
+      expect(resolvePublicOrigin(req, {})).toBe('https://ese-web.run.app');
+
+      // 3. Falls back cleanly to incoming request origin in local dev
+      const localReq = new Request('http://localhost:4321/denver');
+      expect(resolvePublicOrigin(localReq, {})).toBe('http://localhost:4321');
     });
   });
 });
