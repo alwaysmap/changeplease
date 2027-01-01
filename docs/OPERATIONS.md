@@ -101,10 +101,14 @@ In **GitHub → Repository → Settings → Secrets and variables → Actions �
 
 *(No service-account JSON keys are created or stored in GitHub.)*
 
-### 1.7 Enable Firebase Authentication (One-Time Console Click)
-1. Open [Firebase Console](https://console.firebase.google.com/) → **Add project** → select your existing GCP project (`<PROJECT_ID>`).
-2. Go to **Build → Authentication → Get started → Sign-in method**.
-3. Enable **Google** (and **Apple** if desired).
+### 1.7 Enable Firebase Authentication (CLI + One-Time Console Click)
+1. Attach Firebase to your existing GCP project directly from Cloud Shell (avoids Firebase Console's changing "Add project" UI):
+   ```bash
+   npx -y firebase-tools@latest projects:addfirebase <PROJECT_ID>
+   ```
+2. Open the Authentication providers page directly:
+   `https://console.firebase.google.com/project/<PROJECT_ID>/authentication/providers`
+3. Click **Get started** → enable **Google** (and **Apple** if desired).
 4. Under **Authentication → Settings → Authorized domains**, add your Cloud Run `*.run.app` hostname and any custom domain.
 
 ### 1.8 (Optional) Custom Domain & DNS
