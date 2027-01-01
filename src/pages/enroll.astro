@@ -107,6 +107,13 @@ import Base from '../layouts/Base.astro';
         </span>
       </label>
 
+      <div class="enroll-honeypot" aria-hidden="true">
+        <label>
+          <span>Company Fax (leave blank)</span>
+          <input type="text" name="companyFax" tabindex="-1" autocomplete="off" />
+        </label>
+      </div>
+
       <button type="submit" class="btn-primary">Request enrollment</button>
       <p id="enroll-status" class="enroll-status" role="status" hidden></p>
     </form>
@@ -132,6 +139,7 @@ import Base from '../layouts/Base.astro';
         websiteUrl: String(fd.get('websiteUrl') ?? ''),
         note: String(fd.get('note') ?? ''),
         listedPublicly: fd.get('listedPublicly') === 'on',
+        companyFax: String(fd.get('companyFax') ?? ''),
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -146,6 +154,13 @@ import Base from '../layouts/Base.astro';
 </script>
 
 <style>
+  .enroll-honeypot {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
   .enroll-shell {
     max-width: 720px;
     margin: 2rem auto 3.5rem;

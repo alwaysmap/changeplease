@@ -269,3 +269,68 @@ export function parseOwnedMediaKey(
   const expectedPrefix = `locations/${safeKeySegment(locationId)}/`;
   return key.startsWith(expectedPrefix) ? key : null;
 }
+
+export interface RateLimiterOptions {
+  /** Sliding/fixed window length in milliseconds. */
+  windowMs: number;
+  /** Maximum requests allowed per key within windowMs. */
+  maxRequests: number;
+  /** Bounded maximum number of tracked keys in memory. Default: 5,000. */
+  maxKeys?: number;
+}
+
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSec: number;
+}
+
+export interface RateLimiter {
+  check(key: string, nowMs?: number): RateLimitResult;
+}
+
+/**
+ * Bounded in-memory rate limiter for public state-changing endpoints (e.g.
+ * `/api/enrollments`) to prevent spam floods without external infrastructure.
+ */
+export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
+  const windowMs = Math.max(1000, options.windowMs);
+  const maxRequests = Math.max(1, options.maxRequests);
+  const maxKeys = options.maxKeys ?? 5000;
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+
+  return {
+    check(key: string, nowMs: number = Date.now()): RateLimitResult {
+      const existing = buckets.get(key);
+      if (!existing || existing.resetAt <= nowMs) {
+        if (existing) buckets.delete(key);
+        buckets.set(key, { count: 1, resetAt: nowMs + windowMs });
+        while (buckets.size > maxKeys) {
+          const oldest = buckets.keys().next().value;
+          if (oldest === undefined) break;
+          buckets.delete(oldest);
+        }
+        return {
+          allowed: true,
+          remaining: Math.max(0, maxRequests - 1),
+          retryAfterSec: 0,
+        };
+      }
+
+      if (existing.count >= maxRequests) {
+        return {
+          allowed: false,
+          remaining: 0,
+          retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - nowMs) / 1000)),
+        };
+      }
+
+      existing.count += 1;
+      return {
+        allowed: true,
+        remaining: Math.max(0, maxRequests - existing.count),
+        retryAfterSec: 0,
+      };
+    },
+  };
+}

@@ -5,7 +5,7 @@ import { buildSocialShareLinks } from '../../../lib/qr';
 import { dataSource } from '../../../services';
 import { getAdminStore } from '../../../services/admin';
 import { isFixtureAuthMode } from '../../../services/auth/session';
-import { campaignTracker } from '../../../services/tracking/tracker';
+import { campaignTracker, recordVerifiedScan } from '../../../services/tracking/tracker';
 import { isValidTenantSlug } from '../../../lib/tenant-slugs';
 import { resolveTypeStyle } from '../../../lib/type-styles';
 
@@ -38,12 +38,12 @@ if (!location) {
   return new Response('Location not found', { status: 404 });
 }
 
-// Record lightweight, zero-PII, zero-coupon QR campaign scan when `?c=<code>` is present.
+// Record lightweight, zero-PII, bot-filtered, deduplicated QR campaign scan when `?c=<code>` is present.
 const campaignCode = Astro.url.searchParams.get('c')?.trim() ?? '';
 if (campaignCode) {
   const camp = await adminStore.findCampaignByCode(tenantParam, campaignCode);
   if (camp && camp.active && camp.locationId === location.id) {
-    await campaignTracker.recordScan(tenantParam, camp.id, location.id);
+    await recordVerifiedScan(campaignTracker, Astro.request, tenantParam, camp.id, location.id);
   }
 }
 

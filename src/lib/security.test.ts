@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_IMAGE_BYTES,
   assertSameOrigin,
+  createRateLimiter,
   neutralizeCsvFormula,
   sanitizeHttpUrl,
   sanitizePlainText,
@@ -158,15 +159,33 @@ describe('Official user-input security checks', () => {
   });
 
   describe('Rate limiting & enrollment spam protection', () => {
-    it('exports a bounded createRateLimiter helper and enforces honeypot + rate limit on /api/enrollments', async () => {
+    it('enforces bounded per-key rate limits and resets cleanly after windowMs', () => {
+      const limiter = createRateLimiter({ windowMs: 10_000, maxRequests: 2, maxKeys: 2 });
+      expect(limiter.check('ip-a', 1_000)).toEqual({ allowed: true, remaining: 1, retryAfterSec: 0 });
+      expect(limiter.check('ip-a', 2_000)).toEqual({ allowed: true, remaining: 0, retryAfterSec: 0 });
+      const blocked = limiter.check('ip-a', 3_000);
+      expect(blocked.allowed).toBe(false);
+      expect(blocked.retryAfterSec).toBe(8);
+
+      // Resets cleanly after window expires
+      expect(limiter.check('ip-a', 12_000)).toEqual({
+        allowed: true,
+        remaining: 1,
+        retryAfterSec: 0,
+      });
+
+      // Bounded key eviction does not throw when maxKeys is exceeded
+      expect(limiter.check('ip-b', 12_000).allowed).toBe(true);
+      expect(limiter.check('ip-c', 12_000).allowed).toBe(true);
+    });
+
+    it('enforces honeypot + 429 rate limit on /api/enrollments', async () => {
       const { readFileSync } = await import('node:fs');
       const { resolve } = await import('node:path');
-      const secSrc = readFileSync(resolve(process.cwd(), 'src/lib/security.ts'), 'utf8');
       const enrollApi = readFileSync(
         resolve(process.cwd(), 'src/pages/api/enrollments.ts'),
         'utf8',
       );
-      expect(secSrc).toContain('createRateLimiter');
       expect(enrollApi).toContain('companyFax');
       expect(enrollApi).toContain('429');
     });

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeScanFingerprint,
   createCampaignTracker,
   createMemoryCampaignTracker,
   createNoopCampaignTracker,
+  extractClientIp,
+  isAutomatedScanRequest,
+  recordVerifiedScan,
 } from './tracker';
 
 describe('Pluggable CampaignTracker (zero-coupon event & store rollup)', () => {
@@ -57,12 +61,70 @@ describe('Pluggable CampaignTracker (zero-coupon event & store rollup)', () => {
     expect((await fromEnvMemory.getBusinessSummary('denver', 'loc-1')).totalScans).toBe(1);
   });
 
-  it('exports bot/prefetch filter, salted scan fingerprinting, and bounded deduplication', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { resolve } = await import('node:path');
-    const src = readFileSync(resolve(process.cwd(), 'src/services/tracking/tracker.ts'), 'utf8');
-    expect(src).toContain('isAutomatedScanRequest');
-    expect(src).toContain('computeScanFingerprint');
-    expect(src).toContain('dedupWindowMs');
+  it('filters bots/prefetchers and deduplicates repeat scans within a rolling window without storing raw IPs', async () => {
+    expect(
+      isAutomatedScanRequest(new Headers({ 'user-agent': 'Slackbot-LinkExpanding 1.0' })),
+    ).toBe(true);
+    expect(
+      isAutomatedScanRequest(new Headers({ 'user-agent': 'Mozilla/5.0', 'sec-purpose': 'prefetch' })),
+    ).toBe(true);
+    expect(isAutomatedScanRequest(new Headers({}))).toBe(true);
+    expect(
+      isAutomatedScanRequest(
+        new Headers({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }),
+      ),
+    ).toBe(false);
+
+    expect(
+      extractClientIp(new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' })),
+    ).toBe('203.0.113.7');
+    expect(extractClientIp(new Headers({ 'x-real-ip': '198.51.100.4' }))).toBe('198.51.100.4');
+    expect(extractClientIp(new Headers({}))).toBe('unknown');
+
+    const fp1 = computeScanFingerprint({
+      ip: '203.0.113.7',
+      userAgent: 'Mozilla/5.0',
+      tenantId: 'denver',
+      campaignId: 'camp-1',
+      salt: 'unit-salt',
+    });
+    expect(fp1).not.toContain('203.0.113.7');
+    expect(fp1).toHaveLength(64);
+
+    const tracker = createMemoryCampaignTracker({ dedupWindowMs: 60_000, maxDedupEntries: 2 });
+    await tracker.recordScan('denver', 'camp-1', 'loc-1', '2027-01-01', {
+      fingerprint: fp1,
+      nowMs: 1_000,
+    });
+    // Repeat within 1 minute is ignored
+    await tracker.recordScan('denver', 'camp-1', 'loc-1', '2027-01-01', {
+      fingerprint: fp1,
+      nowMs: 30_000,
+    });
+    expect((await tracker.getBusinessSummary('denver', 'loc-1')).totalScans).toBe(1);
+
+    // After window expires, next scan counts again
+    await tracker.recordScan('denver', 'camp-1', 'loc-1', '2027-01-01', {
+      fingerprint: fp1,
+      nowMs: 62_000,
+    });
+    expect((await tracker.getBusinessSummary('denver', 'loc-1')).totalScans).toBe(2);
+
+    // recordVerifiedScan ignores bots and deduplicates real browsers
+    const botReq = new Request('https://esemaps.org/denver/location/cafe?c=camp-2', {
+      headers: { 'user-agent': 'LinkedInBot/1.0' },
+    });
+    await recordVerifiedScan(tracker, botReq, 'denver', 'camp-2', 'loc-1');
+    expect((await tracker.getBusinessSummary('denver', 'loc-1')).totalScans).toBe(2);
+
+    const humanReq = new Request('https://esemaps.org/denver/location/cafe?c=camp-2', {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+        'x-forwarded-for': '203.0.113.99',
+      },
+    });
+    await recordVerifiedScan(tracker, humanReq, 'denver', 'camp-2', 'loc-1');
+    await recordVerifiedScan(tracker, humanReq, 'denver', 'camp-2', 'loc-1');
+    expect((await tracker.getBusinessSummary('denver', 'loc-1')).totalScans).toBe(3);
   });
 });
