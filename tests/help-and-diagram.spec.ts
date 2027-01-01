@@ -53,6 +53,10 @@ test.describe('Help Center & Collective visual diagram', () => {
     await page.goto('/');
     await expect(page.locator('iframe[src*="/denver/embed"]')).toBeVisible();
     await expect(page.locator('[data-sample-qr] svg')).toBeVisible();
+    await expect(page.locator('[data-sample-qr] [data-qr-coalition]')).toContainText(
+      'Part of the Denver Social Impact Coalition',
+    );
+    await expect(page.locator('[data-sample-qr] [data-qr-url]')).toContainText('/denver/location/');
     await expect(page.locator('[data-sample-qr] a[href*="/flyer"]')).toBeVisible();
 
     // Sign in from top-level /login as Site Owner -> lands directly on /site-owner

@@ -56,10 +56,16 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await campForm.getByRole('button', { name: /create tracking link/i }).click();
     await expect(page.locator('#campaigns-table')).toContainText(campCode);
 
-    // 6. Open the printable counter flyer and verify local SVG QR code renders
+    // 6. Open the printable counter flyer and verify local SVG QR code, coalition label & URL render
     await page.goto(`/denver/location/${bizSlug}/flyer?c=${campCode}`);
     await expect(page.getByRole('heading', { name: bizName })).toBeVisible();
     await expect(page.locator('.flyer-qr svg')).toBeVisible();
+    await expect(page.locator('[data-qr-coalition]')).toContainText(
+      'Part of the Denver Social Impact Coalition',
+    );
+    await expect(page.locator('[data-qr-url]')).toContainText(
+      `/denver/location/${bizSlug}?c=${campCode}`,
+    );
 
     // 7. Visit the scanned landing page with ?c=<code> and check SSR Open Graph tags
     await page.goto(`/denver/location/${bizSlug}?c=${campCode}`);
