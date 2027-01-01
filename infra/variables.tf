@@ -34,7 +34,7 @@ variable "max_instances" {
 }
 
 variable "github_repository" {
-  description = "Optional GitHub repo (owner/name, e.g. alwaysmap/changeplease) to provision keyless Workload Identity Federation for .github/workflows/release.yml. Leave empty to skip."
+  description = "Optional GitHub repo (owner/name, e.g. alwaysmap/ese-web) to provision keyless Workload Identity Federation for .github/workflows/release.yml. Leave empty to skip."
   type        = string
   default     = ""
 }

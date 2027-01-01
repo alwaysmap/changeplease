@@ -14,7 +14,7 @@ cd infra
 terraform init -backend-config="bucket=<YOUR_GCP_PROJECT_ID>-tfstate"
 terraform apply \
   -var="project_id=<YOUR_GCP_PROJECT_ID>" \
-  -var="github_repository=alwaysmap/changeplease"
+  -var="github_repository=alwaysmap/ese-web"
 ```
 *(You can also copy `backend.hcl.example` → `backend.hcl` (gitignored) and run `terraform init -backend-config=backend.hcl`. Omit `-var="github_repository=..."` if you don't need GitHub Actions keyless deploys.)*
 

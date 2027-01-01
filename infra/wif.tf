@@ -1,6 +1,6 @@
 # Optional keyless GitHub Actions Workload Identity Federation (WIF) for
 # .github/workflows/release.yml. Provisioned only when var.github_repository
-# is set (e.g. "alwaysmap/changeplease"), so forks without CI deploy work
+# is set (e.g. "alwaysmap/ese-web"), so forks without CI deploy work
 # out of the box.
 
 locals {
