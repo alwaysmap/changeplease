@@ -1,88 +1,51 @@
-# Social Impact Businesses
+# Social Impact Directories (`alwaysmap/ese-web`)
 
-**Live site:** [changeplease-6hw.pages.dev](https://changeplease-6hw.pages.dev)
+**Live site:** [ese-web-e3uh7g42jq-uc.a.run.app](https://ese-web-e3uh7g42jq-uc.a.run.app)
 
-A static site that displays a map of **social impact businesses** — places that train and employ people in recovery, reentry, and other under-served communities. Initial pilot covers the Denver area.
+A free/near-free, multi-tenant community map and promotional platform for **employment social enterprises (ESEs)**, regional coalitions, and mission-driven businesses.
 
-## Goals
+## What It Does
+- **Multi-tenant interactive maps:** Support both regional **Coalitions / Collectives** (parent of many businesses) and **Individual Businesses** under isolated `/<tenant>` directories with opt-in public discovery.
+- **Embeddable website maps:** Drop a coalition map (`/<tenant>/embed`) or single-business map (`/<tenant>/<slug>/embed`) into any existing website with fixed or responsive sizing.
+- **Dual printable QR flyers & virtuous promotion loop:** Every business gets two counter-ready QR codes (printable together or separately as PDF):
+  - **Share This Business QR** → opens the business page with a 1-tap native mobile share sheet & zero-SDK social share links (with rich SSR Open Graph previews).
+  - **Coalition Discovery QR** → opens the coalition map so in-store visitors discover other mission-driven businesses nearby.
+- **Cookie-free, anti-gaming scan metrics:** Tracks scans per campaign, business, and coalition with zero cookies, zero stored PII, bot/prefetch filtering, and 1-hour salted SHA-256 deduplication.
+- **Multi-owner governance & data portability:** Multiple Site Owners, Coalition Admins, and Business Owners (no single point of failure), draft approval workflow, read-only freeze (`PLATFORM_READ_ONLY=1`), and 1-click full JSON + media manifest backups.
 
-- Map view of social impact businesses, pinned by type. The type catalog is sheet-driven (a `Types` tab) with labels, colors, and icon slugs — new types appear without a code change. Featured locations get a gold star without jumping the distance-sorted list.
-- Per-location page at a stable URL, with social-share preview tags baked into the HTML at build time.
-- Metadata beyond what a Google Business listing provides: populations served, hiring model, mission.
-- Public submissions through an embedded Google Form; admin approves before publishing. *(The `/suggest` route is temporarily hidden in the UI while the form flow is rebuilt — route still exists in `src/pages/suggest.astro`.)*
-- Admin manages everything inside a single Google Sheet — no custom admin UI. Location types are sheet-driven (a `Types` tab) so new categories can be added without a code change.
-- Near-zero maintenance: no server to patch, no churning dependency tree, no monthly upgrade ritual.
-- Free end-to-end at the project's expected scale.
-- Geocoded coordinates stored once and reused (license-clean via MapTiler).
+## Architecture & Docs
+- **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)** — System architecture diagram, multi-tenant data model, and Architecture Decision Log (ADRs).
+- **[`docs/OPERATIONS.md`](./docs/OPERATIONS.md)** — Complete initial GCP/Terraform/Firebase setup vs. ongoing day-2 maintenance manual.
+- **[`docs/HANDOFF.md`](./docs/HANDOFF.md)** — 1-page non-technical Site Owner handoff runbook.
+- **[`SECURITY.md`](./SECURITY.md)** — Input validation, CSRF, rate limiting, and Firestore rules security posture.
+- **[`AGENTS.md`](./AGENTS.md)** — Repository guardrails (strict Red → Green TDD, `pnpm` + `mise`, no timing-based tests).
 
-## Non-goals
-
-- User accounts, login, favorites, or reviews.
-- Native mobile apps.
-- Real-time data (hours, wait times, live availability) — link out to the business's own site or Google for that.
-- Brand-level pages for multi-location operators.
-- Analytics beyond Cloudflare's built-in cookieless metrics.
-- An embeddable map widget.
-- Approval thank-you emails.
-
-## Stack
+## Tech Stack
 
 | Layer | Choice |
-|---|---|
-| CMS / admin | Google Sheet (two tabs: `Locations` + `Types`) |
-| Location taxonomy | Sheet-driven `Types` tab (key / label / color / icon slug); icon catalog in `src/lib/location-type-icons.ts` |
-| Automation | Google Apps Script bound to the sheet |
-| Public submission | Google Form (appends to the sheet) |
-| Site generator | Astro (static output) |
-| Map tiles | MapLibre GL JS + OpenFreeMap (free, no API key) |
-| Geocoding | MapTiler (license permits storing the returned coordinates) |
-| Hosting | Cloudflare Pages |
-| Rebuild trigger | Apps Script `onEdit` / `onFormSubmit` → Cloudflare deploy hook |
+| :--- | :--- |
+| Web / SSR | Astro 7 (`output: 'server'`, `@astrojs/node`), Node 22, vanilla TypeScript |
+| Hosting | Google Cloud Run v2 (scale-to-zero `min_instance_count = 0`, `cpu_idle = true`) |
+| Auth | Firebase Authentication (Google & Apple OAuth) + `HttpOnly` `__session` cookies |
+| Database & Media | Cloud Firestore (`tenants/{tenantId}/...`) + Google Cloud Storage |
+| Maps & QR | MapLibre GL JS + OpenFreeMap (free, zero API key) + local `qrcode` SVG/PNG |
+| IaC & CI/CD | Terraform (`infra/`, GCS remote state) + GitHub Actions (keyless WIF) |
 
-## Running locally
+## Zero-Secret Local Development
 
-Two modes. Pick based on whether you want real data or speed.
-
-**Against the live Google Sheet** (needs `.env` with `SHEET_ID`):
 ```bash
-npm install
-npm run dev
+mise install
+pnpm install
+pnpm dev:fast        # Offline dev with auto-seeded example, denver & portland-arts tenants
+pnpm dev:empty       # Completely empty first-run experience (EMPTY_SEED=1)
+pnpm dev:emulators   # Lightweight Firebase Auth + Firestore emulators with seeded personas
 ```
 
-**Against committed JSON fixtures** (fast, offline, no secrets):
+## Testing & Quality Gates
+
 ```bash
-npm run dev:fast
+pnpm ci:tdd-and-lint # Fail-fast Red -> Green TDD history check, ESLint (jsx-a11y), Astro check
+pnpm test:coverage   # Vitest unit suite with coverage thresholds
+pnpm ci:security     # Input validation, RBAC, session, and Firestore Security Rules tests
+pnpm test:visual     # Playwright mobile + desktop visual & E2E suite (Chromium & WebKit)
 ```
-
-Both serve on http://localhost:4321. `build` and `build:fast` follow the same pattern. Cloudflare production always uses the live sheet; `:fast` is local-only.
-
-For setup of the data backend, see [docs/SETUP.md](./docs/SETUP.md). For ongoing operations (watching the pipeline, debugging failures, admin workflow), see [docs/MAINTENANCE.md](./docs/MAINTENANCE.md).
-
-## Quality pass before pushing
-
-Single command:
-```bash
-npm run verify
-```
-Type-check + fixture-backed build + WCAG a11y on the built HTML. No network calls, no secrets. ~30 seconds.
-
-Also useful:
-- `npm run doctor` — infra health check: sheet sharing, MapTiler key, Cloudflare project, deploy hook, `PUBLIC_SITE_URL` drift. Needs `.env`.
-- `npm run build` — same as verify's build step but against the live Google Sheet. Catches "renamed a column header" bugs that fixtures can't.
-
-## Repo layout
-
-```
-README.md              goals + non-goals (this file)
-docs/SETUP.md          one-time stand-up: Sheet, MapTiler, Cloudflare, Apps Script
-docs/MAINTENANCE.md    day-to-day: watching the pipeline, failures, admin workflow
-docs/brainstorms/      the WHAT and WHY
-docs/plans/            the HOW
-src/                   the Astro site
-scripts/               Apps Script source, setup + doctor CLIs
-public/fixtures/       sample data so the site builds without secrets
-```
-
-## License
-
-MIT.
