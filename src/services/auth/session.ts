@@ -178,6 +178,19 @@ export function sessionUserFromFirebaseClaims(
   return parsed.success ? parsed.data : null;
 }
 
+export function hasFirebaseAdminEnv(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return Boolean(
+    env.K_SERVICE ||
+      env.GOOGLE_CLOUD_PROJECT ||
+      env.GCLOUD_PROJECT ||
+      env.FIREBASE_PROJECT_ID ||
+      env.GOOGLE_APPLICATION_CREDENTIALS ||
+      env.FIREBASE_AUTH_EMULATOR_HOST,
+  );
+}
+
 async function getFirebaseAdminAuth() {
   const { getApps, initializeApp } = await import('firebase-admin/app');
   const { getAuth } = await import('firebase-admin/auth');
@@ -213,6 +226,10 @@ export async function getSessionFromRequest(
 
   if (options.verifyFirebaseSessionCookie) {
     return options.verifyFirebaseSessionCookie(raw);
+  }
+
+  if (!hasFirebaseAdminEnv()) {
+    return null;
   }
 
   try {
