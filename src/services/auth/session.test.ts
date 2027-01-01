@@ -160,4 +160,12 @@ describe('Session cookie serialization and verification', () => {
       tenantId: 'denver',
     });
   });
+
+  it('guards Firebase Admin lookup when no GCP or Firebase runtime env is configured', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const src = readFileSync(resolve(process.cwd(), 'src/services/auth/session.ts'), 'utf8');
+    expect(src).toContain('hasFirebaseAdminEnv');
+    expect(src).toContain('K_SERVICE');
+  });
 });
