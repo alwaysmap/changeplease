@@ -16,6 +16,7 @@ RUN pnpm build:fast
 FROM node:22-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+ENV DATA_SOURCE=fixture
 ENV HOST=0.0.0.0
 ENV PORT=8080
 COPY --from=build /app/dist ./dist

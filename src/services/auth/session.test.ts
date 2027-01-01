@@ -4,9 +4,11 @@ import {
   createFixtureSessionToken,
   createSessionCookieOptions,
   formatSetCookieHeader,
+  getFirebaseWebConfig,
   getSessionFromRequest,
   isFixtureAuthMode,
   parseCookieHeader,
+  sessionUserFromFirebaseClaims,
   verifyFixtureSessionToken,
 } from './session';
 import type { SessionUser } from './rbac';
@@ -108,5 +110,54 @@ describe('Session cookie serialization and verification', () => {
     expect(loginSource).toContain('GoogleAuthProvider');
     expect(loginSource).toContain('/api/auth/session');
     expect(dockerfile).toContain('DATA_SOURCE=fixture');
+  });
+
+  it('resolves Firebase Web config from environment variables with default authDomain', () => {
+    expect(getFirebaseWebConfig({})).toBeNull();
+    expect(
+      getFirebaseWebConfig({
+        PUBLIC_FIREBASE_API_KEY: 'AIza-demo',
+        PUBLIC_FIREBASE_PROJECT_ID: 'employment-social-enterprises',
+      }),
+    ).toEqual({
+      apiKey: 'AIza-demo',
+      authDomain: 'employment-social-enterprises.firebaseapp.com',
+      projectId: 'employment-social-enterprises',
+    });
+  });
+
+  it('maps decoded Firebase ID token claims to SessionUser safely', () => {
+    expect(sessionUserFromFirebaseClaims({})).toBeNull();
+    expect(
+      sessionUserFromFirebaseClaims({
+        uid: 'u1',
+        email: 'owner@example.org',
+        name: 'Site Owner',
+        role: 'super_admin',
+        firebase: { sign_in_provider: 'google.com' },
+      }),
+    ).toEqual({
+      uid: 'u1',
+      email: 'owner@example.org',
+      displayName: 'Site Owner',
+      provider: 'google',
+      role: 'super_admin',
+      tenantId: null,
+    });
+    expect(
+      sessionUserFromFirebaseClaims({
+        uid: 'u2',
+        email: 'biz@example.org',
+        tenantId: 'denver',
+        firebase: { sign_in_provider: 'apple.com' },
+      }),
+    ).toEqual({
+      uid: 'u2',
+      email: 'biz@example.org',
+      displayName: 'biz@example.org',
+      provider: 'apple',
+      role: 'business_owner',
+      tenantId: 'denver',
+    });
   });
 });

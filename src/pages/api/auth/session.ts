@@ -6,6 +6,7 @@ import {
   ADMIN_SECURITY_HEADERS,
   createFixtureSessionToken,
   createSessionCookieOptions,
+  exchangeFirebaseIdTokenForSession,
   formatSetCookieHeader,
   getSessionFromRequest,
   isFixtureAuthMode,
@@ -98,10 +99,21 @@ export const POST: APIRoute = async ({ request }) => {
     return jsonResponse({ error: 'Missing Firebase idToken.' }, 400);
   }
 
-  return jsonResponse(
-    { error: 'Firebase Admin Auth is not configured in this environment.' },
-    501,
-  );
+  try {
+    const exchanged = await exchangeFirebaseIdTokenForSession(idToken);
+    if (!exchanged) {
+      return jsonResponse({ error: 'Invalid Firebase identity token.' }, 401);
+    }
+    const requestedNext = typeof body.next === 'string' ? body.next : null;
+    const redirectTo = resolvePostLoginRedirect(exchanged.user, requestedNext);
+    return jsonResponse(
+      { user: exchanged.user, redirectTo },
+      200,
+      { 'Set-Cookie': formatSetCookieHeader(exchanged.sessionCookie, cookieOpts) },
+    );
+  } catch {
+    return jsonResponse({ error: 'Unable to verify Firebase identity token.' }, 401);
+  }
 };
 
 export const DELETE: APIRoute = async ({ request }) => {

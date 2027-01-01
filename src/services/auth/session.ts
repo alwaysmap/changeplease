@@ -127,6 +127,77 @@ export interface GetSessionOptions {
   verifyFirebaseSessionCookie?: (cookie: string) => Promise<SessionUser | null>;
 }
 
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+}
+
+export function getFirebaseWebConfig(
+  env: Record<string, string | undefined> = process.env,
+): FirebaseWebConfig | null {
+  const apiKey = (env.PUBLIC_FIREBASE_API_KEY || env.FIREBASE_WEB_API_KEY || '').trim();
+  const projectId = (
+    env.PUBLIC_FIREBASE_PROJECT_ID ||
+    env.FIREBASE_PROJECT_ID ||
+    env.GOOGLE_CLOUD_PROJECT ||
+    ''
+  ).trim();
+  if (!apiKey || !projectId) return null;
+  const authDomain = (
+    env.PUBLIC_FIREBASE_AUTH_DOMAIN ||
+    env.FIREBASE_AUTH_DOMAIN ||
+    `${projectId}.firebaseapp.com`
+  ).trim();
+  return { apiKey, authDomain, projectId };
+}
+
+export function sessionUserFromFirebaseClaims(
+  claims: Record<string, unknown>,
+): SessionUser | null {
+  const uid = typeof claims.uid === 'string' ? claims.uid : '';
+  const email = typeof claims.email === 'string' ? claims.email : '';
+  if (!uid || !email) return null;
+  const displayName =
+    typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : email;
+  const firebaseMeta = claims.firebase as { sign_in_provider?: string } | undefined;
+  const provider: 'google' | 'apple' =
+    firebaseMeta?.sign_in_provider === 'apple.com' ? 'apple' : 'google';
+  const rawRole = claims.role;
+  const role: SessionUser['role'] =
+    rawRole === 'super_admin' || rawRole === 'tenant_admin' || rawRole === 'business_owner'
+      ? rawRole
+      : 'business_owner';
+  const tenantId =
+    role === 'super_admin'
+      ? null
+      : typeof claims.tenantId === 'string' && claims.tenantId.trim()
+        ? claims.tenantId.trim()
+        : null;
+  const parsed = SessionUserSchema.safeParse({ uid, email, displayName, provider, role, tenantId });
+  return parsed.success ? parsed.data : null;
+}
+
+async function getFirebaseAdminAuth() {
+  const { getApps, initializeApp } = await import('firebase-admin/app');
+  const { getAuth } = await import('firebase-admin/auth');
+  const app = getApps()[0] ?? initializeApp();
+  return getAuth(app);
+}
+
+export async function exchangeFirebaseIdTokenForSession(
+  idToken: string,
+): Promise<{ user: SessionUser; sessionCookie: string } | null> {
+  const auth = await getFirebaseAdminAuth();
+  const decoded = await auth.verifyIdToken(idToken);
+  const user = sessionUserFromFirebaseClaims(decoded as unknown as Record<string, unknown>);
+  if (!user) return null;
+  const sessionCookie = await auth.createSessionCookie(idToken, {
+    expiresIn: SESSION_MAX_AGE_SECONDS * 1000,
+  });
+  return { user, sessionCookie };
+}
+
 export async function getSessionFromRequest(
   request: Request,
   options: GetSessionOptions = {},
@@ -144,7 +215,13 @@ export async function getSessionFromRequest(
     return options.verifyFirebaseSessionCookie(raw);
   }
 
-  return null;
+  try {
+    const auth = await getFirebaseAdminAuth();
+    const decoded = await auth.verifySessionCookie(raw, true);
+    return sessionUserFromFirebaseClaims(decoded as unknown as Record<string, unknown>);
+  } catch {
+    return null;
+  }
 }
 
 export const ADMIN_SECURITY_HEADERS: Record<string, string> = {

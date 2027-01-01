@@ -1,9 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
+import { serializeJsonForScript } from '../lib/html';
 import { getAdminStore } from '../services/admin';
 import { resolvePostLoginRedirect } from '../services/auth/rbac';
 import {
   ADMIN_SECURITY_HEADERS,
+  getFirebaseWebConfig,
   getSessionFromRequest,
   isFixtureAuthMode,
 } from '../services/auth/session';
@@ -20,6 +22,7 @@ if (existingUser) {
 const fixtureMode = isFixtureAuthMode();
 const store = await getAdminStore();
 const tenants = fixtureMode ? await store.listTenants() : [];
+const firebaseWebConfig = fixtureMode ? null : getFirebaseWebConfig();
 ---
 
 <Base
@@ -95,7 +98,18 @@ const tenants = fixtureMode ? await store.listTenants() : [];
   </section>
 </Base>
 
+{firebaseWebConfig && (
+  <script
+    type="application/json"
+    id="firebase-web-config"
+    set:html={serializeJsonForScript(firebaseWebConfig)}
+  />
+)}
+
 <script>
+  import { getApps, initializeApp } from 'firebase/app';
+  import { GoogleAuthProvider, OAuthProvider, getAuth, signInWithPopup } from 'firebase/auth';
+
   const errorEl = document.getElementById('auth-error');
 
   function showError(msg: string) {
@@ -128,10 +142,42 @@ const tenants = fixtureMode ? await store.listTenants() : [];
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-oauth-provider]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      showError(
-        'Configure Firebase Auth keys in your environment to enable Google and Apple OAuth sign-in.',
-      );
+    btn.addEventListener('click', async () => {
+      const configEl = document.getElementById('firebase-web-config');
+      if (!configEl?.textContent) {
+        showError(
+          'Firebase Web sign-in is not configured yet (set PUBLIC_FIREBASE_API_KEY and PUBLIC_FIREBASE_PROJECT_ID on Cloud Run).',
+        );
+        return;
+      }
+      try {
+        const cfg = JSON.parse(configEl.textContent) as {
+          apiKey: string;
+          authDomain: string;
+          projectId: string;
+        };
+        const app = getApps()[0] ?? initializeApp(cfg);
+        const auth = getAuth(app);
+        const provider =
+          btn.dataset.oauthProvider === 'apple'
+            ? new OAuthProvider('apple.com')
+            : new GoogleAuthProvider();
+        const cred = await signInWithPopup(auth, provider);
+        const idToken = await cred.user.getIdToken();
+        const res = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken, next: null }),
+        });
+        const data = (await res.json()) as { error?: string; redirectTo?: string };
+        if (!res.ok) {
+          showError(data.error ?? 'Sign-in failed.');
+          return;
+        }
+        window.location.assign(data.redirectTo ?? '/');
+      } catch (err) {
+        showError(err instanceof Error ? err.message : 'Sign-in failed.');
+      }
     });
   });
 </script>
