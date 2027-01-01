@@ -56,7 +56,8 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await campForm.getByRole('button', { name: /create tracking link/i }).click();
     await expect(page.locator('#campaigns-table')).toContainText(campCode);
 
-    // 6. Open the printable counter flyer and verify local SVG QR code, coalition label & URL render
+    // 6. Open the printable counter flyer and verify BOTH local SVG QR codes
+    //    (Business Share QR + Coalition Discovery QR), coalition label, and URLs render
     await page.goto(`/denver/location/${bizSlug}/flyer?c=${campCode}`);
     await expect(page.getByRole('heading', { name: bizName })).toBeVisible();
     await expect(page.locator('.flyer-qr svg')).toBeVisible();
@@ -64,14 +65,22 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
       'Part of the Denver Social Impact Coalition',
     );
     await expect(page.locator('[data-qr-url]')).toContainText(
-      `/denver/location/${bizSlug}?c=${campCode}`,
+      `/denver/location/${bizSlug}?c=${campCode}&share=1`,
     );
+    await expect(page.locator('[data-qr-coalition-card] svg')).toBeVisible();
+    await expect(page.locator('[data-qr-coalition-url]')).toContainText('/denver');
+    await expect(page.locator('.flyer-toolbar a[href*="mode=share"]')).toBeVisible();
+    await expect(page.locator('.flyer-toolbar a[href*="mode=coalition"]')).toBeVisible();
 
-    // 7. Visit the scanned landing page with ?c=<code> and check SSR Open Graph tags
-    await page.goto(`/denver/location/${bizSlug}?c=${campCode}`);
+    // 7. Visit the scanned landing page with ?c=<code>&share=1 and check SSR OG tags + social share panel
+    await page.goto(`/denver/location/${bizSlug}?c=${campCode}&share=1`);
     await expect(page.getByRole('heading', { name: bizName })).toBeVisible();
     const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
     expect(ogTitle).toContain(bizName);
+    await expect(page.locator('[data-share-panel]')).toBeVisible();
+    await expect(page.locator('[data-share-panel] [data-native-share]')).toBeVisible();
+    await expect(page.locator('[data-share-panel] a[href*="linkedin.com"]')).toBeVisible();
+    await expect(page.locator('[data-share-panel] a[href*="facebook.com"]')).toBeVisible();
 
     // 8. Hop back to Admin -> verify rolled-up scan count incremented -> delete campaign (undo)
     await page.goto('/denver/admin');
