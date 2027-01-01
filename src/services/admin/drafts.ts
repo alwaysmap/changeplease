@@ -23,6 +23,7 @@ export const LocationDraftSchema = z
     hiringModel: z.string().nullable().optional(),
     photo: z.object({ url: z.string() }).nullable().optional(),
     type: z.string().min(1).optional(),
+    types: z.array(z.string().min(1)).optional(),
     note: z.string().max(500).optional(),
     submittedAt: z.string().optional(),
   })
@@ -48,7 +49,8 @@ export interface DraftDiffEntry {
 
 const DIFF_FIELDS: ReadonlyArray<{ key: keyof LocationDraft & keyof Location; label: string }> = [
   { key: 'name', label: 'Business Name' },
-  { key: 'type', label: 'Category' },
+  { key: 'type', label: 'Primary Category' },
+  { key: 'types', label: 'Categories' },
   { key: 'address', label: 'Street Address' },
   { key: 'city', label: 'City' },
   { key: 'state', label: 'State' },
@@ -110,7 +112,13 @@ export function applyDraftToLocation(
     populationsServed: draft.populationsServed ?? live?.populationsServed ?? [],
     hiringModel: draft.hiringModel !== undefined ? draft.hiringModel : (live?.hiringModel ?? null),
     photo: draft.photo !== undefined ? draft.photo : (live?.photo ?? null),
-    type: draft.type ?? live?.type ?? 'coffee-shop',
+    type: draft.type ?? draft.types?.[0] ?? live?.type ?? 'coffee-shop',
+    types:
+      draft.types && draft.types.length > 0
+        ? [...new Set([draft.type ?? draft.types[0], ...draft.types])]
+        : draft.type
+          ? [draft.type]
+          : (live?.types ?? [live?.type ?? 'coffee-shop']),
     featured: live?.featured ?? false,
     lastModified: nowIso,
     status: 'Approved' as const,

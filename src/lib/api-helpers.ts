@@ -75,7 +75,26 @@ export function parseUpsertLocationBody(body: Record<string, unknown>): UpsertLo
     input.website = body.website.trim() || null;
   }
   if (typeof body.mission === 'string') input.mission = body.mission;
-  if (typeof body.type === 'string' && body.type.trim()) input.type = body.type.trim();
+  if (Array.isArray(body.types)) {
+    const cleaned = [
+      ...new Set(
+        body.types
+          .filter((t): t is string => typeof t === 'string')
+          .map((t) => t.trim())
+          .filter(Boolean),
+      ),
+    ];
+    if (cleaned.length > 0) {
+      input.types = cleaned;
+      if (!input.type) input.type = cleaned[0];
+    }
+  }
+  if (typeof body.type === 'string' && body.type.trim()) {
+    input.type = body.type.trim();
+    if (input.types && !input.types.includes(input.type)) {
+      input.types = [input.type, ...input.types];
+    }
+  }
   if (typeof body.status === 'string' && VALID_STATUSES.has(body.status)) {
     input.status = body.status as UpsertLocationInput['status'];
   }

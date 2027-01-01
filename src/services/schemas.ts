@@ -38,6 +38,7 @@ export const LocationSchema = z
     hiringModel: z.string().nullable(),
     photo: z.object({ url: z.string() }).nullable(),
     type: z.string(),
+    types: z.array(z.string()).optional(),
     featured: z.boolean(),
     lastModified: z.string().nullable(),
     status: LocationStatusSchema,

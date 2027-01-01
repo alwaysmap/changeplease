@@ -66,6 +66,18 @@ export function upcastLocation(raw: unknown): Location {
   }
   doc.ownerUids = existingOwnerUids;
 
+  // Additive multi-type upcast: preserve primary `type` and ensure `types` includes it first.
+  const existingTypes = Array.isArray(doc.types)
+    ? doc.types.filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+    : [];
+  if (typeof doc.type === 'string' && doc.type.trim().length > 0) {
+    const deduped = [doc.type.trim(), ...existingTypes.filter((t) => t !== doc.type)];
+    doc.types = deduped;
+  } else if (existingTypes.length > 0) {
+    doc.type = existingTypes[0];
+    doc.types = [...new Set(existingTypes)];
+  }
+
   return LocationSchema.parse(doc);
 }
 

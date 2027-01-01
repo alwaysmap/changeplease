@@ -1,5 +1,6 @@
 ---
 import Base from '../../../layouts/Base.astro';
+import { resolveSelectableTypes } from '../../../lib/default-types';
 import { buildEmbedSnippet } from '../../../lib/qr';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../services/admin';
@@ -33,6 +34,7 @@ const [tenant, locations, drafts, members, campaigns, types, pendingJoinRequests
   store.listTypes(tenantId),
   store.listOrganizationJoinRequestsForTenant(tenantId, { status: 'pending' }),
 ]);
+const selectableTypes = resolveSelectableTypes(types);
 
 const uniqueLocationIds = [...new Set(campaigns.map((c) => c.locationId))];
 const summaries = await Promise.all(
@@ -58,6 +60,8 @@ const initialEmbedSnippet = buildEmbedSnippet({
 <Base
   title={`Regional Admin — ${tenant.displayName}`}
   description={`Regional Admin Dashboard for ${tenant.displayName}.`}
+  tenantSlug={tenantId}
+  brandName={tenant.displayName}
 >
   <section
     class="admin-shell"
@@ -75,7 +79,6 @@ const initialEmbedSnippet = buildEmbedSnippet({
       <div class="admin-actions">
         <a href={`/${tenantId}`}>View Map</a>
         <a href={`/${tenantId}/portal`}>Owner Portal</a>
-        <button type="button" id="admin-sign-out" class="btn-outline">Sign out</button>
       </div>
     </header>
 
@@ -223,17 +226,6 @@ const initialEmbedSnippet = buildEmbedSnippet({
             <input type="text" name="name" required placeholder="e.g., Sunrise Bakery" />
           </label>
           <label>
-            <span>Category</span>
-            <select name="type">
-              {(types.length > 0
-                ? types
-                : [{ key: 'coffee-shop', label: 'Coffee Shop' }]
-              ).map((t) => (
-                <option value={t.key}>{t.label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
             <span>Address</span>
             <input type="text" name="address" placeholder="123 Main St" />
           </label>
@@ -245,15 +237,52 @@ const initialEmbedSnippet = buildEmbedSnippet({
             <span>State</span>
             <input type="text" name="state" placeholder="CO" />
           </label>
-          <label>
-            <span>Latitude</span>
-            <input type="number" step="any" name="lat" placeholder="39.7392" />
-          </label>
-          <label>
-            <span>Longitude</span>
-            <input type="number" step="any" name="lng" placeholder="-104.9903" />
-          </label>
         </div>
+
+        <div class="geocode-row">
+          <button type="button" id="admin-geocode-btn" class="btn-outline">
+            Find on Map (Geocode Address)
+          </button>
+          <p id="admin-geocode-status" class="geocode-status" role="status">
+            Enter an address and tap Find on Map to place the pin automatically.
+          </p>
+        </div>
+
+        <details class="coords-details" open>
+          <summary>Coordinates (auto-filled by Find on Map, or edit manually)</summary>
+          <div class="coords-details__grid">
+            <label>
+              <span>Latitude</span>
+              <input type="number" step="any" name="lat" placeholder="39.7392" />
+            </label>
+            <label>
+              <span>Longitude</span>
+              <input type="number" step="any" name="lng" placeholder="-104.9903" />
+            </label>
+          </div>
+        </details>
+
+        <fieldset class="tag-picker">
+          <legend>Business Categories (pick one or more)</legend>
+          <p class="tag-picker__hint">
+            Tap every category that applies. The first selected category sets the map pin icon.
+          </p>
+          <div class="tag-picker__grid">
+            {selectableTypes.map((t, idx) => (
+              <label class="tag-chip">
+                <input
+                  type="checkbox"
+                  name="types"
+                  value={t.key}
+                  checked={idx === 0}
+                />
+                <span class="tag-chip__dot" style={`background:${t.color}`} aria-hidden="true"></span>
+                <span>{t.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <label>
           <span>Mission</span>
           <textarea name="mission" rows="2" placeholder="Describe the social impact mission"></textarea>
@@ -575,19 +604,83 @@ const initialEmbedSnippet = buildEmbedSnippet({
     });
   });
 
-  // ---- Business CRUD (Create + Delete) ----
+  // ---- Business CRUD (Create + Geocode + Delete) ----
   const addLocForm = document.getElementById('add-location-form') as HTMLFormElement | null;
+  const adminGeocodeBtn = document.getElementById('admin-geocode-btn') as HTMLButtonElement | null;
+  const adminGeocodeStatus = document.getElementById('admin-geocode-status');
+
+  async function runAdminGeocode(): Promise<{ lat: number; lng: number } | null> {
+    if (!addLocForm) return null;
+    const fd = new FormData(addLocForm);
+    const query = [fd.get('address'), fd.get('city'), fd.get('state')]
+      .map((v) => String(v ?? '').trim())
+      .filter(Boolean)
+      .join(', ');
+    if (query.length < 3) {
+      if (adminGeocodeStatus) {
+        adminGeocodeStatus.textContent = 'Enter a street address or city first.';
+        adminGeocodeStatus.className = 'geocode-status geocode-status--err';
+      }
+      return null;
+    }
+    if (adminGeocodeStatus) {
+      adminGeocodeStatus.textContent = 'Looking up address…';
+      adminGeocodeStatus.className = 'geocode-status';
+    }
+    const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+    const data = (await res.json()) as {
+      results?: Array<{ label: string; lat: number; lng: number }>;
+      error?: string;
+    };
+    const match = data.results?.[0];
+    if (!res.ok || !match) {
+      if (adminGeocodeStatus) {
+        adminGeocodeStatus.textContent =
+          data.error ?? 'Could not find that address. Try adding city & state or enter coordinates manually.';
+        adminGeocodeStatus.className = 'geocode-status geocode-status--err';
+      }
+      return null;
+    }
+    const latInput = addLocForm.querySelector<HTMLInputElement>('input[name="lat"]');
+    const lngInput = addLocForm.querySelector<HTMLInputElement>('input[name="lng"]');
+    if (latInput) latInput.value = String(match.lat);
+    if (lngInput) lngInput.value = String(match.lng);
+    if (adminGeocodeStatus) {
+      adminGeocodeStatus.textContent = `✓ Pinned (${match.lat.toFixed(4)}, ${match.lng.toFixed(4)}) — ${match.label}`;
+      adminGeocodeStatus.className = 'geocode-status geocode-status--ok';
+    }
+    return { lat: match.lat, lng: match.lng };
+  }
+
+  adminGeocodeBtn?.addEventListener('click', () => {
+    void runAdminGeocode();
+  });
+
   addLocForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(addLocForm);
-    const latStr = String(fd.get('lat') ?? '').trim();
-    const lngStr = String(fd.get('lng') ?? '').trim();
+    let fd = new FormData(addLocForm);
+    let latStr = String(fd.get('lat') ?? '').trim();
+    let lngStr = String(fd.get('lng') ?? '').trim();
+    if (!latStr && !lngStr && String(fd.get('address') ?? '').trim()) {
+      const geo = await runAdminGeocode();
+      if (geo) {
+        fd = new FormData(addLocForm);
+        latStr = String(geo.lat);
+        lngStr = String(geo.lng);
+      }
+    }
+    const selectedTypes = fd
+      .getAll('types')
+      .map((v) => String(v).trim())
+      .filter(Boolean);
+    const primaryType = selectedTypes[0] ?? 'coffee-shop';
     const res = await fetch(`/api/${tenantId}/admin/locations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: String(fd.get('name') ?? ''),
-        type: String(fd.get('type') ?? 'coffee-shop'),
+        type: primaryType,
+        types: selectedTypes.length > 0 ? selectedTypes : [primaryType],
         address: String(fd.get('address') ?? ''),
         city: String(fd.get('city') ?? ''),
         state: String(fd.get('state') ?? ''),

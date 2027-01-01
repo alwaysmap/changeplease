@@ -1,5 +1,6 @@
 ---
 import Base from '../../../layouts/Base.astro';
+import { resolveSelectableTypes } from '../../../lib/default-types';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../services/admin';
 import { canAccessPortal, canEditLocationDraft, findOwnedLocations } from '../../../services/auth/rbac';
@@ -30,6 +31,7 @@ const [tenant, locations, drafts, types, publicTenants, ownerJoinRequests] = awa
   store.listTenants({ onlyPublic: true }),
   store.listOrganizationJoinRequestsByOwner(user.uid, tenantId),
 ]);
+const selectableTypes = resolveSelectableTypes(types);
 
 const ownedLocation = findOwnedLocations(locations, user.uid)[0] ?? null;
 const ownerLocations = locations.filter((l) => canEditLocationDraft(user, tenantId, l));
@@ -41,11 +43,27 @@ const eligibleOrganizations = publicTenants.filter(
 const activeDraft = ownedLocation
   ? drafts.find((d) => d.locationId === ownedLocation.id) ?? null
   : null;
+
+const activeTypes =
+  activeDraft?.draft.types && activeDraft.draft.types.length > 0
+    ? activeDraft.draft.types
+    : activeDraft?.draft.type
+      ? [activeDraft.draft.type]
+      : ownedLocation?.types && ownedLocation.types.length > 0
+        ? ownedLocation.types
+        : ownedLocation?.type
+          ? [ownedLocation.type]
+          : [selectableTypes[0].key];
+const selectedTypesSet = new Set(activeTypes);
+const initialLat = activeDraft?.draft.lat ?? ownedLocation?.lat ?? null;
+const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
 ---
 
 <Base
   title={`Business Owner Portal — ${tenant.displayName}`}
   description={`Business Owner Portal for ${tenant.displayName}.`}
+  tenantSlug={tenantId}
+  brandName={tenant.displayName}
 >
   <section class="portal-shell" data-tenant-id={tenantId}>
     <header class="portal-header">
@@ -57,7 +75,6 @@ const activeDraft = ownedLocation
       </div>
       <div class="portal-actions">
         <a class="portal-link" href={`/${tenantId}`}>View Map</a>
-        <button type="button" id="sign-out-btn" class="btn-outline">Sign out</button>
       </div>
     </header>
 
@@ -87,39 +104,43 @@ const activeDraft = ownedLocation
           />
         </label>
 
-        <div class="portal-grid">
-          <label>
-            <span>Category</span>
-            <select name="type">
-              {(types.length > 0
-                ? types
-                : [{ key: 'coffee-shop', label: 'Coffee Shop' }]
-              ).map((t) => (
-                <option
+        <label>
+          <span>Website</span>
+          <input
+            type="url"
+            name="website"
+            placeholder="https://example.org"
+            value={activeDraft?.draft.website ?? ownedLocation?.website ?? ''}
+          />
+        </label>
+
+        <fieldset class="tag-picker">
+          <legend>Business Categories (pick one or more)</legend>
+          <p class="tag-picker__hint">
+            Tap every category that describes your business. The first checked tag sets your map pin icon.
+          </p>
+          <div class="tag-picker__grid">
+            {selectableTypes.map((t) => (
+              <label class="tag-chip">
+                <input
+                  type="checkbox"
+                  name="types"
                   value={t.key}
-                  selected={(activeDraft?.draft.type ?? ownedLocation?.type) === t.key}
-                >
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Website</span>
-            <input
-              type="url"
-              name="website"
-              placeholder="https://example.org"
-              value={activeDraft?.draft.website ?? ownedLocation?.website ?? ''}
-            />
-          </label>
-        </div>
+                  checked={selectedTypesSet.has(t.key)}
+                />
+                <span class="tag-chip__dot" style={`background:${t.color}`} aria-hidden="true"></span>
+                <span>{t.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <label>
           <span>Street Address</span>
           <input
             type="text"
             name="address"
+            placeholder="123 Main St"
             value={activeDraft?.draft.address ?? ownedLocation?.address ?? ''}
           />
         </label>
@@ -130,6 +151,7 @@ const activeDraft = ownedLocation
             <input
               type="text"
               name="city"
+              placeholder="Denver"
               value={activeDraft?.draft.city ?? ownedLocation?.city ?? ''}
             />
           </label>
@@ -138,10 +160,52 @@ const activeDraft = ownedLocation
             <input
               type="text"
               name="state"
+              placeholder="CO"
               value={activeDraft?.draft.state ?? ownedLocation?.state ?? ''}
             />
           </label>
         </div>
+
+        <div class="geocode-row">
+          <button type="button" id="portal-geocode-btn" class="btn-outline">
+            Find on Map (Geocode Address)
+          </button>
+          <p
+            id="portal-geocode-status"
+            class:list={['geocode-status', initialLat !== null && initialLng !== null && 'geocode-status--ok']}
+            role="status"
+          >
+            {initialLat !== null && initialLng !== null
+              ? `✓ Pinned (${initialLat.toFixed(4)}, ${initialLng.toFixed(4)})`
+              : 'Enter your address and tap Find on Map to place your pin.'}
+          </p>
+        </div>
+
+        <details class="coords-details">
+          <summary>Adjust coordinates manually (optional)</summary>
+          <div class="coords-details__grid">
+            <label>
+              <span>Latitude</span>
+              <input
+                type="number"
+                step="any"
+                name="lat"
+                placeholder="39.7392"
+                value={initialLat ?? ''}
+              />
+            </label>
+            <label>
+              <span>Longitude</span>
+              <input
+                type="number"
+                step="any"
+                name="lng"
+                placeholder="-104.9903"
+                value={initialLng ?? ''}
+              />
+            </label>
+          </div>
+        </details>
 
         <label>
           <span>Social Impact Mission</span>
@@ -354,18 +418,86 @@ const activeDraft = ownedLocation
     if (photoStatus) photoStatus.textContent = 'Photo marked for removal — click Submit for approval.';
   });
 
+  const portalGeocodeBtn = document.getElementById('portal-geocode-btn') as HTMLButtonElement | null;
+  const portalGeocodeStatus = document.getElementById('portal-geocode-status');
+
+  async function runPortalGeocode(): Promise<{ lat: number; lng: number } | null> {
+    if (!form) return null;
+    const fd = new FormData(form);
+    const query = [fd.get('address'), fd.get('city'), fd.get('state')]
+      .map((v) => String(v ?? '').trim())
+      .filter(Boolean)
+      .join(', ');
+    if (query.length < 3) {
+      if (portalGeocodeStatus) {
+        portalGeocodeStatus.textContent = 'Enter a street address or city first.';
+        portalGeocodeStatus.className = 'geocode-status geocode-status--err';
+      }
+      return null;
+    }
+    if (portalGeocodeStatus) {
+      portalGeocodeStatus.textContent = 'Looking up address…';
+      portalGeocodeStatus.className = 'geocode-status';
+    }
+    const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+    const data = (await res.json()) as {
+      results?: Array<{ label: string; lat: number; lng: number }>;
+      error?: string;
+    };
+    const match = data.results?.[0];
+    if (!res.ok || !match) {
+      if (portalGeocodeStatus) {
+        portalGeocodeStatus.textContent =
+          data.error ?? 'Could not find that address. Try adding city & state or enter coordinates manually.';
+        portalGeocodeStatus.className = 'geocode-status geocode-status--err';
+      }
+      return null;
+    }
+    const latInput = form.querySelector<HTMLInputElement>('input[name="lat"]');
+    const lngInput = form.querySelector<HTMLInputElement>('input[name="lng"]');
+    if (latInput) latInput.value = String(match.lat);
+    if (lngInput) lngInput.value = String(match.lng);
+    if (portalGeocodeStatus) {
+      portalGeocodeStatus.textContent = `✓ Pinned (${match.lat.toFixed(4)}, ${match.lng.toFixed(4)}) — ${match.label}`;
+      portalGeocodeStatus.className = 'geocode-status geocode-status--ok';
+    }
+    return { lat: match.lat, lng: match.lng };
+  }
+
+  portalGeocodeBtn?.addEventListener('click', () => {
+    void runPortalGeocode();
+  });
+
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(form);
+    let fd = new FormData(form);
+    let latStr = String(fd.get('lat') ?? '').trim();
+    let lngStr = String(fd.get('lng') ?? '').trim();
+    if (!latStr && !lngStr && String(fd.get('address') ?? '').trim()) {
+      const geo = await runPortalGeocode();
+      if (geo) {
+        fd = new FormData(form);
+        latStr = String(geo.lat);
+        lngStr = String(geo.lng);
+      }
+    }
+    const selectedTypes = fd
+      .getAll('types')
+      .map((v) => String(v).trim())
+      .filter(Boolean);
+    const primaryType = selectedTypes[0] ?? 'coffee-shop';
     const photoUrlRaw = String(fd.get('photoUrl') ?? '').trim();
     const payload = {
       locationId: String(fd.get('locationId') ?? ''),
       name: String(fd.get('name') ?? ''),
-      type: String(fd.get('type') ?? ''),
+      type: primaryType,
+      types: selectedTypes.length > 0 ? selectedTypes : [primaryType],
       website: String(fd.get('website') ?? ''),
       address: String(fd.get('address') ?? ''),
       city: String(fd.get('city') ?? ''),
       state: String(fd.get('state') ?? ''),
+      lat: latStr ? Number(latStr) : undefined,
+      lng: lngStr ? Number(lngStr) : undefined,
       mission: String(fd.get('mission') ?? ''),
       photoUrl: photoExplicitlyCleared ? null : photoUrlRaw || undefined,
       note: String(fd.get('note') ?? ''),

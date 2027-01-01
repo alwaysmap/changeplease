@@ -31,6 +31,35 @@ export const POST: APIRoute = async ({ params, request }) => {
       throw new AuthError(403, 'You do not have permission to edit this business listing.');
     }
 
+    const cleanedTypes = Array.isArray(body.types)
+      ? [
+          ...new Set(
+            body.types
+              .filter((t): t is string => typeof t === 'string')
+              .map((t) => t.trim())
+              .filter(Boolean),
+          ),
+        ]
+      : undefined;
+    const primaryType =
+      typeof body.type === 'string' && body.type.trim()
+        ? body.type.trim()
+        : cleanedTypes && cleanedTypes.length > 0
+          ? cleanedTypes[0]
+          : undefined;
+    const lat =
+      body.lat === null
+        ? null
+        : typeof body.lat === 'number' && Number.isFinite(body.lat)
+          ? body.lat
+          : undefined;
+    const lng =
+      body.lng === null
+        ? null
+        : typeof body.lng === 'number' && Number.isFinite(body.lng)
+          ? body.lng
+          : undefined;
+
     const draft = await store.submitDraft(tenantId, {
       locationId,
       ownerUid: user.uid,
@@ -38,12 +67,15 @@ export const POST: APIRoute = async ({ params, request }) => {
       address: typeof body.address === 'string' ? body.address : undefined,
       city: typeof body.city === 'string' ? body.city : undefined,
       state: typeof body.state === 'string' ? body.state : undefined,
+      lat,
+      lng,
       website:
         typeof body.website === 'string'
           ? body.website.trim() || null
           : undefined,
       mission: typeof body.mission === 'string' ? body.mission : undefined,
-      type: typeof body.type === 'string' && body.type.trim() ? body.type.trim() : undefined,
+      type: primaryType,
+      types: cleanedTypes && cleanedTypes.length > 0 ? cleanedTypes : undefined,
       photo:
         body.photoUrl === null
           ? null

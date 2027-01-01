@@ -62,6 +62,32 @@ describe('geocode helpers', () => {
     expect(results[0].lng).toBeGreaterThan(-180);
     expect(results[0].lng).toBeLessThan(180);
     expect(results[0].label).toContain('214 State St');
+    expect(await geocodeAddress('ab', { fixtureMode: true })).toEqual([]);
+  });
+
+  it('calls Nominatim fetch when fixtureMode is false and handles non-OK responses', async () => {
+    const okFetch = (async () =>
+      new Response(
+        JSON.stringify([
+          {
+            lat: '43.0731',
+            lon: '-89.4012',
+            address: { town: 'Madison', state: 'Wisconsin' },
+          },
+          { lat: '999', lon: '0', display_name: 'Out of bounds' },
+          null,
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )) as unknown as typeof fetch;
+
+    const okResults = await geocodeAddress('Madison, WI', { fetchImpl: okFetch });
+    expect(okResults).toHaveLength(1);
+    expect(okResults[0].city).toBe('Madison');
+    expect(okResults[0].label).toContain('43.0731');
+
+    const errFetch = (async () => new Response('rate limited', { status: 429 })) as unknown as typeof fetch;
+    expect(await geocodeAddress('Madison, WI', { fetchImpl: errFetch })).toEqual([]);
+    expect(parseNominatimResults('not-an-array')).toEqual([]);
   });
 });
 
@@ -103,6 +129,15 @@ describe('resolveRoleBanner', () => {
     expect(adminOnPublic.isViewingPublic).toBe(true);
     expect(adminOnPublic.primaryAction).toEqual({ label: 'Org Admin', href: '/denver/admin' });
 
+    const adminOnAdmin = resolveRoleBanner(admin, '/denver/admin', 'denver');
+    expect(adminOnAdmin.isViewingPublic).toBe(false);
+    expect(adminOnAdmin.viewContextLabel).toBe('Org Admin Dashboard');
+    expect(adminOnAdmin.primaryAction).toEqual({ label: 'View Public Map', href: '/denver' });
+    expect(adminOnAdmin.secondaryAction).toEqual({ label: 'Owner Portal', href: '/denver/portal' });
+
+    const adminOnPortal = resolveRoleBanner(admin, '/denver/portal', 'denver');
+    expect(adminOnPortal.secondaryAction).toEqual({ label: 'Org Admin', href: '/denver/admin' });
+
     const siteOwner = {
       uid: 'u3',
       email: 'dylan@alwaysmap.com',
@@ -121,6 +156,12 @@ describe('resolveRoleBanner', () => {
     expect(ownerOnTenant.isViewingPublic).toBe(true);
     expect(ownerOnTenant.primaryAction).toEqual({ label: 'Site Owner Console', href: '/site-owner' });
     expect(ownerOnTenant.secondaryAction).toEqual({ label: 'Manage /denver', href: '/denver/admin' });
+
+    const ownerOnAdmin = resolveRoleBanner(siteOwner, '/denver/admin', 'denver');
+    expect(ownerOnAdmin.secondaryAction).toEqual({ label: 'View /denver', href: '/denver' });
+
+    const ownerOnPortal = resolveRoleBanner(siteOwner, '/denver/portal', 'denver');
+    expect(ownerOnPortal.secondaryAction).toEqual({ label: 'Admin /denver', href: '/denver/admin' });
   });
 });
 

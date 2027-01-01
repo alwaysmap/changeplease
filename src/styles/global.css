@@ -757,3 +757,193 @@ body:has(.locator) footer.site {
      see a long scroll animation that masks instant behavior. */
   html { scroll-behavior: auto !important; }
 }
+
+/* === Signed-in Role & Mode Banner (unmistakable on mobile & desktop) === */
+.role-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  padding: 0.5rem 0.85rem;
+  color: #fff;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.18);
+}
+.role-bar--site-owner { background: #3730a3; }
+.role-bar--admin { background: #1b4332; }
+.role-bar--owner { background: #9a3412; }
+
+.role-bar__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.role-bar__badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.role-bar__context {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #1c1c1c;
+  font-weight: 700;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+.role-bar--public .role-bar__context {
+  background: #fef08a;
+  color: #422006;
+}
+.role-bar__email {
+  opacity: 0.9;
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+  white-space: nowrap;
+}
+.role-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.role-bar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: transparent;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.role-bar__btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  text-decoration: none;
+}
+.role-bar__btn--primary {
+  background: #fff;
+  color: #1c1c1c;
+  border-color: #fff;
+}
+.role-bar__btn--primary:hover {
+  background: #f3f4f6;
+  color: #1c1c1c;
+}
+
+/* === Multi-select category tag chips (Admin & Business Owner Portal) === */
+.tag-picker {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  margin: 0;
+  background: var(--bg);
+}
+.tag-picker legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0 0.35rem;
+}
+.tag-picker__hint {
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.tag-picker__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.tag-chip {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.tag-chip input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.tag-chip:has(input:checked) {
+  border-color: var(--accent);
+  background: #e8f3ee;
+  color: #163a2a;
+}
+.tag-chip__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* === One-tap Address Geocoding Controls === */
+.geocode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+}
+.geocode-status {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.geocode-status--ok {
+  color: #166534;
+  font-weight: 600;
+}
+.geocode-status--err {
+  color: #991b1b;
+  font-weight: 600;
+}
+.coords-details {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 0.55rem 0.75rem;
+  background: var(--bg);
+}
+.coords-details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.coords-details__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.6rem;
+}

@@ -4,7 +4,9 @@ import { haversineMeters } from './distance';
 export type Radius = 1 | 3 | 5 | 'any';
 export type LatLng = { lat: number; lng: number };
 
-export interface FilterInput<L extends { type: string; lat: number; lng: number; featured?: boolean }> {
+export interface FilterInput<
+  L extends { type: string; types?: string[]; lat: number; lng: number; featured?: boolean },
+> {
   locations: L[];
   types: Set<string>;
   radius: Radius;
@@ -64,14 +66,19 @@ export function resolveReference(state: {
 /** Pure function: filter by type + radius, sort by ascending distance from
  *  `reference`. Empty types set = pass-through (return all locations).
  *  No DOM, no map — easy to unit-test. */
-export function filterLocations<L extends { type: string; lat: number; lng: number; featured?: boolean }>(
+export function filterLocations<
+  L extends { type: string; types?: string[]; lat: number; lng: number; featured?: boolean },
+>(
   input: FilterInput<L>,
 ): FilteredLocation<L>[] {
   const radiusMeters = radiusToMeters(input.radius);
-  // Empty types set = no filter (pass-through). Non-empty = keep only matching.
+  // Empty types set = no filter (pass-through). Non-empty = keep if primary or any secondary tag matches.
   const typeFiltered = input.types.size === 0
     ? input.locations
-    : input.locations.filter((l) => input.types.has(l.type));
+    : input.locations.filter((l) => {
+        if (input.types.has(l.type)) return true;
+        return Array.isArray(l.types) && l.types.some((t) => input.types.has(t));
+      });
   return typeFiltered
     .map((l) => ({ location: l, meters: haversineMeters(l, input.reference) }))
     .filter(({ meters }) => meters <= radiusMeters)

@@ -45,6 +45,7 @@ const approved = locations
     lat: c.lat,
     lng: c.lng,
     type: c.type,
+    types: c.types && c.types.length > 0 ? c.types : [c.type],
     address: [c.address, c.city, c.state].filter(Boolean).join(', '),
     city: c.city,
     state: c.state,

@@ -39,7 +39,6 @@ const [tenants, enrollments, siteOwners] = await Promise.all([
       <div class="owner-actions">
         <a href="/platform">Platform Hub</a>
         <a class="btn-outline" href="/api/site-owner/export">Export Full Platform JSON</a>
-        <button type="button" id="owner-sign-out" class="btn-outline">Sign out</button>
       </div>
     </header>
 
@@ -129,8 +128,14 @@ const [tenants, enrollments, siteOwners] = await Promise.all([
                 {t.listedPublicly ? 'Listed publicly' : 'Unlisted'}
               </td>
               <td data-label="Actions" class="row-actions">
+                <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}`}>
+                  Map
+                </a>
                 <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}/admin`}>
                   Admin
+                </a>
+                <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}/portal`}>
+                  Portal
                 </a>
                 <button
                   type="button"
