@@ -47,17 +47,29 @@ test.describe('Help Center & Collective visual diagram', () => {
     expect(text).not.toContain('url slug');
   });
 
-  test('homepage embeds a live example map, renders a sample printable QR flyer, and /login signs in as Site Owner', async ({
+  test('homepage embeds only the /example sample map and Example QR flyer with no visible coalition slugs, and /login signs in as Site Owner', async ({
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('iframe[src*="/denver/embed"]')).toBeVisible();
-    await expect(page.locator('[data-sample-qr] svg')).toBeVisible();
-    await expect(page.locator('[data-sample-qr] [data-qr-coalition]')).toContainText(
-      'Part of the Denver Social Impact Coalition',
+    // Only the fictional /example map is embedded — never a real coalition like /denver
+    await expect(page.locator('iframe[src^="/example/embed"]')).toBeVisible();
+    await expect(page.locator('iframe[src*="/denver/embed"]')).toHaveCount(0);
+
+    // Sample QR code uses /example and is clearly marked as an Example
+    const sampleQr = page.locator('[data-sample-qr]');
+    await expect(sampleQr.locator('svg')).toBeVisible();
+    await expect(sampleQr).toContainText(/example/i);
+    await expect(sampleQr.locator('[data-qr-coalition]')).toContainText(
+      'Part of the Riverbend Community Network',
     );
-    await expect(page.locator('[data-sample-qr] [data-qr-url]')).toContainText('/denver/location/');
-    await expect(page.locator('[data-sample-qr] a[href*="/flyer"]')).toBeVisible();
+    await expect(sampleQr.locator('[data-qr-url]')).toContainText('/example/location/');
+    await expect(sampleQr.locator('a[href^="/example/location/"][href*="/flyer"]')).toBeVisible();
+
+    // No confusing raw coalition slugs (/denver, /example, /your-group) rendered on the landing page
+    await expect(page.locator('.slug')).toHaveCount(0);
+    await expect(page.locator('.sample-map__caption')).not.toContainText('/example');
+    await expect(page.locator('.dir-grid')).not.toContainText('/denver');
+    await expect(page.locator('.dir-grid')).not.toContainText('/example');
 
     // Sign in from top-level /login as Site Owner -> lands directly on /site-owner
     await page.goto('/login');
