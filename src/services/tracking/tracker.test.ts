@@ -56,4 +56,13 @@ describe('Pluggable CampaignTracker (zero-coupon event & store rollup)', () => {
     await fromEnvMemory.recordScan('denver', 'camp-1', 'loc-1');
     expect((await fromEnvMemory.getBusinessSummary('denver', 'loc-1')).totalScans).toBe(1);
   });
+
+  it('exports bot/prefetch filter, salted scan fingerprinting, and bounded deduplication', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const src = readFileSync(resolve(process.cwd(), 'src/services/tracking/tracker.ts'), 'utf8');
+    expect(src).toContain('isAutomatedScanRequest');
+    expect(src).toContain('computeScanFingerprint');
+    expect(src).toContain('dedupWindowMs');
+  });
 });

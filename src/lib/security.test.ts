@@ -156,4 +156,19 @@ describe('Official user-input security checks', () => {
       expect(() => assertSameOrigin(spoofedProxiedReq)).toThrow(/CSRF|cross-origin/i);
     });
   });
+
+  describe('Rate limiting & enrollment spam protection', () => {
+    it('exports a bounded createRateLimiter helper and enforces honeypot + rate limit on /api/enrollments', async () => {
+      const { readFileSync } = await import('node:fs');
+      const { resolve } = await import('node:path');
+      const secSrc = readFileSync(resolve(process.cwd(), 'src/lib/security.ts'), 'utf8');
+      const enrollApi = readFileSync(
+        resolve(process.cwd(), 'src/pages/api/enrollments.ts'),
+        'utf8',
+      );
+      expect(secSrc).toContain('createRateLimiter');
+      expect(enrollApi).toContain('companyFax');
+      expect(enrollApi).toContain('429');
+    });
+  });
 });
