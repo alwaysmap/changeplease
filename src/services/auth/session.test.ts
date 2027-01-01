@@ -3,11 +3,13 @@ import {
   SESSION_COOKIE_NAME,
   createFixtureSessionToken,
   createSessionCookieOptions,
+  exchangeFirebaseIdTokenForSession,
   formatSetCookieHeader,
   getFirebaseWebConfig,
   getSessionFromRequest,
   isFixtureAuthMode,
   parseCookieHeader,
+  resolveFirebaseAdminProjectId,
   sessionUserFromFirebaseClaims,
   verifyFixtureSessionToken,
 } from './session';
@@ -217,5 +219,64 @@ describe('Session cookie serialization and verification', () => {
         env,
       )?.role,
     ).toBe('business_owner');
+  });
+
+  it('resolves Firebase Admin projectId from PUBLIC_FIREBASE_PROJECT_ID on Cloud Run', () => {
+    expect(resolveFirebaseAdminProjectId({})).toBeUndefined();
+    expect(
+      resolveFirebaseAdminProjectId({ PUBLIC_FIREBASE_PROJECT_ID: 'employment-social-enterprises' }),
+    ).toBe('employment-social-enterprises');
+    expect(resolveFirebaseAdminProjectId({ GOOGLE_CLOUD_PROJECT: 'gcp-proj' })).toBe('gcp-proj');
+  });
+
+  it('falls back to verified idtoken cookie when createSessionCookie lacks IAM permissions', async () => {
+    const fakeAuth = {
+      verifyIdToken: async (tok: string) =>
+        tok === 'valid-google-jwt'
+          ? {
+              uid: 'u-dylan',
+              email: 'dylan@alwaysmap.com',
+              email_verified: true,
+              name: 'Dylan',
+              firebase: { sign_in_provider: 'google.com' },
+            }
+          : Promise.reject(new Error('bad token')),
+      createSessionCookie: async () => {
+        throw new Error('PERMISSION_DENIED: missing roles/firebaseauth.admin');
+      },
+      verifySessionCookie: async () => {
+        throw new Error('should not call verifySessionCookie for idtoken. cookies');
+      },
+    };
+
+    const env = { SITE_OWNER_EMAILS: 'dylan@alwaysmap.com' };
+    const exchanged = await exchangeFirebaseIdTokenForSession('valid-google-jwt', {
+      auth: fakeAuth,
+      env,
+    });
+    expect(exchanged).toEqual({
+      user: {
+        uid: 'u-dylan',
+        email: 'dylan@alwaysmap.com',
+        displayName: 'Dylan',
+        provider: 'google',
+        role: 'super_admin',
+        tenantId: null,
+      },
+      sessionCookie: 'idtoken.valid-google-jwt',
+    });
+
+    const req = new Request('https://ese-web-e3uh7g42jq-uc.a.run.app/site-owner', {
+      headers: {
+        cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(exchanged!.sessionCookie)}`,
+      },
+    });
+    const sessionUser = await getSessionFromRequest(req, {
+      fixtureMode: false,
+      auth: fakeAuth,
+      env,
+    });
+    expect(sessionUser?.role).toBe('super_admin');
+    expect(sessionUser?.email).toBe('dylan@alwaysmap.com');
   });
 });
