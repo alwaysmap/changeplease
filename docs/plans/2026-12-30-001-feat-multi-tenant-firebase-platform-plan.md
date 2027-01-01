@@ -1,27 +1,60 @@
 ---
-title: "feat: Multi-tenant Firebase/Cloud Run platform — strict isolation, business portal, embeddable map, and pluggable QR/campaign tracking"
+title: "feat: Multi-tenant ESE Discovery Platform (Firebase/Cloud Run) — strict isolation, ESE owner portal, dual-QR visit verification, and funnel dashboards"
 type: feat
-status: proposed
+status: in-progress (Phases 1–6 implemented in PRs #11–#17; Phase 7 ESE features proposed)
 date: 2026-12-30
+updated: 2026-12-31
 supersedes: docs/plans/2026-04-30-001-feat-sib-production-ready-v1-plan.md
 ---
 
-# feat: Multi-Tenant Firebase / Cloud Run Platform
+# feat: Multi-Tenant ESE Discovery Platform (Firebase / Cloud Run)
 
 ## Summary
 
-This plan supersedes the Directus Cloud ($30/mo) + Google Sheets migration plan and pivots **Social Impact Businesses (SIB)** to a **near-free, multi-tenant Google Cloud / Firebase platform** operated centrally so non-technical regional organizations and small businesses have zero setup or upgrade friction.
+This plan supersedes the Directus Cloud ($30/mo) + Google Sheets migration plan and aligns the platform around **Employment Social Enterprises (ESEs)** on a **near-free, multi-tenant Google Cloud / Firebase platform** operated centrally so non-technical regional organizations, program teams, funders, and ESE owners have zero setup or upgrade friction.
+
+> **Terminology & Spec Alignment (2026-12-31):**
+> - **ESE** (*Employment Social Enterprise*) is the canonical name across the platform, replacing *Social Impact Business (SIB)*.
+> - Existing code identifiers (`business_owner`, `businessSlug`, `ownerUids`) remain unchanged until/unless renamed in a dedicated refactor; conceptually **ESE Owner** ↔ `business_owner` and **Program Team / Funders** ↔ read-only `program_team` role (distinct from write-capable `tenant_admin`).
+> - Architecture remains **Astro 7 SSR + Firebase Auth + Cloud Firestore + Cloud Run** (not the SvelteKit + Supabase + Fly.io stack mentioned in an earlier external draft).
+> - Reference framing doc: [ESE Discovery Platform — Specification](https://docs.google.com/document/d/1ZhnW-xsG_4PCRUr4NCC2Bu3HDTclHxfnbHg8i_CGdAE/edit?tab=t.0).
+
+### ESE Framing & Core Measurement Loop
+An **Employment Social Enterprise (ESE)** is a mission-driven, revenue-generating business (e.g., coffee shop, bakery, bike-repair shop) that provides paying transitional jobs, training, and supportive services to help people stabilize their lives, build work history, and develop skills and confidence.
+
+The platform measures the full anonymous customer loop to give program teams and funders shared, factual evidence (never handling payments or automating funding decisions):
+
+```text
+Discovery  →  Share (word-of-mouth referral)  →  Confirmed Visit (in-shop / event)
+                                              └→ Endorsement (off-site / unverified scan or click)
+```
 
 ### Core Goals
-1. **Free or near-free operation** at regional scale on Google Cloud Run + Cloud Firestore + Firebase Auth (preserving the existing Astro 5 + MapLibre GL JS + OpenFreeMap $0 tile UI).
-2. **Strict tenant separation from day one** — every piece of data is isolated under `tenants/{tenantId}/...`, enforced in both application code and Cloud Firestore Security Rules.
+1. **Free or near-free operation** at regional scale on Google Cloud Run + Cloud Firestore + Firebase Auth (preserving the existing Astro 7 + MapLibre GL JS + OpenFreeMap $0 tile UI).
+2. **Strict tenant separation from day one** — every piece of data is isolated under `tenants/{tenantId}/...`, enforced in both application code and Cloud Firestore Security Rules. Denver is the initial pilot; adding more cities requires only data/setup, not rebuilding.
 3. **Zero-effort automatic upgrades** — central git tags (`vX.Y.Z`) publish Cloud Run revisions with release-channel tags (`stable` for automatic patches, `latest` for automatic minor/major updates); regional admins choose their channel via a simple dropdown.
 4. **Non-destructive, version-tolerant data migrations** — `schemaVersion` on every document, additive-only schema evolution, Zod read-time upcasting with safe defaults, and automatic pre-migration JSON snapshots.
 5. **Guaranteed data safety & portability** — one-click JSON + CSV Export and Import/Restore per tenant so any organization can preserve or move its directory if the service ever shuts down.
-6. **Social logins for admins & businesses** — Firebase Auth with Google and Apple Sign-In for regional admins (`tenant_admin`) and small business owners (`business_owner`, with admin approval before publishing).
-7. **Embeddable map** — `/<tenant>/embed` (shows all businesses in the tenant) and `/<tenant>/<businessSlug>/embed` (shows a single business on the map), paired with an `<iframe>` embed builder supporting custom width/height or responsive sizing and compact in-embed pin cards.
-8. **Pluggable, zero-dependency QR & campaign tracking** — businesses and admins can generate print-ready counter flyers, downloadable PNG/SVG QR codes, rich SSR Open Graph social previews, and lightweight event/campaign links behind a swappable `CampaignTracker` interface that rolls up traffic to each business (no coupons).
+6. **Role-based social logins for platform & ESE stakeholders** — Firebase Auth with Google and Apple Sign-In for Site Owners (`super_admin`), Directory/Regional Admins (`tenant_admin`), Program Team / Funders (`program_team`, read-only — Phase 7), and ESE Owners (`business_owner`, with admin approval before publishing). Customers remain anonymous.
+7. **Embeddable map** — `/<tenant>/embed` (shows all ESEs in the tenant) and `/<tenant>/<businessSlug>/embed` (shows a single ESE on the map), paired with an `<iframe>` embed builder supporting custom width/height or responsive sizing and compact in-embed pin cards.
+8. **Pluggable QR, visit verification & campaign tracking** — print-ready counter flyers, downloadable PNG/SVG QR codes, rich SSR Open Graph social previews, and lightweight tracking behind swappable adapters (`CampaignTracker` + optional `LinkProvider`/Rebrandly) that distinguish **confirmed in-person visits** from **endorsements**, track **share-to-visit referrals**, and flag unusual scan patterns.
 9. **Hermetic `pnpm` + `mise` toolchain & strict TDD gates** — reproducible tooling via `mise.toml` (compatible with Nix/mise), ultra-slim GitHub Actions that only call `pnpm` scripts, lightweight Auth+Firestore-only local emulator, enforced linting, strict Vitest coverage thresholds, unconditional multi-phone Playwright E2E tests, and mechanical Red→Green TDD hooks.
+
+---
+
+## User Journeys Matrix (ESE Specification Alignment)
+
+| # | Journey | Key Recorded Signal | Status |
+|---|---|---|---|
+| **1** | **New ESE joins the directory** (admin adds listing → page, shareable link, physical QR code) | Listing, public *"Find more"* link/QR, private *"I was here"* visit QR | **Partial** — listing CRUD & flyer built; dual-QR split is **Phase 7** |
+| **2** | **Word of mouth** (Bob shares link → Alice views & later scans in-shop QR) | Discovery → Share token → Referral → Confirmed Visit *(same-device limitation accepted)* | **Planned — Phase 7** |
+| **3** | **In-shop discovery** (*"Find more like this"* code opens map centered on shop with nearby ESEs) | Discovery attributed to shop's *"Find more"* code + map/directory view | **Planned — Phase 7** |
+| **4** | **Discovery from social media** (click social post → lands on ESE page) | Discovery attributed to social campaign/link + page view | **Partial** — campaign `?c=` + SSR OG tags built; referrer/social source breakdown is **Phase 7** |
+| **5** | **Deliberate support visit** (customer buys & scans in-shop QR to help funding case) | Geolocation-verified **Confirmed Visit** (or **Endorsement** if off-site/location declined) | **Planned — Phase 7** |
+| **6** | **Staying involved** (anonymous customer taps *Get Involved* for WhatsApp updates) | Opt-in storing **only** a phone number + consent record; all other activity stays anonymous | **Planned — Phase 7** |
+| **7** | **ESE owner checks performance** (signs in → sees own ESE's numbers only) | Read-only view scoped strictly to owned ESE(s) | **Partial** — portal & `ownerUids[]` isolation built; funnel metrics view is **Phase 7** |
+| **8** | **Funder / program team reviews evidence** (signs in → cross-ESE funnel & flags) | Read-only cross-ESE view (discoveries, shares, endorsements, confirmed visits, anomalies) | **Planned — Phase 7** |
+| **9** | **Community event visits** (admin creates time-boxed event → scans at venue count as confirmed) | Event (location, radius, time window, participating ESEs) + Confirmed Event Visit | **Planned — Phase 7** |
 
 ---
 
@@ -30,12 +63,12 @@ This plan supersedes the Directus Cloud ($30/mo) + Google Sheets migration plan 
 ```mermaid
 flowchart TD
     Visitor["Visitor / Embedded Site"] --> Router["Cloud Run Edge / Tenant Router"]
-    Admin["Regional Admin / Business Owner (Google & Apple Sign-In)"] --> Router
+    Admin["Regional Admin / Program Team / ESE Owner (Google & Apple Sign-In)"] --> Router
 
     Router -->|"channel: stable"| RevStable["Cloud Run Revision (stable tag)"]
     Router -->|"channel: latest"| RevLatest["Cloud Run Revision (latest tag)"]
 
-    RevStable --> AstroSSR["Astro 5 SSR (@astrojs/node) + MapLibre + OpenFreeMap"]
+    RevStable --> AstroSSR["Astro 7 SSR (@astrojs/node) + MapLibre + OpenFreeMap"]
     RevLatest --> AstroSSR
 
     AstroSSR --> Auth["Firebase Auth (Google + Apple + Custom Claims)"]
@@ -168,8 +201,19 @@ export interface CampaignTracker {
 
 ### Printable QR & Social Share Kit
 - **Downloadable QR**: Client/server-generated crisp **SVG** and **PNG** QR codes pointing to any campaign URL (zero external QR API calls).
-- **Print-ready counter flyer**: Dedicated `/<tenant>/location/<slug>/flyer?c=<campaignCode>` route styled with `@media print` (letter / half-page / table-tent layout featuring business name, mission blurb, QR code, and *"Discover more local social impact businesses"* footer).
+- **Print-ready counter flyer**: Dedicated `/<tenant>/location/<slug>/flyer?c=<campaignCode>` route styled with `@media print` (letter / half-page / table-tent layout featuring ESE name, mission blurb, QR code, and *"Discover more local Employment Social Enterprises"* footer).
 - **Social sharing**: SSR Open Graph + Twitter Card meta tags (`og:title`, `og:description`, `og:image`, `og:url`) + one-click Web Share / copy-link buttons.
+
+### Phase 7 Extensions — Dual QR Codes, Visit Verification & Share Attribution
+- **Two distinct QR codes per physical location** (preventing reposted codes from inflating visit counts):
+  - **Private *"I was here"* visit code**: Printed and displayed only inside the shop (or at an active event); never published on the website or social media. Scans run a client geolocation check against the ESE's (or active event's) coordinates.
+  - **Public *"Find more"* discovery code**: Shareable everywhere; opens the map centered on that ESE with nearby ESEs highlighted. Sharing it can only generate a **discovery**, never a **visit**.
+- **Visit vs. Endorsement classification**:
+  - Within radius + first scan for that anonymous device token at that ESE today → **Confirmed Visit** (or **Confirmed Event Visit** during an active event window).
+  - Outside radius, location declined, or clicked via reposted link → **Endorsement** (warm thank-you either way; tracked separately and never mixed with confirmed visits).
+  - **1 visit per device per ESE per day** deduplication and **anomaly flagging** (sudden spikes, high off-site ratio, suspected automated traffic) surfaced on dashboards for human review.
+- **Word-of-mouth share attribution**: Share actions generate a lightweight link carrying an anonymous `?ref=<shareToken>` parameter so a subsequent confirmed visit on the same device connects back to the originating share *(cross-device sharing loss accepted as a minor limitation)*.
+- **Optional `LinkProvider` / Rebrandly adapter**: Can sit alongside `CampaignTracker` if Rebrandly (donated branded links/QR) is enabled for rough location, device, social referrer, and bot corroboration. **Firestore remains the authoritative record** for funding evidence.
 
 ---
 
@@ -293,19 +337,61 @@ Everything repeatable is shifted left into code, hooks, and `mise`/`pnpm` script
   - Build `/<tenant>/embed` (all tenant businesses) and `/<tenant>/<businessSlug>/embed` (single business) with compact pin cards, query params, CSP headers, and the Embed Builder UI.
 - **Verification**: Unit tests for `CampaignTracker` rollups, Playwright tests for both embed routes (sizing & pin-card interaction), flyer print view, and OG meta tags across mobile & desktop.
 
-### Phase 4 — Terraform (`infra/`), Cloud Run Packaging, Release Channels & Handoff
+### Phase 4 — Media Uploads, Tenant About Pages, Multi-Tenant Dev Seeds & Role Landing *(Implemented — PR #15)*
+- Added media photo uploads, tenant About pages, multi-tenant dev seeds, role-based default landing (`getDefaultLandingPath`), and `jsx-a11y` linting.
+
+### Phase 5 — Site Owner Dashboard, Opt-In Enrollment Hub, Zero-Cost Terraform & Release Channels *(Implemented — PR #16)*
+- Added `/site-owner` dashboard, `/enroll` opt-in enrollment hub, `infra/` Terraform config, production `Dockerfile` / Cloud Run release channels (`stable` / `latest`), and `docs/HANDOFF.md`.
+
+### Phase 6 — Architectural Hardening, Multi-Owner Zero-SPOF Governance & Security/Memory Fixes *(Implemented — PR #17)*
+- Multi-owner governance (`super_admin` list/add/remove with last-owner lockout guard, last-`tenant_admin` guard, `ownerUids[]` additive multi-owner business support), XSS/CSRF/URL/media ownership hardening, bounded in-memory stores, and shared API helpers.
+
+### Phase 7 — ESE Discovery Loop, Visit Verification & Stakeholder Views *(Proposed)*
+Closes the remaining gaps from the [ESE Discovery Platform — Specification](https://docs.google.com/document/d/1ZhnW-xsG_4PCRUr4NCC2Bu3HDTclHxfnbHg8i_CGdAE/edit?tab=t.0) (Journeys 1–9) while preserving strict tenant isolation and the existing pluggable architecture:
 - **Scope**:
-  - Add minimal `infra/` Terraform config (pinned in `mise.toml`) to enable APIs, create Firestore, create Google Cloud Secret Manager secrets + least-privilege Cloud Run IAM bindings, and configure Cloud Run in one command (`mise run infra:apply`).
-  - Add production `Dockerfile` + Cloud Run service config.
-  - Add slim tag-triggered release workflow (`vX.Y.Z` → fail-fast CI gate → container build → Cloud Run revision tags `stable` / `latest`).
-  - Wire tenant release-channel routing.
-  - Add `docs/HANDOFF.md` (1-page non-technical steward handoff checklist) and operator runbook (provisioning a single-business or coalition tenant, promoting `latest` → `stable`, restoring a tenant from JSON export).
-- **Verification**: Full staging deploy, cross-tenant smoke test, export → wipe → restore drill, full CI gate.
+  - **Dual QR codes per ESE location (Journeys 1 & 3)**:
+    - Separate private *"I was here"* visit QR (never rendered on public pages; printed on in-shop signage) from public *"Find more"* discovery QR (opens map centered on the ESE with nearby ESEs shown).
+  - **Geolocation visit verification & endorsement fallback (Journey 5)**:
+    - Confirm scans of the *"I was here"* code against the ESE's coordinates (within configurable radius) → **Confirmed Visit**; off-site or declined-location scans → **Endorsement**.
+    - Anonymous device-token deduplication (**1 confirmed visit per device per ESE per day**).
+    - Anomaly flagging (sudden spikes, high off-site ratio, suspected automated traffic) stored and surfaced for human review.
+  - **Word-of-mouth share-to-visit attribution (Journey 2)**:
+    - Share button emits a link with an anonymous `?ref=<shareToken>` parameter so a subsequent confirmed visit on the same device attributes back to the share (**Discovery → Share → Confirmed Visit**).
+  - **Social referrer tracking & optional `LinkProvider` / Rebrandly adapter (Journey 4)**:
+    - Capture coarse referrer/source metadata on discovery events; optionally wire a Rebrandly adapter behind a clean `LinkProvider` interface for branded links/QR and corroborating click/bot signals (Firestore remains authoritative).
+  - **Read-only `program_team` role & ESE funnel dashboards (Journeys 7 & 8)**:
+    - Add a read-only `program_team` custom claim (or explicit read-only grant) in `src/services/auth/rbac.ts` and `firestore.rules` (via `firestore-rules-author`) so funders/program teams see cross-ESE funnel numbers (discoveries, shares, endorsements, confirmed visits, flagged anomalies) without admin write privileges.
+    - Enhance the ESE Owner portal (`/<tenant>/portal`) to display the same funnel breakdown scoped strictly to the owner's ESE(s) (`ownerUids[]`).
+  - **Optional WhatsApp updates opt-in — *"Get Involved"* (Journey 6)**:
+    - Anonymous opt-in form storing **only** a phone number + consent timestamp under `tenants/{tenantId}/subscriptions/` (strictly admin/system-read only, never public, never tied to browsing/scan history).
+  - **First-class time-boxed Community Events (Journey 9)**:
+    - Add `tenants/{tenantId}/events/{eventId}` (name, venue `lat`/`lng` + radius, `startsAt`/`endsAt`, participating ESE IDs).
+    - Admin UI to create/manage events; scans of a participating ESE's *"I was here"* code inside the event window and radius record as **Confirmed Event Visits**.
+  - **ESE naming pass (UI & docs)**:
+    - Update user-facing copy (`README.md`, flyers, `/about`, `/platform`, admin/portal headers) from *Social Impact Businesses* to *Employment Social Enterprises (ESEs)*.
+- **Verification**: Red→Green TDD unit tests for dual-QR classification, geolocation radius & daily dedupe, anomaly flagging, share attribution, event time-window checks, and `program_team` RBAC; Firestore emulator rules tests for `program_team` and `subscriptions`; Playwright E2E flows for Journeys 1–9 across mobile & desktop.
 
 ---
 
 ## Non-Goals (Explicitly Deferred)
-- Paid placements, subscriptions, or billing infrastructure inside the app.
-- Coupons, discount codes, or POS integrations (pure lightweight landing campaign tracking only; swap `CampaignTracker` later if needed).
-- User reviews, ratings, or consumer accounts (consumers browse anonymously without logging in).
-- Third-party analytics SDKs (Google Analytics, Meta Pixel, etc.).
+- Payments, donations, or handling money (customers never pay through the platform).
+- Automated funding decisions or grant distribution (the platform shows factual evidence; people decide in discussion).
+- Online ordering, e-commerce, coupons, discount codes, or POS integrations (goal is in-person visits).
+- Customer accounts, logins, reviews, or ratings (customers browse anonymously without signing in; only optional phone number for updates opt-in).
+- Job applications or participant case management (this is for customers and funders, not hiring/casework).
+- Running or organizing the in-person events or ESE programs themselves (the platform records events to measure them).
+- Third-party ad/analytics SDKs (Google Analytics, Meta Pixel, etc.).
+
+*(Note: ESE owner draft editing and media uploads are already implemented in PRs #12/#15 even though the external ESE spec deferred self-editing to Year 2; listings still require admin approval before publishing.)*
+
+---
+
+## Open Questions (from ESE Specification)
+1. **Listing upkeep**: Should ESE owners continue submitting edits via admin-approved drafts, or gain direct self-publish rights later?
+2. **Program team & grant pool**: Who specifically constitutes the `program_team` (coordinating org, funders, city agency, coalition), how large is the grant pool, and who controls it?
+3. **Privacy & consent**: What privacy notice and consent text are required for the anonymous device token (daily visit dedupe / share attribution) and the optional WhatsApp phone-number opt-in?
+4. **Share incentives**: Beyond helping an ESE's funding case, is any non-monetary encouragement needed for customers to share links?
+5. **ESE filter categories**: Which categories and attributes should customers filter by (business type, neighborhood, hours, accessibility, populations employed)?
+6. **Budget & backups**: What monthly hosting/service budget applies (determines Firestore backup/PITR retention)?
+7. **Funding dates & numeric targets**: When does Year 1 funding land, when is the Year 2 decision made, and what launch targets (number of ESEs, scans/month) define success?
+
