@@ -54,7 +54,10 @@ Override this policy **only on this project** (leaving the rest of your organiza
 4. Wait ~15 seconds for propagation before re-running Terraform.
 
 ### 1.5 Run Terraform (Local Machine or Google Cloud Shell)
-If running from **Google Cloud Shell** (no local machine required) and `terraform` is not preinstalled, install the static binary into `~/.local/bin` (no `sudo` needed):
+- **In Google Cloud Shell:** Do **not** run `gcloud auth application-default login` — Cloud Shell automatically provides your active GCP credentials to Terraform via its VM metadata server.
+- **On a personal laptop/desktop:** Run `gcloud auth application-default login` once before running Terraform.
+
+If running from **Google Cloud Shell** and `terraform` is not preinstalled, install the static binary into `~/.local/bin` (no `sudo` needed):
 
 ```bash
 mkdir -p ~/.local/bin
