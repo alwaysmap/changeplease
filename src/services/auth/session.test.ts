@@ -97,4 +97,16 @@ describe('Session cookie serialization and verification', () => {
 
     expect(await getSessionFromRequest(req, { fixtureMode: false })).toBeNull();
   });
+
+  it('wires Firebase Web OAuth signInWithPopup on /login and sets a safe default DATA_SOURCE in Dockerfile', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const loginSource = readFileSync(resolve(process.cwd(), 'src/pages/login.astro'), 'utf8');
+    const dockerfile = readFileSync(resolve(process.cwd(), 'Dockerfile'), 'utf8');
+
+    expect(loginSource).toContain('signInWithPopup');
+    expect(loginSource).toContain('GoogleAuthProvider');
+    expect(loginSource).toContain('/api/auth/session');
+    expect(dockerfile).toContain('DATA_SOURCE=fixture');
+  });
 });
