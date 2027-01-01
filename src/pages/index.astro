@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import CollectiveDiagram from '../components/CollectiveDiagram.astro';
-import { buildCampaignUrl, generateQrSvg } from '../lib/qr';
+import { buildCampaignUrl, formatQrCoalitionLabel, generateQrSvg } from '../lib/qr';
 import { getAdminStore } from '../services/admin';
 
 const store = await getAdminStore();
@@ -13,17 +13,19 @@ const sampleFlyerPath =
   showcaseTenant && sampleBusiness
     ? `/${encodeURIComponent(showcaseTenant.slug)}/location/${encodeURIComponent(sampleBusiness.slug)}/flyer`
     : null;
-const sampleQrSvg =
+const sampleCoalitionLabel = showcaseTenant
+  ? formatQrCoalitionLabel(showcaseTenant.displayName)
+  : null;
+const sampleQrUrl =
   showcaseTenant && sampleBusiness
-    ? await generateQrSvg(
-        buildCampaignUrl(
-          Astro.url.origin,
-          showcaseTenant.slug,
-          sampleBusiness.slug,
-          'homepage-preview',
-        ),
+    ? buildCampaignUrl(
+        Astro.url.origin,
+        showcaseTenant.slug,
+        sampleBusiness.slug,
+        'homepage-preview',
       )
     : null;
+const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
 ---
 
 <Base
@@ -92,15 +94,17 @@ const sampleQrSvg =
             />
           </div>
 
-          {sampleBusiness && sampleQrSvg && sampleFlyerPath && (
+          {sampleBusiness && sampleQrSvg && sampleFlyerPath && sampleQrUrl && sampleCoalitionLabel && (
             <aside class="showcase__qr-card" data-sample-qr>
               <span class="badge">Print-Ready QR Flyer</span>
+              <p class="showcase__qr-coalition" data-qr-coalition>{sampleCoalitionLabel}</p>
               <h3>{sampleBusiness.name}</h3>
               <p class="muted">
                 Every business and event gets a scannable poster you can print or save as PDF —
                 tracking visits privately with zero cookies.
               </p>
               <div class="showcase__qr-svg" set:html={sampleQrSvg} />
+              <p class="showcase__qr-url" data-qr-url>{sampleQrUrl}</p>
               <a class="btn-outline" href={sampleFlyerPath}>
                 Open Printable Flyer (PDF) →
               </a>
@@ -506,5 +510,22 @@ const sampleQrSvg =
     width: 100%;
     height: 100%;
     display: block;
+  }
+  .showcase__qr-coalition {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--accent, #2c5e3b);
+  }
+  .showcase__qr-url {
+    margin: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 0.76rem;
+    color: var(--muted);
+    word-break: break-all;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 </style>

@@ -2,11 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCampaignUrl,
   buildEmbedSnippet,
+  formatQrCoalitionLabel,
   generateQrPngDataUrl,
   generateQrSvg,
 } from './qr';
 
 describe('Local QR generator, campaign URLs, and embed snippet builder', () => {
+  it('formats the QR coalition header with default placeholder or custom override', () => {
+    expect(formatQrCoalitionLabel('Denver Social Impact Coalition')).toBe(
+      'Part of the Denver Social Impact Coalition',
+    );
+    expect(
+      formatQrCoalitionLabel('Denver Social Impact Coalition', 'Proud Member · Denver Local'),
+    ).toBe('Proud Member · Denver Local');
+    expect(formatQrCoalitionLabel('   ')).toBe('Part of our community directory');
+  });
+
   it('builds clean campaign landing URLs with optional campaign code', () => {
     expect(
       buildCampaignUrl('https://example.org', 'denver', 'dirt-coffee-bar-littleton', 'farmers-market'),

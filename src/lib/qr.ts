@@ -19,6 +19,21 @@ export function buildCampaignUrl(
   return code ? `${base}?c=${encodeURIComponent(code)}` : base;
 }
 
+/**
+ * Formats the coalition header displayed at the top of every QR code.
+ * Supports an optional custom header override, defaulting to
+ * "Part of the <Coalition Name>".
+ */
+export function formatQrCoalitionLabel(
+  coalitionName: string,
+  customHeader?: string | null,
+): string {
+  const custom = customHeader?.trim();
+  if (custom) return custom;
+  const name = coalitionName.trim();
+  return name ? `Part of the ${name}` : 'Part of our community directory';
+}
+
 export async function generateQrSvg(url: string): Promise<string> {
   return QRCode.toString(url, {
     type: 'svg',
