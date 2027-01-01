@@ -189,5 +189,15 @@ describe('Official user-input security checks', () => {
       expect(enrollApi).toContain('companyFax');
       expect(enrollApi).toContain('429');
     });
+
+    it('resolves public site origin dynamically without legacy pages.dev fallbacks', async () => {
+      const { readFileSync } = await import('node:fs');
+      const { resolve } = await import('node:path');
+      const secSrc = readFileSync(resolve(process.cwd(), 'src/lib/security.ts'), 'utf8');
+      const baseSrc = readFileSync(resolve(process.cwd(), 'src/layouts/Base.astro'), 'utf8');
+      expect(secSrc).toContain('resolvePublicOrigin');
+      expect(baseSrc).not.toContain('pages.dev');
+      expect(baseSrc).toContain('resolvePublicOrigin');
+    });
   });
 });
