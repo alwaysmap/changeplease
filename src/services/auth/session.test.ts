@@ -168,4 +168,54 @@ describe('Session cookie serialization and verification', () => {
     expect(src).toContain('hasFirebaseAdminEnv');
     expect(src).toContain('K_SERVICE');
   });
+
+  it('promotes verified emails listed in SITE_OWNER_EMAILS to super_admin', () => {
+    const env = { SITE_OWNER_EMAILS: '  Dylan@AlwaysMap.com , co-owner@example.org ' };
+
+    expect(
+      sessionUserFromFirebaseClaims(
+        {
+          uid: 'u-dylan',
+          email: 'dylan@alwaysmap.com',
+          email_verified: true,
+          name: 'Dylan',
+          firebase: { sign_in_provider: 'google.com' },
+        },
+        env,
+      ),
+    ).toEqual({
+      uid: 'u-dylan',
+      email: 'dylan@alwaysmap.com',
+      displayName: 'Dylan',
+      provider: 'google',
+      role: 'super_admin',
+      tenantId: null,
+    });
+
+    // Unverified emails must NOT be promoted via SITE_OWNER_EMAILS.
+    expect(
+      sessionUserFromFirebaseClaims(
+        {
+          uid: 'u-unverified',
+          email: 'dylan@alwaysmap.com',
+          email_verified: false,
+          firebase: { sign_in_provider: 'google.com' },
+        },
+        env,
+      )?.role,
+    ).toBe('business_owner');
+
+    // Non-listed emails remain business_owner.
+    expect(
+      sessionUserFromFirebaseClaims(
+        {
+          uid: 'u-other',
+          email: 'other@example.org',
+          email_verified: true,
+          firebase: { sign_in_provider: 'google.com' },
+        },
+        env,
+      )?.role,
+    ).toBe('business_owner');
+  });
 });
