@@ -147,7 +147,8 @@ In **GitHub → Repository → Settings → Secrets and variables → Actions**:
      -var="github_repository=alwaysmap/ese-web" \
      -var="custom_domain=esemaps.org"
    ```
-4. Add `esemaps.org` under **Firebase Console → Authentication → Settings → Authorized domains**.
+4. Add `esemaps.org` as a **trusted / authorized domain** under **Firebase Console → Authentication → Settings → Authorized domains** (already configured for `employment-social-enterprises`).
+5. Wait ~10–15 minutes after DNS propagation for Google Cloud Run to finish provisioning the managed HTTPS certificate for `https://esemaps.org`.
 
 ---
 
