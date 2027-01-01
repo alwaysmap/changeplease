@@ -121,10 +121,18 @@ export function verifyFixtureSessionToken(
   }
 }
 
+export interface FirebaseAdminAuthLike {
+  verifyIdToken(idToken: string): Promise<Record<string, unknown>>;
+  createSessionCookie(idToken: string, opts: { expiresIn: number }): Promise<string>;
+  verifySessionCookie(sessionCookie: string, checkRevoked?: boolean): Promise<Record<string, unknown>>;
+}
+
 export interface GetSessionOptions {
   fixtureMode?: boolean;
   secret?: string;
   verifyFirebaseSessionCookie?: (cookie: string) => Promise<SessionUser | null>;
+  auth?: FirebaseAdminAuthLike;
+  env?: Record<string, string | undefined>;
 }
 
 export interface FirebaseWebConfig {
@@ -194,11 +202,27 @@ export function sessionUserFromFirebaseClaims(
   return parsed.success ? parsed.data : null;
 }
 
+const ID_TOKEN_COOKIE_PREFIX = 'idtoken.';
+
+export function resolveFirebaseAdminProjectId(
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const id = (
+    env.PUBLIC_FIREBASE_PROJECT_ID ||
+    env.FIREBASE_PROJECT_ID ||
+    env.GOOGLE_CLOUD_PROJECT ||
+    env.GCLOUD_PROJECT ||
+    ''
+  ).trim();
+  return id || undefined;
+}
+
 export function hasFirebaseAdminEnv(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return Boolean(
     env.K_SERVICE ||
+      env.PUBLIC_FIREBASE_PROJECT_ID ||
       env.GOOGLE_CLOUD_PROJECT ||
       env.GCLOUD_PROJECT ||
       env.FIREBASE_PROJECT_ID ||
@@ -207,24 +231,46 @@ export function hasFirebaseAdminEnv(
   );
 }
 
-async function getFirebaseAdminAuth() {
+async function getFirebaseAdminAuth(
+  env: Record<string, string | undefined> = process.env,
+): Promise<FirebaseAdminAuthLike> {
   const { getApps, initializeApp } = await import('firebase-admin/app');
   const { getAuth } = await import('firebase-admin/auth');
-  const app = getApps()[0] ?? initializeApp();
-  return getAuth(app);
+  const projectId = resolveFirebaseAdminProjectId(env);
+  const app = getApps()[0] ?? initializeApp(projectId ? { projectId } : undefined);
+  return getAuth(app) as unknown as FirebaseAdminAuthLike;
+}
+
+export interface ExchangeSessionOptions {
+  auth?: FirebaseAdminAuthLike;
+  env?: Record<string, string | undefined>;
 }
 
 export async function exchangeFirebaseIdTokenForSession(
   idToken: string,
+  options: ExchangeSessionOptions = {},
 ): Promise<{ user: SessionUser; sessionCookie: string } | null> {
-  const auth = await getFirebaseAdminAuth();
+  const env = options.env ?? process.env;
+  const auth = options.auth ?? (await getFirebaseAdminAuth(env));
   const decoded = await auth.verifyIdToken(idToken);
-  const user = sessionUserFromFirebaseClaims(decoded as unknown as Record<string, unknown>);
+  const user = sessionUserFromFirebaseClaims(decoded, env);
   if (!user) return null;
-  const sessionCookie = await auth.createSessionCookie(idToken, {
-    expiresIn: SESSION_MAX_AGE_SECONDS * 1000,
-  });
-  return { user, sessionCookie };
+  try {
+    const sessionCookie = await auth.createSessionCookie(idToken, {
+      expiresIn: SESSION_MAX_AGE_SECONDS * 1000,
+    });
+    return { user, sessionCookie };
+  } catch (err) {
+    // Cloud Run runtime service accounts without roles/firebaseauth.admin cannot
+    // mint 5-day Firebase session cookies, but verifyIdToken works purely via
+    // Google's public signing certs with zero IAM permissions. Fall back to the
+    // verified Google-signed ID token until roles/firebaseauth.admin is applied.
+    console.warn(
+      '[auth] createSessionCookie unavailable; falling back to verified ID token cookie:',
+      err instanceof Error ? err.message : String(err),
+    );
+    return { user, sessionCookie: `${ID_TOKEN_COOKIE_PREFIX}${idToken}` };
+  }
 }
 
 export async function getSessionFromRequest(
@@ -235,7 +281,8 @@ export async function getSessionFromRequest(
   const raw = cookies[SESSION_COOKIE_NAME];
   if (!raw) return null;
 
-  const fixtureMode = options.fixtureMode ?? isFixtureAuthMode();
+  const env = options.env ?? process.env;
+  const fixtureMode = options.fixtureMode ?? isFixtureAuthMode(env);
   if (fixtureMode) {
     return verifyFixtureSessionToken(raw, options.secret ?? defaultFixtureSecret());
   }
@@ -244,14 +291,18 @@ export async function getSessionFromRequest(
     return options.verifyFirebaseSessionCookie(raw);
   }
 
-  if (!hasFirebaseAdminEnv()) {
+  if (!options.auth && !hasFirebaseAdminEnv(env)) {
     return null;
   }
 
   try {
-    const auth = await getFirebaseAdminAuth();
+    const auth = options.auth ?? (await getFirebaseAdminAuth(env));
+    if (raw.startsWith(ID_TOKEN_COOKIE_PREFIX)) {
+      const decoded = await auth.verifyIdToken(raw.slice(ID_TOKEN_COOKIE_PREFIX.length));
+      return sessionUserFromFirebaseClaims(decoded, env);
+    }
     const decoded = await auth.verifySessionCookie(raw, true);
-    return sessionUserFromFirebaseClaims(decoded as unknown as Record<string, unknown>);
+    return sessionUserFromFirebaseClaims(decoded, env);
   } catch {
     return null;
   }

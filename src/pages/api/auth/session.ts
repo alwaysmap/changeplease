@@ -111,7 +111,11 @@ export const POST: APIRoute = async ({ request }) => {
       200,
       { 'Set-Cookie': formatSetCookieHeader(exchanged.sessionCookie, cookieOpts) },
     );
-  } catch {
+  } catch (err) {
+    console.error(
+      '[auth] exchangeFirebaseIdTokenForSession failed:',
+      err instanceof Error ? err.message : String(err),
+    );
     return jsonResponse({ error: 'Unable to verify Firebase identity token.' }, 401);
   }
 };
