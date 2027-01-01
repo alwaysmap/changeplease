@@ -1,6 +1,6 @@
 # Site Owner Handoff & Operator Runbook
 
-This 1-page checklist lets you hand off full platform administration to a non-technical Site Owner with almost zero setup, and covers routine day-2 operations.
+This 1-page checklist lets you hand off full platform administration to a non-technical Site Owner with almost zero setup, and covers routine day-2 operations. For the complete step-by-step GCP/Terraform initial bootstrap and ongoing maintenance manual, see [`docs/OPERATIONS.md`](./OPERATIONS.md).
 
 ---
 

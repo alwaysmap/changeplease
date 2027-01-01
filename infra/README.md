@@ -2,6 +2,8 @@
 
 One-command, scale-to-zero Google Cloud setup for running the multi-tenant Social Impact Directories platform at free / near-free cost.
 
+> For the full step-by-step initial GCP setup (including bootstrap APIs, Google Workspace Organization Policy override, Cloud Shell Terraform install, and ongoing maintenance), see [`docs/OPERATIONS.md`](../docs/OPERATIONS.md).
+
 ## Prerequisites
 - `mise install` (pins Terraform 1.x automatically via `mise.toml`)
 - `gcloud auth application-default login`
