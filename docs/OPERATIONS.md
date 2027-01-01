@@ -108,8 +108,11 @@ In **GitHub → Repository → Settings → Secrets and variables → Actions �
    ```
 2. Open the Authentication providers page directly:
    `https://console.firebase.google.com/project/<PROJECT_ID>/authentication/providers`
-3. Click **Get started** → enable **Google** (and **Apple** if desired).
-4. Under **Authentication → Settings → Authorized domains**, add your Cloud Run `*.run.app` hostname and any custom domain.
+3. Click **Get started** → **Google** → toggle **Enable** on:
+   - Set **Public-facing name for project** (e.g. `Employment Social Enterprises` — shown on the Google sign-in prompt).
+   - Select your email in the **Support email for project** dropdown (required before **Save** activates).
+   - Ignore the Android SHA-1 note (not needed for web) and click **Save**.
+4. Click the **Settings** tab at the top of Authentication → **Authorized domains** → **Add domain** → add your Cloud Run `*.run.app` hostname (and any custom domain).
 
 ### 1.8 (Optional) Custom Domain & DNS
 1. In **Cloud Run → `<service_name>` → Integrations / Domain Mappings**, map your custom domain.
