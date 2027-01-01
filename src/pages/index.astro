@@ -6,23 +6,23 @@ import { getAdminStore } from '../services/admin';
 
 const store = await getAdminStore();
 const publicDirectories = await store.listTenants({ onlyPublic: true });
-const showcaseTenant = publicDirectories[0] ?? null;
-const showcaseLocations = showcaseTenant ? await store.listLocations(showcaseTenant.slug) : [];
-const sampleBusiness = showcaseLocations[0] ?? null;
+const exampleTenant = await store.findTenant('example');
+const exampleLocations = exampleTenant ? await store.listLocations(exampleTenant.slug) : [];
+const sampleBusiness = exampleLocations[0] ?? null;
 const sampleFlyerPath =
-  showcaseTenant && sampleBusiness
-    ? `/${encodeURIComponent(showcaseTenant.slug)}/location/${encodeURIComponent(sampleBusiness.slug)}/flyer`
+  exampleTenant && sampleBusiness
+    ? `/${encodeURIComponent(exampleTenant.slug)}/location/${encodeURIComponent(sampleBusiness.slug)}/flyer`
     : null;
-const sampleCoalitionLabel = showcaseTenant
-  ? formatQrCoalitionLabel(showcaseTenant.displayName)
+const sampleCoalitionLabel = exampleTenant
+  ? formatQrCoalitionLabel(exampleTenant.displayName)
   : null;
 const sampleQrUrl =
-  showcaseTenant && sampleBusiness
+  exampleTenant && sampleBusiness
     ? buildCampaignUrl(
         Astro.url.origin,
-        showcaseTenant.slug,
+        exampleTenant.slug,
         sampleBusiness.slug,
-        'homepage-preview',
+        'homepage-example',
       )
     : null;
 const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
@@ -44,73 +44,60 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
         </p>
         <div class="hero__actions">
           <a class="btn-primary" href="/enroll">Request to Enroll</a>
-          <a class="btn-outline" href="/example">Explore Sample Map</a>
+          <a class="btn-outline" href="/example">Explore Example Map</a>
         </div>
       </div>
 
       <figure class="sample-map" aria-labelledby="sample-map-caption">
         <div class="sample-map__bar">
           <div class="sample-map__label">
-            <span class="badge">Live Sample</span>
-            <span class="slug">/example</span>
+            <span class="badge">Live Example</span>
           </div>
-          <a class="sample-map__open" href="/example">Open full map →</a>
+          <a class="sample-map__open" href="/example">Open full example map →</a>
         </div>
         <div class="sample-map__viewport">
           <iframe
             class="sample-map__frame"
             src="/example/embed?compact=1"
-            title="Live sample directory map for Riverbend Community Network (/example)"
+            title="Live example directory map for Riverbend Community Network"
             loading="eager"
           ></iframe>
         </div>
         <figcaption id="sample-map-caption" class="sample-map__caption">
-          <strong>Riverbend Community Network</strong> — a fictional sample directory at
-          <code>/example</code>. Tap any pin to preview a listing.
+          <strong>Riverbend Community Network</strong> — a fictional example directory. Tap any pin
+          to preview a listing.
         </figcaption>
       </figure>
     </div>
 
-    {showcaseTenant && (
+    {exampleTenant && sampleBusiness && sampleQrSvg && sampleFlyerPath && sampleQrUrl && sampleCoalitionLabel && (
       <section class="showcase" aria-labelledby="showcase-heading">
         <div class="showcase__header">
-          <h2 id="showcase-heading">See It in Action</h2>
+          <h2 id="showcase-heading">Example Printable QR Flyer</h2>
           <p class="muted">
-            Explore a live interactive example map and a real print-ready QR flyer from{' '}
-            <strong>{showcaseTenant.displayName}</strong>.
+            Every business and event gets a print-ready QR poster you can hang at the counter or
+            save as a PDF — tracking visits privately with zero cookies.
           </p>
         </div>
-        <div class="showcase__grid">
-          <div class="showcase__map-card">
-            <div class="showcase__card-bar">
-              <span>Live Example Map · <code>/{showcaseTenant.slug}</code></span>
-              <a href={`/${encodeURIComponent(showcaseTenant.slug)}`}>Open full map →</a>
-            </div>
-            <iframe
-              src={`/${encodeURIComponent(showcaseTenant.slug)}/embed?compact=1`}
-              title={`Interactive example map for ${showcaseTenant.displayName}`}
-              class="showcase__embed"
-              loading="lazy"
-            />
+        <aside class="showcase__qr-card showcase__qr-card--wide" data-sample-qr>
+          <div class="showcase__qr-copy">
+            <span class="badge">Example QR Code</span>
+            <p class="showcase__qr-coalition" data-qr-coalition>{sampleCoalitionLabel}</p>
+            <h3>{sampleBusiness.name} <span class="muted">(Example Business)</span></h3>
+            <p class="muted">
+              This is a fictional example from <strong>{exampleTenant.displayName}</strong>. Real
+              QR flyers automatically include your coalition name and direct link so visitors know
+              they can trust the source.
+            </p>
+            <a class="btn-outline" href={sampleFlyerPath}>
+              Open Example Flyer (PDF) →
+            </a>
           </div>
-
-          {sampleBusiness && sampleQrSvg && sampleFlyerPath && sampleQrUrl && sampleCoalitionLabel && (
-            <aside class="showcase__qr-card" data-sample-qr>
-              <span class="badge">Print-Ready QR Flyer</span>
-              <p class="showcase__qr-coalition" data-qr-coalition>{sampleCoalitionLabel}</p>
-              <h3>{sampleBusiness.name}</h3>
-              <p class="muted">
-                Every business and event gets a scannable poster you can print or save as PDF —
-                tracking visits privately with zero cookies.
-              </p>
-              <div class="showcase__qr-svg" set:html={sampleQrSvg} />
-              <p class="showcase__qr-url" data-qr-url>{sampleQrUrl}</p>
-              <a class="btn-outline" href={sampleFlyerPath}>
-                Open Printable Flyer (PDF) →
-              </a>
-            </aside>
-          )}
-        </div>
+          <div class="showcase__qr-preview">
+            <div class="showcase__qr-svg" set:html={sampleQrSvg} />
+            <p class="showcase__qr-url" data-qr-url>{sampleQrUrl}</p>
+          </div>
+        </aside>
       </section>
     )}
 
@@ -120,8 +107,8 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
       <div class="feature-card">
         <h2>Shared or Solo Maps</h2>
         <p>
-          Group multiple member businesses under one clean web address (<code>/your-group</code>),
-          or publish a focused map for your own storefront — ready to drop into your existing site.
+          Group multiple member businesses under one clean web address, or publish a focused map
+          for your own storefront — ready to drop into your existing site.
         </p>
       </div>
       <div class="feature-card">
@@ -162,16 +149,15 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
               <div class="dir-card__meta">
                 <span class="badge">
                   {org.slug === 'example'
-                    ? 'Sample'
+                    ? 'Example'
                     : org.mode === 'coalition'
                       ? 'Coalition'
-                      : 'Organization'}
+                      : 'Business'}
                 </span>
-                <span class="slug">/{org.slug}</span>
               </div>
               <h3>{org.displayName}</h3>
               <p class="muted">
-                {org.aboutText || `Explore mission-driven organizations in /${org.slug}.`}
+                {org.aboutText || `Explore mission-driven organizations in ${org.displayName}.`}
               </p>
               <div class="dir-card__links">
                 <a class="link-primary" href={`/${encodeURIComponent(org.slug)}`}>
@@ -457,41 +443,34 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
       grid-template-columns: 1fr;
     }
   }
-  .showcase__map-card {
-    background: var(--surface, #fff);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-  .showcase__card-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.65rem 1rem;
-    border-bottom: 1px solid var(--border);
-    font-size: 0.88rem;
-    font-weight: 600;
-  }
-  .showcase__embed {
-    width: 100%;
-    height: 360px;
-    border: 0;
-    display: block;
-    background: #f4efe6;
-  }
   .showcase__qr-card {
     background: var(--surface, #fff);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 1.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: center;
+  }
+  @media (min-width: 720px) {
+    .showcase__qr-card--wide {
+      grid-template-columns: minmax(0, 1.4fr) minmax(200px, 240px);
+    }
+  }
+  .showcase__qr-copy {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 0.65rem;
+    min-width: 0;
+  }
+  .showcase__qr-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
   }
   .showcase__qr-card h3 {
     margin: 0;
@@ -504,7 +483,6 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
     background: #fff;
     border: 1px solid var(--border);
     border-radius: 8px;
-    align-self: center;
   }
   .showcase__qr-svg :global(svg) {
     width: 100%;
