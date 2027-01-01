@@ -43,7 +43,22 @@ jobs:
           REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           IMAGE: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.CLOUD_RUN_SERVICE || 'changeplease' }}/app:${{ github.ref_name }}
           IS_PRERELEASE: ${{ contains(github.ref_name, '-') }}
+          PUBLIC_FIREBASE_API_KEY: ${{ vars.PUBLIC_FIREBASE_API_KEY }}
+          PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.PUBLIC_FIREBASE_PROJECT_ID || vars.GCP_PROJECT_ID }}
+          PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          SITE_OWNER_EMAILS: ${{ vars.SITE_OWNER_EMAILS }}
         run: |
+          ENV_ARGS=()
+          ENV_PAIRS=()
+          [ -n "${PUBLIC_FIREBASE_API_KEY:-}" ] && ENV_PAIRS+=("PUBLIC_FIREBASE_API_KEY=${PUBLIC_FIREBASE_API_KEY}")
+          [ -n "${PUBLIC_FIREBASE_PROJECT_ID:-}" ] && ENV_PAIRS+=("PUBLIC_FIREBASE_PROJECT_ID=${PUBLIC_FIREBASE_PROJECT_ID}")
+          [ -n "${PUBLIC_FIREBASE_AUTH_DOMAIN:-}" ] && ENV_PAIRS+=("PUBLIC_FIREBASE_AUTH_DOMAIN=${PUBLIC_FIREBASE_AUTH_DOMAIN}")
+          [ -n "${SITE_OWNER_EMAILS:-}" ] && ENV_PAIRS+=("SITE_OWNER_EMAILS=${SITE_OWNER_EMAILS}")
+          if [ "${#ENV_PAIRS[@]}" -gt 0 ]; then
+            JOINED=$(IFS='|'; echo "${ENV_PAIRS[*]}")
+            ENV_ARGS+=(--update-env-vars "^|^${JOINED}")
+          fi
+
           if [ "$IS_PRERELEASE" = "true" ]; then
             gcloud run deploy "$SERVICE" \
               --image "$IMAGE" \
@@ -51,14 +66,16 @@ jobs:
               --min-instances=0 \
               --cpu-throttling \
               --no-traffic \
-              --tag latest
+              --tag latest \
+              "${ENV_ARGS[@]}"
           else
             gcloud run deploy "$SERVICE" \
               --image "$IMAGE" \
               --region "$REGION" \
               --min-instances=0 \
               --cpu-throttling \
-              --tag stable
+              --tag stable \
+              "${ENV_ARGS[@]}"
             gcloud run services update-traffic "$SERVICE" \
               --region "$REGION" \
               --to-latest

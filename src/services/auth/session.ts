@@ -152,8 +152,19 @@ export function getFirebaseWebConfig(
   return { apiKey, authDomain, projectId };
 }
 
+function parseSiteOwnerEmails(env: Record<string, string | undefined>): Set<string> {
+  const raw = env.SITE_OWNER_EMAILS || '';
+  return new Set(
+    raw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
 export function sessionUserFromFirebaseClaims(
   claims: Record<string, unknown>,
+  env: Record<string, string | undefined> = process.env,
 ): SessionUser | null {
   const uid = typeof claims.uid === 'string' ? claims.uid : '';
   const email = typeof claims.email === 'string' ? claims.email : '';
@@ -164,10 +175,15 @@ export function sessionUserFromFirebaseClaims(
   const provider: 'google' | 'apple' =
     firebaseMeta?.sign_in_provider === 'apple.com' ? 'apple' : 'google';
   const rawRole = claims.role;
+  const siteOwnerEmails = parseSiteOwnerEmails(env);
+  const isAllowlistedOwner =
+    claims.email_verified === true && siteOwnerEmails.has(email.trim().toLowerCase());
   const role: SessionUser['role'] =
-    rawRole === 'super_admin' || rawRole === 'tenant_admin' || rawRole === 'business_owner'
-      ? rawRole
-      : 'business_owner';
+    rawRole === 'super_admin' || isAllowlistedOwner
+      ? 'super_admin'
+      : rawRole === 'tenant_admin' || rawRole === 'business_owner'
+        ? rawRole
+        : 'business_owner';
   const tenantId =
     role === 'super_admin'
       ? null
