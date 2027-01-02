@@ -36,5 +36,19 @@ describe('/example fictional sample directory', () => {
         `${loc.name} (${loc.lat}, ${loc.lng}) should be on dry land, not in ${lake ?? 'water'}`,
       ).toBeNull();
     }
+
+    // Ensure Harbor & Hearth Roasters (first pin) and nearby markers have enough spacing
+    // that compact mobile embed pins do not stack directly on top of each other.
+    for (let i = 0; i < locations.length; i++) {
+      for (let j = i + 1; j < locations.length; j++) {
+        const a = locations[i];
+        const b = locations[j];
+        const distDeg = Math.hypot(a.lat! - b.lat!, a.lng! - b.lng!);
+        expect(
+          distDeg,
+          `${a.name} and ${b.name} are too close (${distDeg.toFixed(4)} deg) and will overlap on mobile`,
+        ).toBeGreaterThanOrEqual(0.012);
+      }
+    }
   });
 });
