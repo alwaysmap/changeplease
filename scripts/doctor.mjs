@@ -23,7 +23,7 @@ console.log('[doctor] Checking the pipeline...\n');
 
 // ---- Env vars ----
 console.log('Env vars:');
-const envVars = ['SHEET_ID', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_PAGES_PROJECT', 'MAPTILER_API_KEY'];
+const envVars = ['SHEET_ID', 'MAPTILER_API_KEY'];
 for (const v of envVars) {
   if (process.env[v]) ok(v, `(${process.env[v].slice(0, 10)}…)`);
   else fail(v, 'missing. Run: set -a; source .env; set +a');
@@ -87,76 +87,6 @@ if (process.env.MAPTILER_API_KEY) {
   }
 } else {
   fail('MapTiler geocode', 'skipped (MAPTILER_API_KEY not set locally — Apps Script has its own copy in Script Properties)');
-}
-
-// ---- Cloudflare API ----
-console.log('\nCloudflare:');
-if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_PAGES_PROJECT) {
-  try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/pages/projects/${process.env.CLOUDFLARE_PAGES_PROJECT}`,
-      { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } }
-    );
-    const json = await res.json();
-    if (!res.ok || json.success === false) {
-      const err = json.errors?.[0]?.message || res.statusText;
-      fail('Cloudflare Pages project', `${res.status}: ${err}`);
-    } else {
-      const latest = json.result.latest_deployment;
-      const status = latest?.latest_stage?.status ?? 'unknown';
-      const when = latest?.created_on ? new Date(latest.created_on).toLocaleString() : 'never';
-      ok('Cloudflare Pages project', `latest deployment: ${status} at ${when}`);
-    }
-  } catch (err) {
-    fail('Cloudflare Pages project', err.message);
-  }
-
-  // Deploy hook existence
-  try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/pages/projects/${process.env.CLOUDFLARE_PAGES_PROJECT}/deploy_hooks`,
-      { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } }
-    );
-    const json = await res.json();
-    if (res.ok && json.success) {
-      const hook = json.result.find((h) => h.name === 'sheet-on-approve') ?? json.result.find((h) => h.name === 'airtable-on-approve');
-      if (hook) {
-        const id = hook.hook_id ?? hook.id;
-        ok('Deploy hook', `"${hook.name}" exists (id: ${id?.slice(0, 8)}…)`);
-      } else fail('Deploy hook', 'no hook found. Run `npm run setup:cloudflare` to create one.');
-    }
-  } catch (err) {
-    fail('Deploy hook check', err.message);
-  }
-
-  // PUBLIC_SITE_URL drift check: must match the project's real Cloudflare
-  // subdomain (or a custom domain). If these disagree, OG/canonical URLs on
-  // shared cafe pages point at a hostname that doesn't exist → blank previews.
-  try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/pages/projects/${process.env.CLOUDFLARE_PAGES_PROJECT}`,
-      { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } }
-    );
-    const json = await res.json();
-    if (res.ok && json.success) {
-      const realDomains = json.result.domains || [];
-      const siteUrl = process.env.PUBLIC_SITE_URL || '';
-      const hostInSiteUrl = siteUrl.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-      if (!hostInSiteUrl) {
-        fail('PUBLIC_SITE_URL drift', 'PUBLIC_SITE_URL is not set locally. Social share previews will use a placeholder hostname.');
-      } else if (realDomains.some((d) => d === hostInSiteUrl || hostInSiteUrl.endsWith('.' + d))) {
-        ok('PUBLIC_SITE_URL', `matches a Cloudflare domain (${hostInSiteUrl})`);
-      } else {
-        fail('PUBLIC_SITE_URL drift',
-          `PUBLIC_SITE_URL has "${hostInSiteUrl}" but Cloudflare serves from [${realDomains.join(', ')}]. ` +
-          `OG + canonical URLs will be wrong. Fix: update PUBLIC_SITE_URL in .env and re-run setup:cloudflare.`);
-      }
-    }
-  } catch (err) {
-    fail('PUBLIC_SITE_URL drift check', err.message);
-  }
-} else {
-  fail('Cloudflare check', 'skipped (CLOUDFLARE_* env vars not fully set)');
 }
 
 // ---- Summary ----
