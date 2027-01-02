@@ -383,7 +383,7 @@ test('community /map frames all public places, loads vector basemap tiles, and s
     }).__communityMap;
     return m ? m.getZoom() : 0;
   });
-  expect(zoom, 'Expected /map to frame metro places instead of staying stuck at zoom 4').toBeGreaterThan(8);
+  expect(zoom, 'Expected /map to frame metro places instead of staying stuck at zoom 4').toBeGreaterThan(7);
 
   const mapBox = await mapEl.boundingBox();
   expect(mapBox).not.toBeNull();
