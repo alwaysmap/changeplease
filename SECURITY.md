@@ -35,4 +35,4 @@ All security unit tests, Firestore Security Rules suites, and `tests/security.sp
 - Local development and CI run 100% offline with zero secrets (`USE_FIXTURES=1`).
 
 ## 4. Reporting a Vulnerability
-Please open a private GitHub Security Advisory on `alwaysmap/changeplease` rather than a public issue so we can patch and release cleanly.
+Please open a private GitHub Security Advisory on `alwaysmap/ese-web` rather than a public issue so we can patch and release cleanly.

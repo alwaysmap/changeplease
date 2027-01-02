@@ -575,7 +575,7 @@ const initialEmbedSnippet = buildEmbedSnippet({
           <section class="admin-panel" aria-labelledby="embed-heading">
             <h2 id="embed-heading">Embed Map on Your Website</h2>
             <p class="admin-sub">
-              Embed either all businesses in this directory or a single business map into any
+              Embed either all businesses in this directory or a single-business map into any
               website.
             </p>
             <div class="crud-grid">
@@ -903,7 +903,7 @@ const initialEmbedSnippet = buildEmbedSnippet({
             <textarea
               name="mission"
               rows="2"
-              placeholder="Describe the social impact mission"
+              placeholder="Describe the social-impact mission"
             ></textarea>
           </label>
           <button type="submit" class="btn-primary">Add business</button>
@@ -1227,7 +1227,7 @@ const initialEmbedSnippet = buildEmbedSnippet({
       ? `${origin}/${tenantId}/${slug}/embed`
       : `${origin}/${tenantId}/embed`;
     const width = sizing === 'fixed' ? '640' : '100%';
-    snippetArea.value = `<iframe src="${src}" title="Social impact map" width="${width}" height="480" style="border:0;border-radius:12px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+    snippetArea.value = `<iframe src="${src}" title="Social-impact map" width="${width}" height="480" style="border:0;border-radius:12px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
   }
 
   scopeSelect?.addEventListener('change', updateEmbedSnippet);

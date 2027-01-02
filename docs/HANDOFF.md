@@ -14,9 +14,9 @@ This 1-page checklist lets you hand off full platform administration to a non-te
 ## 2. Routine Operations
 
 ### Approve a New Organization or Coalition (1 Click)
-1. Organizations submit a request at `/enroll` (choosing whether to opt into public listing on `/platform`).
+1. Organizations submit a request at `/enroll` (choosing whether to opt into public listing on the public home page (`/`)).
 2. Sign in as **Site Owner** → lands automatically on `/site-owner`.
-3. Click **Approve** next to the request. This immediately creates the `/<slug>` directory and grants the requester **Organization Admin** access to `/<slug>/admin`.
+3. Click **Review request** next to the request, then click **Approve & Create Directory**. This immediately creates the `/<slug>` directory and grants the requester **Organization Admin** access to `/<slug>/admin`.
 4. To undo/remove a test or retired directory, click **Delete** in the Active Directories table (or call `DELETE /api/site-owner/tenants`).
 
 ### Ship a New App Version (`latest` vs `stable` Release Channels)
@@ -36,7 +36,7 @@ Any open-source contributor can run and test everything locally with zero cloud 
 ```bash
 mise install
 pnpm install
-pnpm dev:fast        # Auto-seeded with two unrelated tenants (/denver & /portland-arts)
+pnpm dev:fast        # Auto-seeded with example, denver & portland-arts tenants
 pnpm dev:empty       # Completely empty first-run experience (EMPTY_SEED=1)
 pnpm dev:emulators   # Lightweight auth+firestore Firebase Emulators with 5 auto-seeded personas
 pnpm ci:security     # Official user-input security + Firestore rules suite

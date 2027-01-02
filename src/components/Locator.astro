@@ -197,7 +197,7 @@ for (const l of approved) {
                       is positioned absolutely in the card corner. */}
                   <div class="cafe-card__head">
                     <h3>{c.name}</h3>
-                    {c.featured && <span class="visually-hidden">(Featured)</span>}
+                    {c.featured && <span class="visually-hidden"> (Featured)</span>}
                     <span class="cafe-card__dist" data-dist></span>
                   </div>
                   {/* Compact meta line — shown only in the collapsed state. */}
@@ -205,7 +205,8 @@ for (const l of approved) {
                     <span class="cafe-card__city">{c.city}</span>
                     {c.populationsServed.slice(0, 3).map((p) => (
                       <>
-                        <span class="cafe-card__meta-sep">·</span>
+                        {' '}
+                        <span class="cafe-card__meta-sep">·</span>{' '}
                         <span class="cafe-card__tag">{p}</span>
                       </>
                     ))}

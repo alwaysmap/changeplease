@@ -1,5 +1,7 @@
 # Setup Guide
 
+> **Note:** This guide is retained as historical reference for the retired Google Sheets + Cloudflare Pages architecture. For active Cloud Run / Firestore setup and operations, see [`docs/OPERATIONS.md`](./OPERATIONS.md) and [`docs/HANDOFF.md`](./HANDOFF.md).
+
 One-time setup to stand up the site from scratch. Reproducible in ~60 minutes. Once done, see [MAINTENANCE.md](./MAINTENANCE.md) for day-to-day operation.
 
 1. [Prerequisites](#1-prerequisites)

@@ -7,7 +7,7 @@ last_updated: 2026-12-30
 
 ## Target problem
 
-Social impact businesses are small (≤5-location) for-profits and non-profits — coffee shops, restaurants, bookstores — that anchor their work on structured programs like worker training and apprenticeships for people in recovery, reentry, and other underserved communities. They are scattered across the city and not indexed anywhere. A consumer who wants to spend intentionally can find *a* coffee shop on Google, but cannot find or filter for the social-impact ones near them.
+Social impact businesses are small (≤5-location) for-profits and nonprofits — coffee shops, restaurants, bookstores — that anchor their work on structured programs like worker training and apprenticeships for people in recovery, reentry, and other underserved communities. They are scattered across the city and not indexed anywhere. A consumer who wants to spend intentionally can find *a* coffee shop on Google, but cannot find or filter for the social-impact ones near them.
 
 ## Our approach
 
