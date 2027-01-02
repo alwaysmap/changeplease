@@ -14,7 +14,7 @@ test('homepage title and OG meta do not use old cafe framing', async ({ page }) 
   // <title> tag.
   const title = await page.title();
   expect(title).not.toMatch(FRAMING);
-  expect(title).toContain('Social Impact Directories');
+  expect(title).toContain('ESE Maps');
 
   // <meta property="og:title">.
   const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
@@ -30,16 +30,21 @@ test('homepage title and OG meta do not use old cafe framing', async ({ page }) 
   const metaDesc = await page.locator('meta[name="description"]').getAttribute('content');
   expect(metaDesc).not.toBeNull();
   expect(metaDesc!).not.toMatch(FRAMING);
+
+  // Themable SVG favicon.
+  await expect(page.locator('link[rel="icon"][href="/favicon.svg"]')).toHaveCount(1);
 });
 
-test('site header brand and footer tagline do not use old cafe framing', async ({ page }) => {
+test('site header brand, cute themable logo, and footer tagline do not use old cafe framing', async ({ page }) => {
   await page.goto('/');
 
-  // Brand lives in <header class="site"> <h1><a href="/">…</a></h1>.
-  const brand = await page.locator('header.site h1 a').textContent();
+  // Brand lives in <header class="site"> <h1><a href="/">…</a></h1> with an inline SVG logo.
+  const brandLink = page.locator('header.site h1 a');
+  const brand = await brandLink.textContent();
   expect(brand).not.toBeNull();
   expect(brand!).not.toMatch(FRAMING);
-  expect(brand!.trim()).toBe('Social Impact Directories');
+  expect(brand!.trim()).toBe('ESE Maps');
+  await expect(brandLink.locator('svg[data-brand-logo]')).toBeVisible();
 
   // Footer tagline.
   const footer = await page.locator('footer.site p').textContent();
@@ -61,5 +66,5 @@ test('about page mission paragraphs do not use old cafe framing', async ({ page 
   // And the page <title>.
   const title = await page.title();
   expect(title).not.toMatch(FRAMING);
-  expect(title).toContain('Social Impact Directories');
+  expect(title).toContain('ESE Maps');
 });
