@@ -50,6 +50,9 @@ jobs:
     needs: unit-and-rules
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-resolute
       options: --ipc=host
@@ -90,9 +93,13 @@ jobs:
           BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
           READY=0
           if [[ "$BROWSER" == "webkit" ]]; then
-            compgen -G "${BROWSERS_DIR}/webkit-*" > /dev/null && READY=1
+            if compgen -G "${BROWSERS_DIR}/webkit-*" > /dev/null; then
+              READY=1
+            fi
           else
-            compgen -G "${BROWSERS_DIR}/chromium-*" > /dev/null && compgen -G "${BROWSERS_DIR}/chromium_headless_shell-*" > /dev/null && READY=1
+            if compgen -G "${BROWSERS_DIR}/chromium-*" > /dev/null && compgen -G "${BROWSERS_DIR}/chromium_headless_shell-*" > /dev/null; then
+              READY=1
+            fi
           fi
           if [[ "$READY" -eq 1 ]]; then
             echo "Using pre-installed Playwright ${BROWSER} from ${BROWSERS_DIR}"
