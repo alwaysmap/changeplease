@@ -26,6 +26,16 @@ test.describe('Help Center & Collective visual diagram', () => {
 
     // Main content links to /help for deeper details
     await expect(page.locator('main a[href="/help"]').first()).toBeVisible();
+
+    // Hero explains WHY ESE Maps matters (mission, customers, word-of-mouth, funding evidence)
+    // instead of a dry technical feature list.
+    const heroText = ((await page.locator('.hero').textContent()) ?? '').toLowerCase();
+    expect(heroText).toContain('employment social enterprises');
+    expect(heroText).toContain('customers');
+    expect(heroText).toContain('word-of-mouth');
+    expect(heroText).toContain('funders');
+    expect(heroText).not.toContain('1-click full backups');
+    expect(heroText).not.toContain('cookie-free visit tracking');
   });
 
   test('/help explains Collectives vs Individual Businesses, QR flyers, website maps, and data backups in plain English', async ({
