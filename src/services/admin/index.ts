@@ -148,6 +148,18 @@ export async function getAdminStore(): Promise<AdminStore> {
         color: '#0f766e',
         icon: 'hands',
       });
+      await store.upsertType('example', {
+        key: 'thrift-reuse',
+        label: 'Thrift & Reuse',
+        color: '#be185d',
+        icon: 'bag',
+      });
+      await store.upsertType('example', {
+        key: 'arts-culture',
+        label: 'Arts & Print Co-op',
+        color: '#9333ea',
+        icon: 'sparkle',
+      });
 
       await store.upsertLocation('example', {
         id: 'example-loc-1',
@@ -299,6 +311,139 @@ export async function getAdminStore(): Promise<AdminStore> {
         photo: { url: 'https://placehold.co/800x500/0f766e/ffffff?text=Willow+Creek+Ceramics' },
         type: 'maker-studio',
         types: ['maker-studio', 'social-enterprise'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-9',
+        name: 'Bridgewater Thrift & Vintage',
+        address: '2115 Odana Way',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0715,
+        lng: -89.431,
+        website: 'https://example.org/bridgewater-thrift',
+        mission:
+          'Fictional community thrift boutique funding paid retail leadership training and circular-economy textile sorting.',
+        populationsServed: ['Families', 'Job Seekers'],
+        hiringModel: 'Paid retail training & store management track',
+        photo: { url: 'https://placehold.co/800x500/be185d/ffffff?text=Bridgewater+Thrift' },
+        type: 'thrift-reuse',
+        types: ['thrift-reuse', 'social-enterprise'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-10',
+        name: 'Lantern Light Print & Zine Co-op',
+        address: '1640 Winnebago Dr',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0891,
+        lng: -89.3612,
+        website: 'https://example.org/lantern-light',
+        mission:
+          'Fictional screen-printing and community publishing collective offering paid studio fellowships for emerging local artists.',
+        populationsServed: ['Youth', 'Neighbors'],
+        hiringModel: 'Worker-owned cooperative with paid youth fellowships',
+        photo: { url: 'https://placehold.co/800x500/9333ea/ffffff?text=Lantern+Light+Print' },
+        type: 'arts-culture',
+        types: ['arts-culture', 'maker-studio'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-11',
+        name: 'Oakhaven Espresso & Tea House',
+        address: '618 John Nolen Blvd',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0612,
+        lng: -89.3734,
+        website: 'https://example.org/oakhaven-espresso',
+        mission:
+          'Fictional lakeside cafe and tea bar pairing paid barista apprenticeships with workplace language coaching for newcomers.',
+        populationsServed: ['Refugees & Newcomers'],
+        hiringModel: 'Paid hospitality & English-at-work fellowship',
+        photo: { url: 'https://placehold.co/800x500/5d4037/ffffff?text=Oakhaven+Espresso' },
+        type: 'coffee-shop',
+        types: ['coffee-shop', 'bakery'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-12',
+        name: 'Solstice Hearth Pizzeria',
+        address: '2810 Sherman Ave',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0975,
+        lng: -89.3838,
+        website: 'https://example.org/solstice-hearth',
+        mission:
+          'Fictional wood-fired neighborhood pizzeria offering fair-chance kitchen careers, mentorship, and culinary credentials.',
+        populationsServed: ['Reentry', 'Youth'],
+        hiringModel: 'Fair-chance kitchen careers & culinary mentorship',
+        photo: { url: 'https://placehold.co/800x500/c2410c/ffffff?text=Solstice+Hearth+Pizza' },
+        type: 'community-kitchen',
+        types: ['community-kitchen'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-13',
+        name: 'Prairie Seed Market & Refillery',
+        address: '1510 Nakoma Rd',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0528,
+        lng: -89.4245,
+        website: 'https://example.org/prairie-seed',
+        mission:
+          'Fictional zero-waste neighborhood pantry and refill shop creating living-wage cooperative grocery jobs.',
+        populationsServed: ['Neighbors', 'Job Seekers'],
+        hiringModel: 'Living-wage cooperative employment',
+        photo: { url: 'https://placehold.co/800x500/15803d/ffffff?text=Prairie+Seed+Market' },
+        type: 'green-coop',
+        types: ['green-coop', 'social-enterprise'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-14',
+        name: 'Second Chapter Books & Vinyl',
+        address: '742 University Way',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0832,
+        lng: -89.4125,
+        website: 'https://example.org/second-chapter',
+        mission:
+          'Fictional used bookshop and listening room providing inclusive employment and supportive scheduling for adults with disabilities.',
+        populationsServed: ['Disability Employment', 'Youth'],
+        hiringModel: 'Inclusive part-time & full-time retail roles',
+        photo: { url: 'https://placehold.co/800x500/2563eb/ffffff?text=Second+Chapter+Books' },
+        type: 'youth-hub',
+        types: ['youth-hub', 'thrift-reuse'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-15',
+        name: 'Copper Kettle Soup & Sourdough',
+        address: '1405 Lakeside Pl',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0688,
+        lng: -89.354,
+        website: 'https://example.org/copper-kettle',
+        mission:
+          'Fictional neighborhood bakery and soup counter running a paid 12-week culinary and bread-baking placement program for veterans.',
+        populationsServed: ['Veterans', 'Recovery'],
+        hiringModel: 'Paid 12-week bakery & kitchen placement program',
+        photo: { url: 'https://placehold.co/800x500/b45309/ffffff?text=Copper+Kettle+Sourdough' },
+        type: 'bakery',
+        types: ['bakery', 'community-kitchen'],
         status: 'Approved',
       });
 
