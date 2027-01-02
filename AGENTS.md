@@ -29,3 +29,10 @@ Every feature (`feat:`) or bugfix (`fix:`) touching `src/` MUST follow two commi
 - Schema changes must be **additive-only** with `schemaVersion` + read-time upcasting in `src/services/migrations/upcast.ts`. Never delete deprecated fields on read/write.
 - Keep campaign tracking isolated behind `CampaignTracker` (`src/services/tracking/`). No coupons and no third-party analytics SDKs.
 - Never commit secrets. Production secrets live in Google Cloud Secret Manager (provisioned via `infra/`) and human credentials in 1Password (`.env.op.example`).
+
+## 5. Plain, Human-Sounding Copy (No LLM Filler)
+- Write user-facing copy in plain, direct, everyday English — the way a local shop owner or neighborhood organizer actually talks.
+- **Cut self-congratulatory adjectives and moralizing filler:** Never call numbers, metrics, or features *"honest"* (e.g., no *"simple, honest numbers"*), *"authentic"*, *"genuine"*, or *"meaningful"*. State what the thing actually does or counts instead (e.g., *"a clear count of how many customers visited in person"*).
+- **Ban LLM clichés and corporate buzzwords:** Do not use phrases like *"choice that compounds"*, *"surface convenience metrics"*, *"meaningful work behind the counter"*, *"delve"*, *"tapestry"*, *"testament"*, *"seamless"*, *"frictionless"*, *"game-changing"*, *"transformative"*, *"supercharge"*, *"synergy"*, *"holistic"*, *"bespoke"*, or *"more than just X — it's Y"*.
+- **Prefer concrete nouns and verbs over abstract framing:** Say *"hours, Wi-Fi, and star ratings"* instead of *"convenience metrics"*; keep em dashes sparse rather than putting one in every sentence.
+- Enforced mechanically in `src/lib/prose-typography.test.ts`.
