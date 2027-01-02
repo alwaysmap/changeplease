@@ -326,3 +326,173 @@ test('embedded map renders geospatial basemap tiles and matches main map visuals
   expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
 });
 
+test('community /map frames all public places, loads vector basemap tiles, and styles teardrop pins', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/map');
+
+  const mapEl = page.locator('#community-map');
+  await expect(mapEl).toBeVisible();
+  const touchAction = await mapEl.evaluate((el) => getComputedStyle(el).touchAction);
+  expect(touchAction).toBe('none');
+
+  const pins = page.locator('#community-map .cafe-pin');
+  const pinCount = await pins.count();
+  expect(pinCount, 'Expected at least 2 public places on /map').toBeGreaterThanOrEqual(2);
+
+  const firstPin = pins.first();
+  await expect(firstPin).toBeVisible({ timeout: 10_000 });
+  const firstPinBox = await firstPin.boundingBox();
+  expect(firstPinBox, 'Expected .cafe-pin to have a bounding box').not.toBeNull();
+  expect(Math.round(firstPinBox!.width), 'Expected teardrop pin width of 48px').toBe(48);
+  expect(Math.round(firstPinBox!.height), 'Expected teardrop pin height of 60px').toBe(60);
+
+  const pinStyles = await firstPin.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      backgroundColor: style.backgroundColor,
+      borderTopWidth: style.borderTopWidth,
+    };
+  });
+  expect(pinStyles.backgroundColor, 'Pin button should have transparent background').toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  expect(pinStyles.borderTopWidth, 'Pin button should have no native border').toBe('0px');
+
+  await page.waitForFunction(
+    () => {
+      const m = (window as unknown as {
+        __communityMap?: { isStyleLoaded(): boolean; loaded(): boolean };
+      }).__communityMap;
+      return Boolean(m && m.isStyleLoaded() && m.loaded());
+    },
+    null,
+    { timeout: 8_000 },
+  );
+
+  const zoom = await page.evaluate(() => {
+    const m = (window as unknown as {
+      __communityMap?: { getZoom(): number };
+    }).__communityMap;
+    return m ? m.getZoom() : 0;
+  });
+  expect(zoom, 'Expected /map to frame metro places instead of staying stuck at zoom 4').toBeGreaterThan(8);
+
+  const mapBox = await mapEl.boundingBox();
+  expect(mapBox).not.toBeNull();
+  const centers: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < pinCount; i++) {
+    const box = await pins.nth(i).boundingBox();
+    expect(box, `Expected pin ${i} to have a bounding box`).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(mapBox!.x - 2);
+    expect(box!.y).toBeGreaterThanOrEqual(mapBox!.y - 2);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(mapBox!.x + mapBox!.width + 2);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(mapBox!.y + mapBox!.height + 2);
+    centers.push({ x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 });
+  }
+  let maxDist = 0;
+  for (let i = 0; i < centers.length; i++) {
+    for (let j = i + 1; j < centers.length; j++) {
+      maxDist = Math.max(maxDist, Math.hypot(centers[i].x - centers[j].x, centers[i].y - centers[j].y));
+    }
+  }
+  expect(maxDist, 'Expected pins to be spatially separated instead of stacked at one point').toBeGreaterThan(30);
+
+  const visibleNoisyLayers = await page.evaluate(() => {
+    const m = (window as unknown as {
+      __communityMap?: {
+        getStyle(): { layers?: Array<{ id: string }> } | undefined;
+        getLayoutProperty(id: string, name: string): unknown;
+      };
+    }).__communityMap;
+    if (!m) return ['__communityMap missing'];
+    const noisy = [/poi/i, /exit|junction/i, /housenumber/i, /transit|aerialway/i, /^road_oneway/i];
+    return (m.getStyle()?.layers ?? [])
+      .filter((l) => noisy.some((re) => re.test(l.id)))
+      .filter((l) => m.getLayoutProperty(l.id, 'visibility') !== 'none')
+      .map((l) => l.id);
+  });
+  expect(visibleNoisyLayers, 'Noisy basemap layers should be hidden on /map').toEqual([]);
+
+  const canvasLocator = page.locator('#community-map canvas.maplibregl-canvas');
+  await expect(canvasLocator).toBeVisible({ timeout: 10_000 });
+  await expect
+    .poll(
+      async () => {
+        const pngBuffer = await canvasLocator.screenshot({
+          style: [
+            '.maplibregl-marker,',
+            '.maplibregl-control-container,',
+            '.maplibregl-popup {',
+            '  visibility: hidden !important;',
+            '}',
+          ].join('\n'),
+        });
+        const dataUrl = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+        return page.evaluate(async (src: string) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          const inset = Math.min(8, Math.floor(Math.min(img.naturalWidth, img.naturalHeight) / 10));
+          const sw = img.naturalWidth - inset * 2;
+          const sh = img.naturalHeight - inset * 2;
+          const w = Math.min(sw, 240);
+          const h = Math.min(sh, 240);
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d');
+          if (!ctx) return 0;
+          ctx.drawImage(img, inset, inset, sw, sh, 0, 0, w, h);
+          const { data } = ctx.getImageData(0, 0, w, h);
+          const colors = new Set<number>();
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i] >> 3;
+            const g = data[i + 1] >> 3;
+            const b = data[i + 2] >> 3;
+            colors.add((r << 10) | (g << 5) | b);
+          }
+          return colors.size;
+        }, dataUrl);
+      },
+      {
+        message: 'Community /map basemap canvas looks blank / single-color — vector tiles failed to render',
+        timeout: 8_000,
+      },
+    )
+    .toBeGreaterThanOrEqual(4);
+
+  const topPin = pins.last();
+  await topPin.click();
+  await expect(topPin).toHaveClass(/cafe-pin--active/);
+  const popup = page.locator('.maplibregl-popup .popup');
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('.popup__coalition')).toBeVisible();
+  await expect(popup.locator('.popup__name')).toBeVisible();
+  await expect(popup.locator('.popup__addr')).toBeVisible();
+  await expect(popup.locator('.popup__close')).toBeVisible();
+
+  await popup.locator('.popup__close').click();
+  await expect(page.locator('.maplibregl-popup')).toHaveCount(0);
+  await expect(topPin).not.toHaveClass(/cafe-pin--active/);
+
+  const searchInput = page.locator('#community-search-input');
+  await searchInput.fill('zzzz-no-match-anywhere');
+  await expect(page.locator('#community-visible-count')).toHaveText('0');
+  await expect(page.locator('#community-list .community-card').first()).toBeHidden();
+  await expect(pins.first()).toBeHidden();
+
+  await searchInput.fill('');
+  await expect(page.locator('#community-list .community-card').first()).toBeVisible();
+  await expect(pins.first()).toBeVisible();
+
+  expect(pageErrors, `Unexpected page errors: ${pageErrors.join('; ')}`).toEqual([]);
+  expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
+});
