@@ -287,7 +287,6 @@ const defaultZoom = initialZoom ?? (singleMode ? 14 : 11);
           btn.type = 'button';
           btn.className = 'cafe-pin embed-pin';
           btn.dataset.slug = item.slug;
-          if (item.featured) btn.style.zIndex = '2';
           btn.setAttribute('aria-label', `${item.typeLabel}: show details for ${item.name}`);
           btn.innerHTML = buildPinSvg({ color: item.typeColor, svgPath: item.typeSvgPath });
 

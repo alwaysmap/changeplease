@@ -68,8 +68,8 @@ test.describe('Landing page mobile layout & live /example sample map', () => {
 
     // Sample map iframe renders real interactive pins from /example
     const frame = page.frameLocator('iframe[src^="/example/embed"]');
-    await expect(frame.locator('.embed-pin').first()).toBeVisible({ timeout: 10_000 });
-    await frame.locator('.embed-pin').first().click();
+    await expect(frame.locator('.embed-pin').last()).toBeVisible({ timeout: 10_000 });
+    await frame.locator('.embed-pin').last().click();
     await expect(frame.locator('#embed-card')).toBeVisible();
     await expect(frame.locator('#embed-card-link')).toHaveAttribute('href', /^\/example\/location\//);
 
