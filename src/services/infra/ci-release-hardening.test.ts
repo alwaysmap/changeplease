@@ -82,4 +82,25 @@ describe('CI & release Playwright/Cloud Run hardening', () => {
     expect(appsScript).not.toContain('CLOUDFLARE_DEPLOY_HOOK_URL');
     expect(appsScript).not.toContain('api.cloudflare.com');
   });
+
+  it('parallelizes lint & unit jobs, shards slow E2E matrices, and caches Docker build layers in release.yml', () => {
+    const ci = readRepoFile('.github/workflows/ci.yml');
+    const release = readRepoFile('.github/workflows/release.yml');
+
+    // Lint and Unit/Rules run in parallel; a11y and e2e gate on both
+    expect(ci).not.toMatch(/unit-and-rules:[\s\S]*?needs:\s*tdd-and-lint/);
+    expect(ci).toMatch(/a11y:[\s\S]*?needs:\s*\[tdd-and-lint,\s*unit-and-rules\]/);
+    expect(ci).toMatch(/e2e:[\s\S]*?needs:\s*\[tdd-and-lint,\s*unit-and-rules\]/);
+
+    // WebKit (mobile & desktop) and chromium-mobile are sharded 1/2 and 2/2
+    expect(ci).toContain('shard: 1/2');
+    expect(ci).toContain('shard: 2/2');
+    expect(ci).toContain('--shard=${{ matrix.shard }}');
+
+    // Release Docker build uses Buildx with GitHub Actions layer cache
+    expect(release).toContain('docker/setup-buildx-action@v3');
+    expect(release).toContain('docker/build-push-action@v6');
+    expect(release).toContain('cache-from: type=gha');
+    expect(release).toContain('cache-to: type=gha,mode=max');
+  });
 });
