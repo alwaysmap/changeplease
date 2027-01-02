@@ -169,4 +169,28 @@ describe('prose typography, spacing, and copy consistency', () => {
     expect(suggest).toContain('docs/OPERATIONS.md');
     expect(suggest).not.toContain('<code>SETUP.md</code>');
   });
+
+  it('bans LLM filler phrasing in user-facing templates and requires human-writing guardrail in AGENTS.md', () => {
+    const agentsMd = readRepoFile('AGENTS.md');
+    expect(agentsMd).toContain('## 5. Plain, Human-Sounding Copy (No LLM Filler)');
+    expect(agentsMd).toContain('simple, honest numbers');
+
+    const astroFiles = collectAstroFiles(join(REPO_ROOT, 'src'));
+    const llmFillerRe =
+      /\b(honest(?:ly|y)?|convenience metrics|meaningful work|choice that compounds|delve|tapestry|testament|underscore[sd]?|seamless(?:ly)?|frictionless|game-chang\w*|transformative|supercharg\w*|synerg\w*|holistic|bespoke)\b/gi;
+    const violations: string[] = [];
+
+    for (const filePath of astroFiles) {
+      const rel = relative(REPO_ROOT, filePath);
+      const masked = maskNonTemplateSections(readFileSync(filePath, 'utf8'));
+      llmFillerRe.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = llmFillerRe.exec(masked)) !== null) {
+        const line = masked.slice(0, match.index).split('\n').length;
+        violations.push(`${rel}:${line} -> "${match[0]}"`);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });
