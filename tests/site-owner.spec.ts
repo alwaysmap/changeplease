@@ -106,6 +106,7 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     await expect(page).toHaveURL(/\/portland-arts\/login/);
     await page.getByRole('button', { name: /business owner/i }).click();
     await expect(page).toHaveURL(/\/portland-arts\/portal$/);
+    await expect(page.locator('[data-tabs][data-tabs-ready="1"]')).toBeVisible();
 
     await page.getByRole('tab', { name: /organizations/i }).click();
     const joinForm = page.locator('#join-orgs-form');
