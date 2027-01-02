@@ -91,9 +91,9 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
       >
         <span class="type-pill__dot" aria-hidden="true"></span>
         <span class="type-pill__label">{typeStyle.label}</span>
-      </span>
-      <span class="meta__sep" aria-hidden="true">·</span>
-      {location.city}, {location.state}
+      </span>{' '}
+      <span class="meta__sep" aria-hidden="true">·</span>{' '}
+      <span>{location.city}, {location.state}</span>
     </div>
 
     {location.status === 'Approved' && (
@@ -165,8 +165,11 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
     {location.populationsServed.length > 0 && (
       <p>
         <strong>Populations served:</strong>{' '}
-        {location.populationsServed.map((p) => (
-          <span class="pill">{p}</span>
+        {location.populationsServed.map((p, idx) => (
+          <>
+            {idx > 0 && <span class="visually-hidden">, </span>}
+            <span class="pill">{p}</span>
+          </>
         ))}
       </p>
     )}

@@ -158,8 +158,8 @@ export function buildEmbedSnippet(options: EmbedSnippetOptions): string {
   const widthAttr = options.sizing === 'responsive' ? '100%' : String(options.widthPx ?? 640);
   const heightAttr = String(options.heightPx ?? 480);
   const title = options.businessSlug
-    ? `Social impact business map — ${options.businessSlug}`
-    : `Social impact directory map — ${options.tenantId}`;
+    ? `Social-impact business map — ${options.businessSlug}`
+    : `Social-impact directory map — ${options.tenantId}`;
 
   return `<iframe src="${escapeHtml(src)}" title="${escapeHtml(title)}" width="${escapeHtml(widthAttr)}" height="${escapeHtml(heightAttr)}" style="border:0;border-radius:12px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
 }

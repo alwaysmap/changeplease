@@ -32,6 +32,6 @@ This enables all required APIs and creates:
 - **Automatic revision pruning**: Every deploy in `.github/workflows/release.yml` routes 100% of default traffic `--to-latest` (for stable releases) and automatically deletes old unreferenced Cloud Run revisions (`gcloud run revisions delete`).
 - **Quick billing audit** — verify zero revisions have warm instances or stray traffic splits:
   ```bash
-  gcloud run revisions list --service changeplease --region us-central1 \
+  gcloud run revisions list --service ese-web --region us-central1 \
     --format="table(metadata.name,status.conditions[0].status,spec.containerConcurrency,metadata.annotations.'autoscaling.knative.dev/minScale')"
   ```

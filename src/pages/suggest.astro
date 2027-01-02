@@ -7,18 +7,18 @@ const FORM_EMBED_URL = import.meta.env.PUBLIC_FORM_URL || 'about:blank';
 ---
 <Base
   title="Suggest a location — ESE Maps"
-  description="Know a social impact business? Tell us and we'll add it to the map."
+  description="Know a social-impact business? Tell us and we'll add it to the map."
 >
   <h1>Suggest a location</h1>
   <p>
-    Know a social impact business with a training, recovery, reentry, or other
+    Know a social-impact business with a training, recovery, reentry, or other
     social-impact mission? Fill in the form below — we'll review it and add it to the map.
   </p>
 
   {FORM_EMBED_URL === 'about:blank' ? (
     <div style="padding:2rem;background:#fff4e5;border:1px solid #f0c48a;border-radius:8px;">
-      <strong>Form not configured yet.</strong> Set <code>PUBLIC_FORM_URL</code>
-      in your environment to your Google Form embed URL. See <code>SETUP.md</code>.
+      <strong>Form not configured yet.</strong> Set <code>PUBLIC_FORM_URL</code>{' '}
+      in your environment to your Google Form embed URL. See <code>docs/OPERATIONS.md</code>.
     </div>
   ) : (
     <iframe

@@ -1,5 +1,7 @@
 # Maintenance Guide
 
+> **Note:** This guide is retained as historical reference for the retired Google Sheets + Cloudflare Pages architecture. For active Cloud Run / Firestore operations and maintenance, see [`docs/OPERATIONS.md`](./OPERATIONS.md) and [`docs/HANDOFF.md`](./HANDOFF.md).
+
 Day-to-day operation of the live site. For one-time setup, see [SETUP.md](./SETUP.md).
 
 1. [Admin day-to-day](#1-admin-day-to-day)
