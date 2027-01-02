@@ -79,7 +79,24 @@ test.describe('Help Center & Collective visual diagram', () => {
       'Part of the Riverbend Community Network',
     );
     await expect(sampleQr.locator('[data-qr-url]')).toHaveCount(0);
-    await expect(sampleQr.locator('a[href^="/example/location/"][href*="/flyer"]')).toBeVisible();
+    await expect(sampleQr).toContainText(/in-store/i);
+    const flyerHref = await sampleQr
+      .locator('a[href^="/example/location/"][href*="/flyer"]')
+      .getAttribute('href');
+    expect(flyerHref).toBeTruthy();
+
+    // Sample Impact Dashboard preview shows example QR visit & share metrics (clearly marked Example Data)
+    const sampleDash = page.locator('[data-sample-dashboard]');
+    await expect(sampleDash).toBeVisible();
+    await expect(sampleDash).toContainText(/example data/i);
+    await expect(sampleDash).toContainText(/in-store qr visits/i);
+    await expect(sampleDash).toContainText(/harbor & hearth roasters/i);
+
+    // Printable counter QR flyer specifically frames the in-shop QR sign as counting real human in-store visits
+    await page.goto(flyerHref!);
+    await expect(page.locator('[data-qr-business-card]')).toContainText(/in-store visit/i);
+    await expect(page.locator('[data-qr-business-card]')).toContainText(/i was here/i);
+    await page.goto('/');
 
     // No confusing raw coalition slugs (/denver, /example, /your-group) rendered on the landing page
     await expect(page.locator('.slug')).toHaveCount(0);
