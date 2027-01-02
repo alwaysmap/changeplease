@@ -44,6 +44,7 @@ test.describe('Help Center & Collective visual diagram', () => {
     expect(await page.locator('[data-how-it-works] [data-step]').count()).toBe(3);
 
     const mainText = ((await page.locator('main').textContent()) ?? '').toLowerCase();
+    expect(mainText).toContain('easy maps');
     expect(mainText).not.toContain('trustworthy proof connecting');
     expect(mainText).not.toContain('measurable momentum');
     expect(mainText).not.toContain('bot-filtered and deduplicated');
