@@ -75,7 +75,7 @@ test.describe('Help Center & Collective visual diagram', () => {
     await page.goto('/example');
     await expect(page.locator('#map')).toHaveAttribute('data-disable-geolocation', '1');
     const cardCount = await page.locator('.cafe-card').count();
-    expect(cardCount).toBeGreaterThanOrEqual(8);
+    expect(cardCount).toBeGreaterThanOrEqual(15);
 
     // Sign in from top-level /login as Site Owner -> lands directly on /site-owner
     await page.goto('/login');
