@@ -82,9 +82,13 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await expect(page.getByRole('heading', { name: bizName })).toBeVisible();
     const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
     expect(ogTitle).toContain(bizName);
+    const ogImage = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(ogImage).toMatch(/^https?:\/\/.+\/png(\?|$)/);
     await expect(page.locator('[data-share-panel]')).toBeVisible();
     await expect(page.locator('[data-share-panel] [data-native-share]')).toBeVisible();
-    await expect(page.locator('[data-share-panel] a[href*="linkedin.com"]')).toBeVisible();
+    await expect(
+      page.locator('[data-share-panel] a[href^="https://www.linkedin.com/feed/?shareActive=true&text="]'),
+    ).toBeVisible();
     await expect(page.locator('[data-share-panel] a[href*="facebook.com"]')).toBeVisible();
 
     // 8. Hop back to Admin -> QR & Embed tab -> verify rolled-up scan count incremented -> delete campaign (undo)
