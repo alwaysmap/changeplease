@@ -4,7 +4,6 @@
 // Required script properties (Project Settings → Script Properties):
 //   MAPTILER_API_KEY            → your MapTiler geocoding key (the SERVER key,
 //                                  the one without origin restrictions)
-//   CLOUDFLARE_DEPLOY_HOOK_URL  → printed by `npm run setup:cloudflare`
 //
 // Required triggers (Triggers → Add Trigger, twice):
 //   1. Function: handleEdit          | Event source: From spreadsheet | Event type: On edit
@@ -13,9 +12,6 @@
 // Behavior:
 //   - When a row's Status is Approved and Lat/Lng are missing, geocode via
 //     MapTiler and write lat/lng + Geocoded Address back into the row.
-//   - Any change to an Approved row (edit or form submit) triggers a
-//     Cloudflare deploy hook to rebuild the public site.
-//   - Edits to non-Approved rows (Pending, Hidden) don't trigger deploys.
 //   - "Last Modified" is bumped on every handled change, for debugging.
 
 const SHEET_NAME = "Locations";
@@ -32,16 +28,6 @@ const COLUMN_NAMES = {
   status: "Status",
   lastModified: "Last Modified",
 };
-
-// Columns where an edit would NOT change what the public site renders.
-// Edits to these skip the deploy-hook fire — no point burning a Cloudflare
-// build when the user-facing site wouldn't change.
-//   - Geocoded Address: internal debug output from the script itself
-//   - Last Modified: stamped by the script itself
-//   - Notes: admin-only scratch space, never rendered
-// Everything else (Name, Mission, Address, Photo URL, Status, etc.) DOES
-// render on the site, so editing it correctly triggers a build.
-const NON_PUBLIC_COLUMNS = ["Geocoded Address", "Last Modified", "Notes"];
 
 function handleEdit(e) {
   try {
@@ -129,22 +115,8 @@ function handleRowChange(sheet, row, editedCol) {
     sheet.getRange(row, cols[COLUMN_NAMES.lastModified]).setValue(new Date());
   }
 
-  // "Approved" and "Soon" are both live on the site — geocode and deploy.
-  // "Pending" and "Hidden" are inert (Hidden still shows on the site via its
-  // URL but doesn't need geocoding on write; re-deploy is fine to cover
-  // edits but not strictly required).
+  // "Approved" and "Soon" are both live on the site — geocode if lat/lng are blank.
   if (status !== "Approved" && status !== "Soon") return;
-
-  // Skip deploy when the edited column doesn't affect the public site.
-  // (Geocoding still runs above if it needed to — we're only guarding the
-  // triggerDeploy call at the bottom of this function, not the geocode path.)
-  if (editedCol) {
-    const editedHeaderName = sheet.getRange(1, editedCol).getValue();
-    if (NON_PUBLIC_COLUMNS.indexOf(String(editedHeaderName).trim()) !== -1) {
-      console.log("Edit was on non-public column (" + editedHeaderName + "); skipping deploy.");
-      return;
-    }
-  }
 
   // Geocode if lat/lng are blank
   const currentLat = rowValues[cols[COLUMN_NAMES.lat] - 1];
@@ -176,8 +148,6 @@ function handleRowChange(sheet, row, editedCol) {
     sheet.getRange(row, cols[COLUMN_NAMES.geocoded]).setValue(geo.formatted);
     console.log("Row " + row + " geocoded: " + geo.formatted);
   }
-
-  triggerDeploy();
 }
 
 function getColumnMap(sheet) {
@@ -241,32 +211,6 @@ function geocode(address) {
   return { lat: center[1], lng: center[0], formatted: formatted };
 }
 
-// Manual test helper. Run from the Apps Script editor (dropdown → select
-// verifyDeployHook → click Run) after rotating the Cloudflare hook URL to
-// confirm the new value works before relying on real edits to discover it.
-// Logs the hook ID + response code; no side effects beyond one POST (which
-// does fire a real Cloudflare build, but that's harmless).
-function verifyDeployHook() {
-  const rawUrl = PropertiesService.getScriptProperties().getProperty("CLOUDFLARE_DEPLOY_HOOK_URL");
-  if (!rawUrl) {
-    console.error("FAIL: CLOUDFLARE_DEPLOY_HOOK_URL not set in Script Properties.");
-    return;
-  }
-  const url = rawUrl.trim();
-  if (!/^https:\/\/api\.cloudflare\.com\/client\/v4\/pages\/webhooks\/deploy_hooks\/[a-f0-9-]+$/.test(url)) {
-    console.error("FAIL: URL doesn't match expected Cloudflare webhook format.\nGot: " + url +
-      "\nExpected shape: https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/<uuid>");
-    return;
-  }
-  const res = UrlFetchApp.fetch(url, { method: "post", muteHttpExceptions: true });
-  const code = res.getResponseCode();
-  if (code < 300) {
-    console.log("PASS: deploy hook responded " + code + ". URL is valid.");
-  } else {
-    console.error("FAIL: deploy hook responded " + code + ": " + res.getContentText());
-  }
-}
-
 // Optional daily health check. Set up as a time-based trigger (Triggers →
 // Add Trigger → function: dailyHealthCheck → time-driven → day timer →
 // 9am-10am) and Apps Script will email you if anything's off. Failures stay
@@ -305,14 +249,6 @@ function dailyHealthCheck() {
     }
   }
 
-  // Cloudflare deploy hook — shape check only (can't verify without actually firing)
-  const hookUrl = PropertiesService.getScriptProperties().getProperty("CLOUDFLARE_DEPLOY_HOOK_URL");
-  if (!hookUrl) {
-    problems.push("CLOUDFLARE_DEPLOY_HOOK_URL script property missing.");
-  } else if (!/^https:\/\/api\.cloudflare\.com\/client\/v4\/pages\/webhooks\/deploy_hooks\/[a-f0-9-]+\s*$/.test(hookUrl)) {
-    problems.push("CLOUDFLARE_DEPLOY_HOOK_URL doesn't match expected format (should be the Cloudflare webhook URL, not the project URL).");
-  }
-
   if (problems.length === 0) {
     console.log("Health check PASSED. Pipeline looks healthy.");
     return;
@@ -330,41 +266,5 @@ function dailyHealthCheck() {
     });
   } catch (err) {
     console.error("Could not send alert email: " + err.message);
-  }
-}
-
-function triggerDeploy() {
-  const rawUrl = PropertiesService.getScriptProperties().getProperty(
-    "CLOUDFLARE_DEPLOY_HOOK_URL",
-  );
-  if (!rawUrl) {
-    console.warn("CLOUDFLARE_DEPLOY_HOOK_URL not set in Script Properties.");
-    return;
-  }
-  // Defensive trim — invisible whitespace / trailing newlines in script
-  // property values are a common paste-gotcha and would silently cause 4xx.
-  const url = rawUrl.trim();
-  if (url !== rawUrl) {
-    console.warn("Deploy hook URL had leading/trailing whitespace; trimmed before POST.");
-  }
-
-  // Log just the hook ID so future debugging doesn't require another round
-  // trip to check what was actually pasted. Full URL is low-sensitivity but
-  // not worth exposing in logs.
-  const idMatch = url.match(/deploy_hooks\/([^/?#\s]+)/);
-  const hookId = idMatch ? idMatch[1] : "(no hook id in URL!)";
-  console.log("Firing deploy hook with id " + hookId);
-
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    muteHttpExceptions: true,
-  });
-  if (res.getResponseCode() >= 300) {
-    console.warn(
-      "Deploy hook " + res.getResponseCode() + ": " + res.getContentText() +
-      "\nURL used: " + url
-    );
-  } else {
-    console.log("Deploy hook fired successfully.");
   }
 }
