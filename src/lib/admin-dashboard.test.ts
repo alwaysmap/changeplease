@@ -229,6 +229,7 @@ describe('tabs and dialog helpers', () => {
       querySelectorAll: () => [tab1, tab2],
     };
     const container = {
+      dataset: {} as Record<string, string>,
       querySelector(sel: string) {
         if (sel === '[role="tablist"]') return tablist;
         if (sel === '#p1') return panel1;
@@ -246,6 +247,7 @@ describe('tabs and dialog helpers', () => {
     };
     try {
       initTabs(root);
+      expect(container.dataset.tabsReady).toBe('1');
       tab2.dispatch('click');
       expect(tab2.attrs['aria-selected']).toBe('true');
       expect(tab1.attrs['aria-selected']).toBe('false');
@@ -278,4 +280,22 @@ describe('tabs and dialog helpers', () => {
     dlg.dispatch('click', { target: dlg });
     expect(dlg.closedWith).toBe('backdrop');
   });
+
+  it('hydrates portal tabs in a dedicated script decoupled from the heavy MapLibre bundle', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const portal = readFileSync(
+      join(process.cwd(), 'src/pages/[tenant]/portal/index.astro'),
+      'utf8',
+    );
+    const scripts = Array.from(portal.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)).map(
+      (m) => m[1],
+    );
+    const tabScripts = scripts.filter((body) => body.includes('initTabs('));
+    expect(tabScripts.length).toBeGreaterThanOrEqual(1);
+    for (const body of tabScripts) {
+      expect(body).not.toContain('maplibre-gl');
+    }
+  });
 });
+
