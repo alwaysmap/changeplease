@@ -76,6 +76,25 @@ test.describe('Help Center & Collective visual diagram', () => {
     await expect(page.locator('#map')).toHaveAttribute('data-disable-geolocation', '1');
     const cardCount = await page.locator('.cafe-card').count();
     expect(cardCount).toBeGreaterThanOrEqual(15);
+    await expect(page.locator('footer.site a[data-platform-home-link][href="/"]')).toBeVisible();
+
+    // Opening a sample business detail page works (no 404) and includes a tiny footer link back to /
+    const detailHref = await page
+      .locator('.cafe-card a[href^="/example/location/"]')
+      .first()
+      .getAttribute('href');
+    expect(detailHref).toMatch(/^\/example\/location\/.+/);
+    const detailResp = await page.goto(detailHref!);
+    expect(detailResp?.status()).toBe(200);
+    await expect(page.locator('article.cafe-page h1')).toBeVisible();
+    await expect(page.locator('article.cafe-page .actions a', { hasText: 'Website' })).toHaveAttribute(
+      'href',
+      'https://example.org/',
+    );
+    const footerHomeLink = page.locator('footer.site a[data-platform-home-link][href="/"]');
+    await expect(footerHomeLink).toBeVisible();
+    await footerHomeLink.click();
+    await expect(page).toHaveURL(/\/$/);
 
     // Sign in from top-level /login as Site Owner -> lands directly on /site-owner
     await page.goto('/login');
