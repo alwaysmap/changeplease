@@ -34,6 +34,7 @@
      If we ever want a pin scale-up on hover, do it on a child element
      (e.g. `.cafe-pin__svg`) where MapLibre is not writing transforms. */
 }
+.cafe-pin[hidden] { display: none; }
 .cafe-pin:focus-visible { outline: none; }
 /* Pins outside the active radius filter render as a small circle (dot) in
    the category color instead of the full teardrop. Both shapes live in the
