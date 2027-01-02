@@ -228,7 +228,7 @@ function modeHref(nextMode: 'both' | 'share' | 'coalition'): string {
           Both QR Codes
         </a>
         <a class={`btn${mode === 'share' ? ' btn--active' : ''}`} href={modeHref('share')}>
-          Business Share QR
+          In-Store Visit QR
         </a>
         <a class={`btn${mode === 'coalition' ? ' btn--active' : ''}`} href={modeHref('coalition')}>
           Coalition Map QR
@@ -247,12 +247,13 @@ function modeHref(nextMode: 'both' | 'share' | 'coalition'): string {
       <div class="qr-grid">
         {(mode === 'both' || mode === 'share') && (
           <section class="qr-panel" data-qr-business-card>
-            <span class="qr-panel__tag">Share This Business</span>
-            <h2>Love this spot? Spread the word!</h2>
+            <span class="qr-panel__tag">In-Store Visit Check-In</span>
+            <h2>Scan to say "I was here!"</h2>
             <p class="qr-panel__desc">
-              Scan to share {location.name} on social media and help more neighbors find us.
+              Scanning at the counter counts your real in-person visit — helping {location.name}{' '}
+              prove community support for funding — and lets you share this spot with a friend.
             </p>
-            <div class="flyer-qr" aria-label={`QR code to share ${location.name}`} set:html={shareQrSvg} />
+            <div class="flyer-qr" aria-label={`In-store visit QR code for ${location.name}`} set:html={shareQrSvg} />
           </section>
         )}
 

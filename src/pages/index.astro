@@ -98,18 +98,20 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
         </li>
         <li class="feature-card" data-step="2">
           <span class="step-num" aria-hidden="true">2</span>
-          <h3>Place two counter QR signs in each shop</h3>
+          <h3>Print counter QR signs for each shop</h3>
           <p>
-            One sign invites happy customers to share the shop with friends in a tap; the other
-            points them to nearby mission-driven businesses in your coalition.
+            One in-store sign is specifically for counting real humans scanning at the counter
+            ("I was here" — plus 1-tap sharing); the second points customers to nearby businesses
+            in your coalition.
           </p>
         </li>
         <li class="feature-card" data-step="3">
           <span class="step-num" aria-hidden="true">3</span>
           <h3>Count real in-person support</h3>
           <p>
-            Every discovery, share, and counter scan rolls up cleanly on a private dashboard —
-            giving business owners, coalitions, and funders reliable proof of what works.
+            Every verified in-store QR visit, share, and map discovery rolls up cleanly on a
+            private dashboard — giving business owners, coalitions, and funders reliable proof of
+            what works.
           </p>
         </li>
       </ol>
@@ -118,10 +120,10 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
     {exampleTenant && sampleBusiness && sampleQrSvg && sampleFlyerPath && sampleQrUrl && sampleCoalitionLabel && (
       <section class="showcase" aria-labelledby="showcase-heading">
         <div class="showcase__header">
-          <h2 id="showcase-heading">Example Counter QR Sign</h2>
+          <h2 id="showcase-heading">Example In-Store Counter QR Sign</h2>
           <p class="muted">
-            Every storefront gets printable counter signs ready to hang by the register — no
-            customer sign-in required.
+            Printed and placed right at the register specifically to track real humans scanning in
+            store — recording a verified in-person visit with zero customer sign-in.
           </p>
         </div>
         <aside class="showcase__qr-card showcase__qr-card--wide" data-sample-qr>
@@ -131,11 +133,12 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
             <h3>{sampleBusiness.name} <span class="muted">(Example Business)</span></h3>
             <p class="muted">
               This is a fictional example from <strong>{exampleTenant.displayName}</strong>. Real
-              counter signs carry your coalition name so customers immediately trust where the scan
-              leads.
+              in-store counter signs carry your coalition name and count verified human visits at
+              the shop (bot-filtered and deduplicated) while letting customers share the business
+              with friends.
             </p>
             <a class="btn-outline" href={sampleFlyerPath}>
-              Open Example Flyer (PDF) →
+              Open Example Counter Sign (PDF) →
             </a>
           </div>
           <div class="showcase__qr-preview">
@@ -144,6 +147,98 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
         </aside>
       </section>
     )}
+
+    <section class="sample-dashboard" aria-labelledby="sample-dashboard-heading" data-sample-dashboard>
+      <div class="sample-dashboard__head">
+        <div>
+          <span class="badge">Example Data</span>
+          <h2 id="sample-dashboard-heading">What Your Coalition &amp; Funders See</h2>
+          <p class="muted">
+            A sample 30-day dashboard view for the fictional <strong>Riverbend Community Network</strong>.
+            Real coalitions see live, bot-filtered human QR visits, word-of-mouth shares, and
+            cross-business discoveries — with each business owner seeing their own storefront's
+            numbers.
+          </p>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-card__num">418</span>
+          <span class="kpi-card__label">Verified In-Store QR Visits</span>
+          <span class="kpi-card__sub">Unique human scans at shop counters (deduplicated)</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-card__num">142</span>
+          <span class="kpi-card__label">Word-of-Mouth Shares</span>
+          <span class="kpi-card__sub">Customers sharing a shop with friends</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-card__num">289</span>
+          <span class="kpi-card__label">Coalition Map Discoveries</span>
+          <span class="kpi-card__sub">Visitors exploring nearby ESEs from a shop sign</span>
+        </div>
+      </div>
+
+      <div class="dash-table-wrap">
+        <table class="dash-table">
+          <thead>
+            <tr>
+              <th scope="col">Example Business</th>
+              <th scope="col">In-Store QR Visits</th>
+              <th scope="col">Shares</th>
+              <th scope="col">Map Discoveries</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Harbor &amp; Hearth Roasters</strong></td>
+              <td>
+                <div class="bar-cell">
+                  <span class="bar-fill" style="width: 100%"></span>
+                  <span>148</span>
+                </div>
+              </td>
+              <td>54</td>
+              <td>102</td>
+            </tr>
+            <tr>
+              <td><strong>Sunrise Crumb Bakery</strong></td>
+              <td>
+                <div class="bar-cell">
+                  <span class="bar-fill" style="width: 78%"></span>
+                  <span>116</span>
+                </div>
+              </td>
+              <td>41</td>
+              <td>79</td>
+            </tr>
+            <tr>
+              <td><strong>Northside Tool &amp; Bike Co-op</strong></td>
+              <td>
+                <div class="bar-cell">
+                  <span class="bar-fill" style="width: 57%"></span>
+                  <span>84</span>
+                </div>
+              </td>
+              <td>26</td>
+              <td>61</td>
+            </tr>
+            <tr>
+              <td><strong>Common Table Kitchen</strong></td>
+              <td>
+                <div class="bar-cell">
+                  <span class="bar-fill" style="width: 47%"></span>
+                  <span>70</span>
+                </div>
+              </td>
+              <td>21</td>
+              <td>47</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <CollectiveDiagram />
 
@@ -568,5 +663,86 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
     color: #fff;
     font-weight: 700;
     font-size: 0.88rem;
+  }
+  .sample-dashboard {
+    margin: 2rem 0 2.5rem;
+    padding: 1.4rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .sample-dashboard__head h2 {
+    margin: 0.45rem 0 0.35rem;
+  }
+  .sample-dashboard__head p {
+    margin: 0 0 1.25rem;
+    max-width: 72ch;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 1.25rem;
+  }
+  .kpi-card {
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--brand-tint, #f2f7f5);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .kpi-card__num {
+    font-size: 1.85rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--accent);
+  }
+  .kpi-card__label {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: var(--fg);
+  }
+  .kpi-card__sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .dash-table-wrap {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .dash-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  .dash-table th,
+  .dash-table td {
+    text-align: left;
+    padding: 0.6rem 0.65rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .dash-table th {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .dash-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+  .bar-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 110px;
+  }
+  .bar-fill {
+    display: inline-block;
+    height: 10px;
+    max-width: 90px;
+    border-radius: 999px;
+    background: var(--accent);
   }
 </style>
