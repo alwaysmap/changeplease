@@ -36,6 +36,12 @@ test.describe('Help Center & Collective visual diagram', () => {
     expect(heroText).toContain('funders');
     expect(heroText).not.toContain('1-click full backups');
     expect(heroText).not.toContain('cookie-free visit tracking');
+
+    // Measure of success is stated right up front in the hero, and a clear 3-step How It Works section explains the cycle.
+    await expect(page.locator('[data-measure-of-success]')).toBeVisible();
+    await expect(page.locator('[data-measure-of-success]')).toContainText(/measure of success|how we measure success/i);
+    await expect(page.locator('[data-how-it-works]')).toBeVisible();
+    expect(await page.locator('[data-how-it-works] [data-step]').count()).toBe(3);
   });
 
   test('/help explains Collectives vs Individual Businesses, QR flyers, website maps, and data backups in plain English', async ({
