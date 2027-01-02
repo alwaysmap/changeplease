@@ -31,21 +31,23 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
 ---
 
 <Base
-  title="ESE Maps — Maps of Local Employment Social Enterprises"
-  description="Launch a free, self-owned interactive map and directory for your regional coalition or Employment Social Enterprise."
+  title="ESE Maps — Bring More Customers to Local Employment Social Enterprises"
+  description="Help neighbors discover local Employment Social Enterprises, turn in-store visits into word-of-mouth sharing, and give funders clear proof of community support."
 >
   <section class="landing-shell">
     <div class="hero-grid">
       <div class="hero">
         <p class="eyebrow">ESE Maps · Employment Social Enterprises</p>
-        <h1>Put your community's mission-driven businesses on the map</h1>
+        <h1>Bring more customers through the doors of mission-driven businesses</h1>
         <p class="hero__lead">
-          Whether you run a local collective of businesses or a single shop customers can visit,
-          launch an interactive map with printable QR flyers, cookie-free visit tracking, an easy
-          drop-in map for your own website, and 1-click full backups.
+          Employment Social Enterprises — local bakeries, bike-repair shops, print studios, and
+          markets that hire people rebuilding their lives — only succeed when customers show up.
+          <strong>ESE Maps</strong> puts every business in your coalition in one easy-to-find map,
+          turns everyday visits into word-of-mouth sharing, and gives funders clear proof of
+          community support.
         </p>
         <div class="hero__actions">
-          <a class="btn-primary" href="/enroll">Request to Enroll</a>
+          <a class="btn-primary" href="/enroll">Enroll Your Coalition</a>
           <a class="btn-outline" href="/example">Explore Example Map</a>
         </div>
       </div>
@@ -75,10 +77,11 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
     {exampleTenant && sampleBusiness && sampleQrSvg && sampleFlyerPath && sampleQrUrl && sampleCoalitionLabel && (
       <section class="showcase" aria-labelledby="showcase-heading">
         <div class="showcase__header">
-          <h2 id="showcase-heading">Example Printable QR Flyer</h2>
+          <h2 id="showcase-heading">How In-Store QR Signs Build Momentum</h2>
           <p class="muted">
-            Every business and event gets a print-ready QR poster you can hang at the counter or
-            save as a PDF — tracking visits privately with zero cookies.
+            Print two counter signs for every storefront: one invites happy customers to share the
+            shop with friends, and one points them to nearby mission-driven businesses — counting
+            real support with no customer sign-in.
           </p>
         </div>
         <aside class="showcase__qr-card showcase__qr-card--wide" data-sample-qr>
@@ -88,8 +91,8 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
             <h3>{sampleBusiness.name} <span class="muted">(Example Business)</span></h3>
             <p class="muted">
               This is a fictional example from <strong>{exampleTenant.displayName}</strong>. Real
-              QR flyers automatically include your coalition name and direct link so visitors know
-              they can trust the source.
+              counter signs carry your coalition name so customers immediately trust where the scan
+              leads.
             </p>
             <a class="btn-outline" href={sampleFlyerPath}>
               Open Example Flyer (PDF) →
@@ -104,26 +107,27 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
 
     <CollectiveDiagram />
 
-    <section class="features" aria-label="Platform capabilities">
+    <section class="features" aria-label="Why ESE Maps works">
       <div class="feature-card">
-        <h2>Shared or Solo Maps</h2>
+        <h2>Make Every ESE Easy to Find</h2>
         <p>
-          Group multiple member businesses under one clean web address, or publish a focused map
-          for your own storefront — ready to drop into your existing site.
+          People who want their everyday spending to create jobs and second chances finally have
+          one map to browse, search, and explore every local business in your coalition.
         </p>
       </div>
       <div class="feature-card">
-        <h2>Printable QR Flyers &amp; Tracking</h2>
+        <h2>Turn Visits Into Word-of-Mouth</h2>
         <p>
-          Generate print-ready QR posters for storefronts and events with lightweight, cookie-free
-          visit tracking that rolls up scans to each business.
+          A quick counter scan lets a customer share a shop they love with friends or discover
+          other mission-driven businesses nearby — no account, app, or friction required.
         </p>
       </div>
       <div class="feature-card">
-        <h2>You Own Your Data</h2>
+        <h2>Prove Real Community Support</h2>
         <p>
-          Download a complete backup of your directory and photos anytime — no lock-in, and built
-          to run at zero idle cost. <a href="/help">Read the Help Guide →</a>
+          Connect online discovery to real in-person visits and shares, giving business owners,
+          coalitions, and funders trustworthy evidence to grow future funding.{' '}
+          <a href="/help">See how it works →</a>
         </p>
       </div>
     </section>
