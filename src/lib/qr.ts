@@ -79,6 +79,50 @@ export interface SocialShareLinks {
   email: string;
 }
 
+export const DEFAULT_OG_IMAGE_URL =
+  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=ESE+Maps%0AEmployment+Social+Enterprise+Directories';
+
+/**
+ * Resolve an Open Graph image URL to an absolute HTTP(S) raster image URL
+ * compatible with LinkedIn and social link previews (PNG/JPEG/GIF).
+ * Converts `placehold.co` URLs to explicit `/png` and falls back to
+ * `DEFAULT_OG_IMAGE_URL` for empty, unsafe, SVG, or WebP images.
+ */
+export function resolveOgImageUrl(ogImage: string | null | undefined, siteUrl: string): string {
+  const trimmed = ogImage?.trim() ?? '';
+  if (!trimmed || trimmed.startsWith('//')) return DEFAULT_OG_IMAGE_URL;
+
+  let parsed: URL;
+  try {
+    parsed = trimmed.startsWith('/') ? new URL(trimmed, siteUrl) : new URL(trimmed);
+  } catch {
+    return DEFAULT_OG_IMAGE_URL;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return DEFAULT_OG_IMAGE_URL;
+  }
+
+  if (parsed.hostname.toLowerCase() === 'placehold.co') {
+    const path = parsed.pathname;
+    if (!path || path === '/') return DEFAULT_OG_IMAGE_URL;
+    if (/\.(svg|webp)$/i.test(path)) {
+      parsed.pathname = path.replace(/\.(svg|webp)$/i, '.png');
+    } else if (/\/(svg|webp)$/i.test(path)) {
+      parsed.pathname = path.replace(/\/(svg|webp)$/i, '/png');
+    } else if (!/(?:\/|\.)(png|jpe?g|gif)$/i.test(path)) {
+      parsed.pathname = `${path.replace(/\/+$/, '')}/png`;
+    }
+    return parsed.toString();
+  }
+
+  if (/\.(svg|webp)$/i.test(parsed.pathname)) {
+    return DEFAULT_OG_IMAGE_URL;
+  }
+
+  return parsed.toString();
+}
+
 /**
  * Pure, zero-SDK social share URLs for promoting a business online.
  */
@@ -100,7 +144,7 @@ export function buildSocialShareLinks(opts: {
   return {
     shareText,
     facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
-    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
+    linkedin: `https://www.linkedin.com/feed/?shareActive=true&text=${encodedCombo}`,
     bluesky: `https://bsky.app/intent/compose?text=${encodedCombo}`,
     x: `https://x.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
     email: `mailto:?subject=${encodedSubject}&body=${encodedCombo}`,
