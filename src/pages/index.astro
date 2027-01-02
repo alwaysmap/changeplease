@@ -31,25 +31,26 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
 ---
 
 <Base
-  title="ESE Maps — Bring More Customers to Local Employment Social Enterprises"
-  description="Help neighbors discover local Employment Social Enterprises, turn in-store visits into word-of-mouth sharing, and give funders clear proof of community support."
+  title="ESE Maps — Help People Find and Visit Local Employment Social Enterprises"
+  description="Put every Employment Social Enterprise in your area on one simple map, make it easy for customers to tell their friends, and count real in-store visits."
 >
   <section class="landing-shell">
     <div class="hero-grid">
       <div class="hero">
         <p class="eyebrow">ESE Maps · Employment Social Enterprises</p>
-        <h1>Bring more customers through the doors of mission-driven businesses</h1>
+        <h1>Help people find — and actually visit — local mission-driven businesses</h1>
         <p class="hero__lead">
-          Employment Social Enterprises — local bakeries, bike-repair shops, print studios, and
-          markets that hire people rebuilding their lives — only succeed when customers show up.
-          <strong>ESE Maps</strong> puts every business in your coalition in one easy-to-find map,
-          turns everyday visits into word-of-mouth sharing, and gives funders clear proof of
-          community support.
+          Employment Social Enterprises are everyday businesses — bakeries, bike-repair shops,
+          print studios, neighborhood markets — that hire people rebuilding their lives. They only
+          stay open if real customers walk in and buy from them. <strong>ESE Maps</strong> puts
+          every business in your group on one simple map, makes it easy for customers to share
+          by word-of-mouth, and counts real in-store visits so you and your funders can see what's
+          working.
         </p>
         <div class="success-callout" data-measure-of-success>
-          <strong>Our measure of success:</strong> More customers walking through the doors of
-          Employment Social Enterprises — with trustworthy proof connecting online discovery and
-          word-of-mouth shares to real in-person visits.
+          <strong>How we measure success:</strong> More real people walking through the door —
+          and simple, honest numbers showing how many customers visited in person, told a friend,
+          and found another shop nearby.
         </div>
         <div class="hero__actions">
           <a class="btn-primary" href="/enroll">Enroll Your Coalition</a>
@@ -83,35 +84,33 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
       <div class="how-it-works__head">
         <h2 id="how-it-works-heading">How It Works</h2>
         <p class="muted">
-          Three simple steps turn everyday neighborhood visits into measurable momentum — with zero
-          app downloads or customer logins. <a href="/help">Read the full guide →</a>
+          Three simple steps — no app to download, and customers never have to create an account.{' '}
+          <a href="/help">Read the full guide →</a>
         </p>
       </div>
       <ol class="features how-steps">
         <li class="feature-card" data-step="1">
           <span class="step-num" aria-hidden="true">1</span>
-          <h3>Put every ESE on one shared map</h3>
+          <h3>Put every business on one map</h3>
           <p>
-            Your coalition lists its mission-driven businesses in one searchable map, giving each
-            storefront its own story page, categories, and directions.
+            List all the mission-driven businesses in your area in one place so people can browse
+            by category, read their stories, and get directions.
           </p>
         </li>
         <li class="feature-card" data-step="2">
           <span class="step-num" aria-hidden="true">2</span>
-          <h3>Print counter QR signs for each shop</h3>
+          <h3>Put QR signs by the register</h3>
           <p>
-            One in-store sign is specifically for counting real humans scanning at the counter
-            ("I was here" — plus 1-tap sharing); the second points customers to nearby businesses
-            in your coalition.
+            One sign lets customers scan in store to say "I was here" and share the shop with a
+            friend. The second shows them other mission-driven shops nearby.
           </p>
         </li>
         <li class="feature-card" data-step="3">
           <span class="step-num" aria-hidden="true">3</span>
-          <h3>Count real in-person support</h3>
+          <h3>See who's showing up</h3>
           <p>
-            Every verified in-store QR visit, share, and map discovery rolls up cleanly on a
-            private dashboard — giving business owners, coalitions, and funders reliable proof of
-            what works.
+            Check a simple dashboard to see how many real people scanned in store, told a friend,
+            or found another shop — giving owners and funders clear numbers they can trust.
           </p>
         </li>
       </ol>
@@ -122,8 +121,8 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
         <div class="showcase__header">
           <h2 id="showcase-heading">Example In-Store Counter QR Sign</h2>
           <p class="muted">
-            Printed and placed right at the register specifically to track real humans scanning in
-            store — recording a verified in-person visit with zero customer sign-in.
+            Put this sign by the register so real people visiting the shop can scan it — no app,
+            no login.
           </p>
         </div>
         <aside class="showcase__qr-card showcase__qr-card--wide" data-sample-qr>
@@ -133,8 +132,8 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
             <h3>{sampleBusiness.name} <span class="muted">(Example Business)</span></h3>
             <p class="muted">
               This is a fictional example from <strong>{exampleTenant.displayName}</strong>. Real
-              in-store counter signs carry your coalition name and count verified human visits at
-              the shop (bot-filtered and deduplicated) while letting customers share the business
+              in-store signs carry your group's name, count real people scanning at the counter
+              (ignoring repeated taps and bots), and give customers a quick way to share the shop
               with friends.
             </p>
             <a class="btn-outline" href={sampleFlyerPath}>
@@ -152,12 +151,11 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
       <div class="sample-dashboard__head">
         <div>
           <span class="badge">Example Data</span>
-          <h2 id="sample-dashboard-heading">What Your Coalition &amp; Funders See</h2>
+          <h2 id="sample-dashboard-heading">What You and Your Funders See</h2>
           <p class="muted">
-            A sample 30-day dashboard view for the fictional <strong>Riverbend Community Network</strong>.
-            Real coalitions see live, bot-filtered human QR visits, word-of-mouth shares, and
-            cross-business discoveries — with each business owner seeing their own storefront's
-            numbers.
+            Here's a sample 30-day snapshot for the fictional <strong>Riverbend Community Network</strong>.
+            Coalition admins see the full picture across every shop, and each business owner sees
+            their own store's visits and shares.
           </p>
         </div>
       </div>
@@ -165,18 +163,18 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
       <div class="kpi-grid">
         <div class="kpi-card">
           <span class="kpi-card__num">418</span>
-          <span class="kpi-card__label">Verified In-Store QR Visits</span>
-          <span class="kpi-card__sub">Unique human scans at shop counters (deduplicated)</span>
+          <span class="kpi-card__label">In-Store QR Visits</span>
+          <span class="kpi-card__sub">Real people who scanned at the counter</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-card__num">142</span>
-          <span class="kpi-card__label">Word-of-Mouth Shares</span>
-          <span class="kpi-card__sub">Customers sharing a shop with friends</span>
+          <span class="kpi-card__label">Shared with Friends</span>
+          <span class="kpi-card__sub">Customers who sent a shop's page to someone else</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-card__num">289</span>
-          <span class="kpi-card__label">Coalition Map Discoveries</span>
-          <span class="kpi-card__sub">Visitors exploring nearby ESEs from a shop sign</span>
+          <span class="kpi-card__label">Found Another Shop</span>
+          <span class="kpi-card__sub">Visitors who scanned in one store and checked out the map</span>
         </div>
       </div>
 
