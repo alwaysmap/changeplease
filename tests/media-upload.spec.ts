@@ -67,6 +67,9 @@ test.describe('Phase 4 — Business photo upload, replace, remove & role default
     const imgResp = await page.request.get(imgSrc);
     expect(imgResp.status()).toBe(200);
     expect(imgResp.headers()['content-type']).toBe('image/png');
+    const ogImage = (await page.locator('meta[property="og:image"]').getAttribute('content')) ?? '';
+    expect(ogImage).toMatch(/^https?:\/\//);
+    expect(ogImage).toContain(imgSrc);
 
     // 8. Undo: remove the photo via API and confirm it is gone from the business page
     const delResp = await page.request.delete('/api/denver/media/upload', {
