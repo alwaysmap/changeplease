@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import BrandLogo from '../components/BrandLogo.astro';
+import { resolveOgImageUrl } from '../lib/qr';
 import { resolveRoleBanner } from '../lib/role-context';
 import { resolvePublicOrigin } from '../lib/security';
 import { buildThemeStyleAttr, resolveThemeTokens } from '../lib/theme';
@@ -31,8 +32,7 @@ const {
 } = Astro.props;
 const siteUrl = resolvePublicOrigin(Astro.request);
 const url = canonical ?? new URL(Astro.url.pathname, siteUrl).toString();
-const image = ogImage ??
-  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=ESE+Maps%0AEmployment+Social+Enterprise+Directories';
+const image = resolveOgImageUrl(ogImage, siteUrl);
 const themeStyle = buildThemeStyleAttr(resolveThemeTokens(themePreset));
 
 const sessionUser = await getSessionFromRequest(Astro.request);
@@ -51,15 +51,18 @@ const roleBanner = sessionUser
     <link rel="canonical" href={url} />
 
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={brandName} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={url} />
     <meta property="og:image" content={image} />
+    <meta property="og:image:alt" content={title} />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={title} />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
