@@ -193,4 +193,21 @@ describe('prose typography, spacing, and copy consistency', () => {
 
     expect(violations).toEqual([]);
   });
+
+  it('places the sample map right after the hero heading and moves the pronunciation eyebrow lower on the landing page', () => {
+    const landing = readRepoFile('src/pages/index.astro');
+    const h1Idx = landing.indexOf('<h1>');
+    const mapIdx = landing.indexOf('<figure class="sample-map"');
+    const leadIdx = landing.indexOf('<p class="hero__lead">');
+    const eyebrowIdx = landing.indexOf(
+      'ESE Maps (pronounced "easy maps") · Employment Social Enterprises',
+    );
+    const howItWorksIdx = landing.indexOf('class="how-it-works"');
+
+    expect(h1Idx).toBeGreaterThan(-1);
+    expect(mapIdx).toBeGreaterThan(h1Idx);
+    expect(leadIdx).toBeGreaterThan(mapIdx);
+    expect(eyebrowIdx).toBeGreaterThan(howItWorksIdx);
+  });
 });
+
