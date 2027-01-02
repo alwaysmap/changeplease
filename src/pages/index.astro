@@ -37,8 +37,29 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
   <section class="landing-shell">
     <div class="hero-grid">
       <div class="hero">
-        <p class="eyebrow">ESE Maps (pronounced "easy maps") · Employment Social Enterprises</p>
         <h1>Help people find — and actually visit — local mission-driven businesses</h1>
+
+        <figure class="sample-map" aria-labelledby="sample-map-caption">
+          <div class="sample-map__bar">
+            <div class="sample-map__label">
+              <span class="badge">Live Example</span>
+            </div>
+            <a class="sample-map__open" href="/example">Open full example map →</a>
+          </div>
+          <div class="sample-map__viewport">
+            <iframe
+              class="sample-map__frame"
+              src="/example/embed?compact=1"
+              title="Live example directory map for Riverbend Community Network"
+              loading="eager"
+            ></iframe>
+          </div>
+          <figcaption id="sample-map-caption" class="sample-map__caption">
+            <strong>Riverbend Community Network</strong> — a fictional example directory. Tap any pin
+            to preview a listing.
+          </figcaption>
+        </figure>
+
         <p class="hero__lead">
           Employment Social Enterprises are everyday businesses — bakeries, bike-repair shops,
           print studios, neighborhood markets — that hire people rebuilding their lives. They only
@@ -56,31 +77,11 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
           <a class="btn-outline" href="/example">Explore Example Map</a>
         </div>
       </div>
-
-      <figure class="sample-map" aria-labelledby="sample-map-caption">
-        <div class="sample-map__bar">
-          <div class="sample-map__label">
-            <span class="badge">Live Example</span>
-          </div>
-          <a class="sample-map__open" href="/example">Open full example map →</a>
-        </div>
-        <div class="sample-map__viewport">
-          <iframe
-            class="sample-map__frame"
-            src="/example/embed?compact=1"
-            title="Live example directory map for Riverbend Community Network"
-            loading="eager"
-          ></iframe>
-        </div>
-        <figcaption id="sample-map-caption" class="sample-map__caption">
-          <strong>Riverbend Community Network</strong> — a fictional example directory. Tap any pin
-          to preview a listing.
-        </figcaption>
-      </figure>
     </div>
 
     <section class="how-it-works" aria-labelledby="how-it-works-heading" data-how-it-works>
       <div class="how-it-works__head">
+        <p class="eyebrow">ESE Maps (pronounced "easy maps") · Employment Social Enterprises</p>
         <h2 id="how-it-works-heading">How It Works</h2>
         <p class="muted">
           Three simple steps — no app to download, and customers never have to create an account.{' '}
@@ -335,7 +336,7 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
   }
 
   .sample-map {
-    margin: 0;
+    margin: 0.75rem 0 1rem;
     min-width: 0;
     background: var(--surface, #fff);
     border: 1px solid var(--border);
@@ -369,8 +370,8 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
     position: relative;
     width: 100%;
     aspect-ratio: 4 / 3;
-    min-height: 240px;
-    max-height: 380px;
+    min-height: 220px;
+    max-height: 320px;
     background: #f0ede6;
   }
   .sample-map__frame {
@@ -523,17 +524,33 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
 
   @media (min-width: 860px) {
     .landing-shell {
-      margin: 1.25rem auto 3.5rem;
+      margin: 1.5rem auto 3.5rem;
     }
     .hero-grid {
+      padding: 1.5rem 0 2.25rem;
+    }
+    .hero {
+      display: grid;
       grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-      gap: 2rem;
-      align-items: center;
-      padding: 1rem 0 2.25rem;
+      column-gap: 2rem;
+      align-items: start;
+    }
+    .hero > h1,
+    .hero > .hero__lead,
+    .hero > .success-callout,
+    .hero > .hero__actions {
+      grid-column: 1;
+    }
+    .hero > .sample-map {
+      grid-column: 2;
+      grid-row: 1 / span 4;
+      align-self: center;
+      margin: 0;
     }
     .sample-map__viewport {
       aspect-ratio: 5 / 4;
       min-height: 320px;
+      max-height: 380px;
     }
   }
   .showcase {
