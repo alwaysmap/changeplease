@@ -244,8 +244,8 @@ export async function getAdminStore(): Promise<AdminStore> {
         address: '2410 Atwood Ave',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0924,
-        lng: -89.3498,
+        lat: 43.0955,
+        lng: -89.3365,
         website: 'https://example.org/',
         mission:
           'Fictional neighborhood farm stand and greenhouse growing fresh produce with paid seasonal jobs for veterans and families.',
@@ -260,11 +260,11 @@ export async function getAdminStore(): Promise<AdminStore> {
       await store.upsertLocation('example', {
         id: 'example-loc-6',
         name: 'Sunrise Crumb Bakery',
-        address: '512 E Washington Ave',
+        address: '1512 Rimrock Rd',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0774,
-        lng: -89.3782,
+        lat: 43.0462,
+        lng: -89.3915,
         website: 'https://example.org/',
         mission:
           'Fictional sourdough bakery and pastry training kitchen creating permanent culinary careers for people in recovery.',
@@ -279,11 +279,11 @@ export async function getAdminStore(): Promise<AdminStore> {
       await store.upsertLocation('example', {
         id: 'example-loc-7',
         name: 'Common Table Kitchen',
-        address: '1320 Regent St',
+        address: '4320 University Ave',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0679,
-        lng: -89.4088,
+        lat: 43.0762,
+        lng: -89.4595,
         website: 'https://example.org/',
         mission:
           'Fictional neighborhood lunch counter and catering social enterprise offering culinary certificates and job placement.',
@@ -298,11 +298,11 @@ export async function getAdminStore(): Promise<AdminStore> {
       await store.upsertLocation('example', {
         id: 'example-loc-8',
         name: 'Willow Creek Ceramic Works',
-        address: '910 E Johnson St',
+        address: '3910 Cottage Grove Rd',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0818,
-        lng: -89.3735,
+        lat: 43.0842,
+        lng: -89.3185,
         website: 'https://example.org/',
         mission:
           'Fictional inclusive pottery studio and gift shop providing supportive studio employment for adults with disabilities.',
@@ -317,11 +317,11 @@ export async function getAdminStore(): Promise<AdminStore> {
       await store.upsertLocation('example', {
         id: 'example-loc-9',
         name: 'Bridgewater Thrift & Vintage',
-        address: '2115 Odana Way',
+        address: '5115 Mineral Point Rd',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0715,
-        lng: -89.431,
+        lat: 43.0608,
+        lng: -89.4715,
         website: 'https://example.org/',
         mission:
           'Fictional community thrift boutique funding paid retail leadership training and circular-economy textile sorting.',
@@ -336,11 +336,11 @@ export async function getAdminStore(): Promise<AdminStore> {
       await store.upsertLocation('example', {
         id: 'example-loc-10',
         name: 'Lantern Light Print & Zine Co-op',
-        address: '1640 Winnebago Dr',
+        address: '1640 Packers Ave',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0891,
-        lng: -89.3612,
+        lat: 43.0952,
+        lng: -89.3595,
         website: 'https://example.org/',
         mission:
           'Fictional screen-printing and community publishing collective offering paid studio fellowships for emerging local artists.',
@@ -355,11 +355,11 @@ export async function getAdminStore(): Promise<AdminStore> {
       await store.upsertLocation('example', {
         id: 'example-loc-11',
         name: 'Oakhaven Espresso & Tea House',
-        address: '618 Fish Hatchery Rd',
+        address: '2618 Fish Hatchery Rd',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0558,
-        lng: -89.4072,
+        lat: 43.0385,
+        lng: -89.4145,
         website: 'https://example.org/',
         mission:
           'Fictional neighborhood espresso and tea bar pairing paid barista apprenticeships with workplace language coaching for newcomers.',
@@ -377,7 +377,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         address: '2810 N Sherman Ave',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.1068,
+        lat: 43.1125,
         lng: -89.3622,
         website: 'https://example.org/',
         mission:
@@ -393,11 +393,11 @@ export async function getAdminStore(): Promise<AdminStore> {
       await store.upsertLocation('example', {
         id: 'example-loc-13',
         name: 'Prairie Seed Market & Refillery',
-        address: '1510 Midvale Blvd',
+        address: '1510 Verona Rd',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0618,
-        lng: -89.4515,
+        lat: 43.0485,
+        lng: -89.4525,
         website: 'https://example.org/',
         mission:
           'Fictional zero-waste neighborhood pantry and refill shop creating living-wage cooperative grocery jobs.',
@@ -434,7 +434,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         address: '4405 Monona Dr',
         city: 'Riverbend',
         state: 'WI',
-        lat: 43.0665,
+        lat: 43.0645,
         lng: -89.3265,
         website: 'https://example.org/',
         mission:
