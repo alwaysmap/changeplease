@@ -139,7 +139,17 @@ const roleBanner = sessionUser
       <slot />
     </main>
     <footer class="site">
-      <p>{tagline}</p>
+      <p>
+        {tagline}
+        {tenantSlug && (
+          <>
+            {' · '}
+            <a href="/" class="site-footer__home" data-platform-home-link>
+              Social Impact Directories
+            </a>
+          </>
+        )}
+      </p>
     </footer>
     {roleBanner && (
       <script>

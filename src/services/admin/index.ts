@@ -169,7 +169,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0747,
         lng: -89.3895,
-        website: 'https://example.org/harbor-hearth',
+        website: 'https://example.org/',
         mission:
           'Fictional neighborhood coffee roastery and paid 16-week barista apprenticeship supporting adults rebuilding careers after housing insecurity.',
         populationsServed: ['Job Seekers', 'Reentry'],
@@ -189,7 +189,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0802,
         lng: -89.3668,
-        website: 'https://example.org/northside-coop',
+        website: 'https://example.org/',
         mission:
           'Fictional community workshop offering affordable bicycle repairs, tool lending, and paid youth mechanic apprenticeships.',
         populationsServed: ['Youth', 'Neighbors'],
@@ -208,7 +208,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0585,
         lng: -89.4018,
-        website: 'https://example.org/meadowbrook-studio',
+        website: 'https://example.org/',
         mission:
           'Fictional community bookstore and after-school design studio providing paid mentorship and first jobs for local teens.',
         populationsServed: ['Youth'],
@@ -227,7 +227,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0654,
         lng: -89.4176,
-        website: 'https://example.org/loom-thread',
+        website: 'https://example.org/',
         mission:
           'Fictional fair-wage textile studio and boutique employing refugee and newcomer artisans.',
         populationsServed: ['Refugees & Newcomers'],
@@ -246,7 +246,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0924,
         lng: -89.3498,
-        website: 'https://example.org/cedar-grove',
+        website: 'https://example.org/',
         mission:
           'Fictional neighborhood farm stand and greenhouse growing fresh produce with paid seasonal jobs for veterans and families.',
         populationsServed: ['Veterans', 'Families'],
@@ -265,7 +265,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0774,
         lng: -89.3782,
-        website: 'https://example.org/sunrise-crumb',
+        website: 'https://example.org/',
         mission:
           'Fictional sourdough bakery and pastry training kitchen creating permanent culinary careers for people in recovery.',
         populationsServed: ['Recovery', 'Job Seekers'],
@@ -284,7 +284,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0679,
         lng: -89.4088,
-        website: 'https://example.org/common-table',
+        website: 'https://example.org/',
         mission:
           'Fictional neighborhood lunch counter and catering social enterprise offering culinary certificates and job placement.',
         populationsServed: ['Reentry', 'Job Seekers'],
@@ -303,7 +303,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0846,
         lng: -89.3765,
-        website: 'https://example.org/willow-creek',
+        website: 'https://example.org/',
         mission:
           'Fictional inclusive pottery studio and gift shop providing supportive studio employment for adults with disabilities.',
         populationsServed: ['Disability Employment'],
@@ -322,7 +322,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0715,
         lng: -89.431,
-        website: 'https://example.org/bridgewater-thrift',
+        website: 'https://example.org/',
         mission:
           'Fictional community thrift boutique funding paid retail leadership training and circular-economy textile sorting.',
         populationsServed: ['Families', 'Job Seekers'],
@@ -341,7 +341,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0891,
         lng: -89.3612,
-        website: 'https://example.org/lantern-light',
+        website: 'https://example.org/',
         mission:
           'Fictional screen-printing and community publishing collective offering paid studio fellowships for emerging local artists.',
         populationsServed: ['Youth', 'Neighbors'],
@@ -360,7 +360,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0612,
         lng: -89.3734,
-        website: 'https://example.org/oakhaven-espresso',
+        website: 'https://example.org/',
         mission:
           'Fictional lakeside cafe and tea bar pairing paid barista apprenticeships with workplace language coaching for newcomers.',
         populationsServed: ['Refugees & Newcomers'],
@@ -379,7 +379,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0975,
         lng: -89.3838,
-        website: 'https://example.org/solstice-hearth',
+        website: 'https://example.org/',
         mission:
           'Fictional wood-fired neighborhood pizzeria offering fair-chance kitchen careers, mentorship, and culinary credentials.',
         populationsServed: ['Reentry', 'Youth'],
@@ -398,7 +398,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0528,
         lng: -89.4245,
-        website: 'https://example.org/prairie-seed',
+        website: 'https://example.org/',
         mission:
           'Fictional zero-waste neighborhood pantry and refill shop creating living-wage cooperative grocery jobs.',
         populationsServed: ['Neighbors', 'Job Seekers'],
@@ -417,7 +417,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0832,
         lng: -89.4125,
-        website: 'https://example.org/second-chapter',
+        website: 'https://example.org/',
         mission:
           'Fictional used bookshop and listening room providing inclusive employment and supportive scheduling for adults with disabilities.',
         populationsServed: ['Disability Employment', 'Youth'],
@@ -436,7 +436,7 @@ export async function getAdminStore(): Promise<AdminStore> {
         state: 'WI',
         lat: 43.0688,
         lng: -89.354,
-        website: 'https://example.org/copper-kettle',
+        website: 'https://example.org/',
         mission:
           'Fictional neighborhood bakery and soup counter running a paid 12-week culinary and bread-baking placement program for veterans.',
         populationsServed: ['Veterans', 'Recovery'],

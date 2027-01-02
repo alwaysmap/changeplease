@@ -241,6 +241,14 @@ footer.site {
   font-size: 0.85rem;
   margin-top: 3rem;
 }
+.site-footer__home {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.site-footer__home:hover {
+  color: var(--fg);
+}
 /* On the locator page the footer is a fixed-size flex child — its
    margin-top would otherwise push main (and the scrollable card list)
    upward, leaving a huge dead band between the list and the footer.
