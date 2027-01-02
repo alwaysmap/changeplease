@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   NOISY_BASEMAP_LAYERS,
@@ -80,3 +82,76 @@ describe('map-visuals shared helpers', () => {
     expect(guard.shouldIgnoreClick(1)).toBe(false);
   });
 });
+
+function collectAstroFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectAstroFiles(fullPath));
+    } else if (entry.isFile() && entry.name.endsWith('.astro')) {
+      results.push(fullPath);
+    }
+  }
+  return results.sort();
+}
+
+describe('MapLibre Astro mount invariants', () => {
+  const repoRoot = process.cwd();
+  const runtimeMaplibreImportRe = /\bimport\s+(?!type\b)[^;]*from\s+['"]maplibre-gl['"]/;
+
+  it('configures worker URL, CSS, dev tile proxy, and noisy layer stripping in every runtime MapLibre .astro file', () => {
+    const astroFiles = collectAstroFiles(join(repoRoot, 'src')).map((fullPath) => ({
+      rel: relative(repoRoot, fullPath),
+      content: readFileSync(fullPath, 'utf8'),
+    }));
+
+    const mapFiles = astroFiles.filter((file) => runtimeMaplibreImportRe.test(file.content));
+    expect(mapFiles.length).toBeGreaterThanOrEqual(5);
+
+    const violations: string[] = [];
+    for (const file of mapFiles) {
+      if (!file.content.includes('maplibre-gl/dist/maplibre-gl-worker.mjs?url')) {
+        violations.push(`${file.rel}: missing maplibre-gl-worker.mjs?url import`);
+      }
+      if (!file.content.includes('maplibregl.setWorkerUrl(')) {
+        violations.push(`${file.rel}: missing maplibregl.setWorkerUrl(...) call`);
+      }
+      if (!file.content.includes('maplibre-gl/dist/maplibre-gl.css')) {
+        violations.push(`${file.rel}: missing maplibre-gl/dist/maplibre-gl.css import`);
+      }
+      if (!file.content.includes('transformRequest') || !file.content.includes('/__tiles')) {
+        violations.push(`${file.rel}: missing transformRequest /__tiles dev tile proxy`);
+      }
+      if (!file.content.includes('stripNoisyBasemapLayers(')) {
+        violations.push(`${file.rel}: missing stripNoisyBasemapLayers(...) call`);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('imports styles/maplibre.css in every .astro file mounting .cafe-pin markers', () => {
+    const astroFiles = collectAstroFiles(join(repoRoot, 'src')).map((fullPath) => ({
+      rel: relative(repoRoot, fullPath),
+      content: readFileSync(fullPath, 'utf8'),
+    }));
+
+    const pinFiles = astroFiles.filter((file) => file.content.includes('cafe-pin'));
+    expect(pinFiles.length).toBeGreaterThanOrEqual(4);
+
+    const missing = pinFiles
+      .filter((file) => !file.content.includes('styles/maplibre.css'))
+      .map((file) => file.rel);
+
+    expect(missing).toEqual([]);
+  });
+
+  it('frames initial bounds synchronously, prevents scroll hijack, and hides filtered cards on /map', () => {
+    const mapPage = readFileSync(join(repoRoot, 'src/pages/map.astro'), 'utf8');
+    expect(mapPage).toContain('fitVisible(entries, false)');
+    expect(mapPage).toMatch(/\.community-map\s*\{[^}]*touch-action:\s*none\s*!important/);
+    expect(mapPage).toMatch(/\.community-card\[hidden\]\s*\{[^}]*display:\s*none/);
+  });
+});
+
