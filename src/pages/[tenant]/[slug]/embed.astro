@@ -13,15 +13,16 @@ if (!isValidTenantSlug(tenantParam)) {
 
 Astro.response.headers.set('Content-Security-Policy', 'frame-ancestors *');
 
-const [locations, types] = isFixtureAuthMode()
-  ? await (async () => {
-      const store = await getAdminStore();
-      return Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)]);
-    })()
-  : await Promise.all([
-      dataSource.fetchLocations(tenantParam),
-      dataSource.fetchTypes(tenantParam),
-    ]);
+const [locations, types] =
+  isFixtureAuthMode() || tenantParam === 'example'
+    ? await (async () => {
+        const store = await getAdminStore();
+        return Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)]);
+      })()
+    : await Promise.all([
+        dataSource.fetchLocations(tenantParam),
+        dataSource.fetchTypes(tenantParam),
+      ]);
 
 const location = locations.find((l) => l.slug === slug);
 if (!location) {

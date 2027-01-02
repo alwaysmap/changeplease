@@ -93,7 +93,8 @@ export async function getAdminStore(): Promise<AdminStore> {
         status: 'Approved',
       });
 
-      // Live public sample directory at `/example` (embedded on the landing page)
+      // Live public fictional sample directory at `/example` (embedded on the landing page).
+      // Strictly 100% fictional businesses with diverse categories, icons, colors, and logos.
       await store.updateTenantSettings('example', {
         displayName: 'Riverbend Community Network',
         mode: 'coalition',
@@ -101,10 +102,22 @@ export async function getAdminStore(): Promise<AdminStore> {
         defaultZoom: 12,
         listedPublicly: true,
         aboutText:
-          'A live sample directory demonstrating how local nonprofits, social enterprises, and neighborhood initiatives appear on an interactive community map.',
+          'A fictional example directory demonstrating how local coalitions and mission-driven businesses appear on an interactive community map.',
         websiteUrl: 'https://example.org/',
       });
 
+      await store.upsertType('example', {
+        key: 'coffee-shop',
+        label: 'Coffee Shop',
+        color: '#5d4037',
+        icon: 'coffee',
+      });
+      await store.upsertType('example', {
+        key: 'bakery',
+        label: 'Bakery',
+        color: '#b45309',
+        icon: 'bakery',
+      });
       await store.upsertType('example', {
         key: 'community-kitchen',
         label: 'Community Kitchen',
@@ -113,7 +126,7 @@ export async function getAdminStore(): Promise<AdminStore> {
       });
       await store.upsertType('example', {
         key: 'youth-hub',
-        label: 'Youth & Learning',
+        label: 'Bookshop & Learning',
         color: '#2563eb',
         icon: 'book',
       });
@@ -125,14 +138,20 @@ export async function getAdminStore(): Promise<AdminStore> {
       });
       await store.upsertType('example', {
         key: 'social-enterprise',
-        label: 'Social Enterprise',
+        label: 'Fair-Trade Goods',
         color: '#7c3aed',
         icon: 'shop',
+      });
+      await store.upsertType('example', {
+        key: 'maker-studio',
+        label: 'Maker & Repair Studio',
+        color: '#0f766e',
+        icon: 'hands',
       });
 
       await store.upsertLocation('example', {
         id: 'example-loc-1',
-        name: 'Harbor & Hearth Kitchen',
+        name: 'Harbor & Hearth Roasters',
         address: '214 State St',
         city: 'Riverbend',
         state: 'WI',
@@ -140,10 +159,12 @@ export async function getAdminStore(): Promise<AdminStore> {
         lng: -89.3895,
         website: 'https://example.org/harbor-hearth',
         mission:
-          'Paid culinary apprenticeship kitchen supporting adults rebuilding careers after housing insecurity.',
+          'Fictional neighborhood coffee roastery and paid 16-week barista apprenticeship supporting adults rebuilding careers after housing insecurity.',
         populationsServed: ['Job Seekers', 'Reentry'],
-        hiringModel: 'Paid 16-week culinary fellowship',
-        type: 'community-kitchen',
+        hiringModel: 'Paid 16-week barista & roasting fellowship',
+        photo: { url: 'https://placehold.co/800x500/5d4037/ffffff?text=Harbor+%26+Hearth+Roasters' },
+        type: 'coffee-shop',
+        types: ['coffee-shop', 'community-kitchen'],
         featured: true,
         status: 'Approved',
       });
@@ -158,15 +179,18 @@ export async function getAdminStore(): Promise<AdminStore> {
         lng: -89.3668,
         website: 'https://example.org/northside-coop',
         mission:
-          'Community workshop offering free bicycle repairs, tool lending, and youth mechanic classes.',
+          'Fictional community workshop offering affordable bicycle repairs, tool lending, and paid youth mechanic apprenticeships.',
         populationsServed: ['Youth', 'Neighbors'],
-        type: 'green-coop',
+        hiringModel: 'Youth apprenticeship & cooperative ownership',
+        photo: { url: 'https://placehold.co/800x500/0f766e/ffffff?text=Northside+Bike+Co-op' },
+        type: 'maker-studio',
+        types: ['maker-studio', 'green-coop'],
         status: 'Approved',
       });
 
       await store.upsertLocation('example', {
         id: 'example-loc-3',
-        name: 'Meadowbrook Youth Studio',
+        name: 'Meadowbrook Bookshop & Studio',
         address: '805 S Park St',
         city: 'Riverbend',
         state: 'WI',
@@ -174,9 +198,12 @@ export async function getAdminStore(): Promise<AdminStore> {
         lng: -89.4018,
         website: 'https://example.org/meadowbrook-studio',
         mission:
-          'After-school recording, design, and coding studio providing free mentorship for local teens.',
+          'Fictional community bookstore and after-school design studio providing paid mentorship and first jobs for local teens.',
         populationsServed: ['Youth'],
+        hiringModel: 'Paid teen employment & mentorship',
+        photo: { url: 'https://placehold.co/800x500/2563eb/ffffff?text=Meadowbrook+Bookshop' },
         type: 'youth-hub',
+        types: ['youth-hub'],
         status: 'Approved',
       });
 
@@ -190,10 +217,12 @@ export async function getAdminStore(): Promise<AdminStore> {
         lng: -89.4176,
         website: 'https://example.org/loom-thread',
         mission:
-          'Fair-wage textile studio and storefront employing refugee and newcomer artisans.',
+          'Fictional fair-wage textile studio and boutique employing refugee and newcomer artisans.',
         populationsServed: ['Refugees & Newcomers'],
         hiringModel: 'Living-wage cooperative employment',
+        photo: { url: 'https://placehold.co/800x500/7c3aed/ffffff?text=Loom+%26+Thread+Goods' },
         type: 'social-enterprise',
+        types: ['social-enterprise', 'maker-studio'],
         status: 'Approved',
       });
 
@@ -207,9 +236,69 @@ export async function getAdminStore(): Promise<AdminStore> {
         lng: -89.3498,
         website: 'https://example.org/cedar-grove',
         mission:
-          'Neighborhood farm stand and greenhouse growing fresh produce for pay-what-you-can markets.',
-        populationsServed: ['Families', 'Seniors'],
+          'Fictional neighborhood farm stand and greenhouse growing fresh produce with paid seasonal jobs for veterans and families.',
+        populationsServed: ['Veterans', 'Families'],
+        hiringModel: 'Seasonal transitional employment',
+        photo: { url: 'https://placehold.co/800x500/15803d/ffffff?text=Cedar+Grove+Urban+Farm' },
         type: 'green-coop',
+        types: ['green-coop'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-6',
+        name: 'Sunrise Crumb Bakery',
+        address: '512 E Washington Ave',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0774,
+        lng: -89.3782,
+        website: 'https://example.org/sunrise-crumb',
+        mission:
+          'Fictional sourdough bakery and pastry training kitchen creating permanent culinary careers for people in recovery.',
+        populationsServed: ['Recovery', 'Job Seekers'],
+        hiringModel: 'Direct hire with on-the-job coaching',
+        photo: { url: 'https://placehold.co/800x500/b45309/ffffff?text=Sunrise+Crumb+Bakery' },
+        type: 'bakery',
+        types: ['bakery', 'coffee-shop'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-7',
+        name: 'Common Table Kitchen',
+        address: '1320 Regent St',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0679,
+        lng: -89.4088,
+        website: 'https://example.org/common-table',
+        mission:
+          'Fictional neighborhood lunch counter and catering social enterprise offering culinary certificates and job placement.',
+        populationsServed: ['Reentry', 'Job Seekers'],
+        hiringModel: 'Transitional culinary training',
+        photo: { url: 'https://placehold.co/800x500/c2410c/ffffff?text=Common+Table+Kitchen' },
+        type: 'community-kitchen',
+        types: ['community-kitchen'],
+        status: 'Approved',
+      });
+
+      await store.upsertLocation('example', {
+        id: 'example-loc-8',
+        name: 'Willow Creek Ceramic Works',
+        address: '910 E Johnson St',
+        city: 'Riverbend',
+        state: 'WI',
+        lat: 43.0846,
+        lng: -89.3765,
+        website: 'https://example.org/willow-creek',
+        mission:
+          'Fictional inclusive pottery studio and gift shop providing supportive studio employment for adults with disabilities.',
+        populationsServed: ['Disability Employment'],
+        hiringModel: 'Inclusive direct hire',
+        photo: { url: 'https://placehold.co/800x500/0f766e/ffffff?text=Willow+Creek+Ceramics' },
+        type: 'maker-studio',
+        types: ['maker-studio', 'social-enterprise'],
         status: 'Approved',
       });
 

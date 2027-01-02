@@ -97,7 +97,6 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
           </div>
           <div class="showcase__qr-preview">
             <div class="showcase__qr-svg" set:html={sampleQrSvg} />
-            <p class="showcase__qr-url" data-qr-url>{sampleQrUrl}</p>
           </div>
         </aside>
       </section>

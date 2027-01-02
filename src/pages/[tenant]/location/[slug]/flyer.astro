@@ -253,7 +253,6 @@ function modeHref(nextMode: 'both' | 'share' | 'coalition'): string {
               Scan to share {location.name} on social media and help more neighbors find us.
             </p>
             <div class="flyer-qr" aria-label={`QR code to share ${location.name}`} set:html={shareQrSvg} />
-            <p class="flyer-url" data-qr-url>{shareTargetUrl}</p>
           </section>
         )}
 
@@ -269,7 +268,6 @@ function modeHref(nextMode: 'both' | 'share' | 'coalition'): string {
               aria-label={`QR code linking to the ${coalitionName} directory map`}
               set:html={coalitionQrSvg}
             />
-            <p class="flyer-url" data-qr-coalition-url>{coalitionTargetUrl}</p>
           </section>
         )}
       </div>

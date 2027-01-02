@@ -12,6 +12,7 @@ interface Props {
   defaultLat?: number;
   defaultLng?: number;
   defaultZoom?: number;
+  disableGeolocation?: boolean;
 }
 
 const {
@@ -22,6 +23,7 @@ const {
   defaultLat = 39.7392,
   defaultLng = -104.9903,
   defaultZoom = 11,
+  disableGeolocation = false,
 } = Astro.props;
 const tenantId = rawTenantId ?? tenantSlug;
 
@@ -127,6 +129,7 @@ for (const l of approved) {
       data-default-lat={defaultLat}
       data-default-lng={defaultLng}
       data-default-zoom={defaultZoom}
+      data-disable-geolocation={disableGeolocation ? '1' : undefined}
     >
       {/* Visible only while .map-wrap--loading is set (see the script: we
           wait for geolocation before revealing the map on return visits to
@@ -1474,6 +1477,7 @@ for (const l of approved) {
   // The .map-wrap--loading class is applied SSR (in the markup above) so
   // the map is never visible before it's been framed correctly. Every
   // initial-positioning path below MUST call revealMap() once it's done.
+  const disableGeolocation = mapEl.dataset.disableGeolocation === '1';
   const focusSlug = readFocusFromUrl();
   if (focusSlug && focusOnSlug(focusSlug)) {
     // flyTo is animated; wait for the moveend to reveal so the user doesn't
@@ -1485,7 +1489,18 @@ for (const l of approved) {
     // but we want distances anchored to "you" once permission is granted.
     // Skipping this was why repeated reloads of a ?focus= URL never
     // prompted for geolocation.
-    autoLocate();
+    if (!disableGeolocation) {
+      autoLocate();
+    }
+  } else if (disableGeolocation) {
+    // Example/sample maps stay centered on their fictional businesses instead
+    // of prompting for GPS and jumping to an empty part of the map.
+    if (map.loaded()) {
+      revealWithAllLocations();
+    } else {
+      map.once('load', revealWithAllLocations);
+      window.setTimeout(revealWithAllLocations, 2500);
+    }
   } else {
     (async () => {
       const granted = await isGeolocationGranted();

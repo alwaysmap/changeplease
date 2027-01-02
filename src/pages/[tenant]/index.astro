@@ -26,21 +26,14 @@ if (tenant && campaignCode) {
   }
 }
 
-let [locations, types] = tenant
-  ? isFixtureAuthMode()
+const [locations, types] = tenant
+  ? isFixtureAuthMode() || tenantParam === 'example'
     ? await Promise.all([store.listLocations(tenantParam), store.listTypes(tenantParam)])
     : await Promise.all([
         dataSource.fetchLocations(tenantParam),
         dataSource.fetchTypes(tenantParam),
       ])
   : [[], []];
-
-if (tenant && tenantParam === 'example' && locations.length === 0) {
-  [locations, types] = await Promise.all([
-    store.listLocations(tenantParam),
-    store.listTypes(tenantParam),
-  ]);
-}
 ---
 {tenant ? (
   <Base
@@ -49,7 +42,15 @@ if (tenant && tenantParam === 'example' && locations.length === 0) {
     tenantSlug={tenantParam}
     brandName={tenant.displayName}
   >
-    <Locator locations={locations} types={types} tenantId={tenantParam} />
+    <Locator
+      locations={locations}
+      types={types}
+      tenantId={tenantParam}
+      defaultLat={tenant.defaultCenter.lat}
+      defaultLng={tenant.defaultCenter.lng}
+      defaultZoom={tenant.defaultZoom}
+      disableGeolocation={tenantParam === 'example'}
+    />
   </Base>
 ) : (
   <NotFound
