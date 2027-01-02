@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -61,5 +61,25 @@ describe('CI & release Playwright/Cloud Run hardening', () => {
 
     expect(ci).toContain('Acquire::http::Timeout "15"');
     expect(ci).toContain('Acquire::Retries "3"');
+  });
+
+  it('decommissions legacy Cloudflare Pages scripts, env vars, and deploy hooks', () => {
+    expect(existsSync(resolve(ROOT, 'scripts/setup-cloudflare.mjs'))).toBe(false);
+
+    const pkg = readRepoFile('package.json');
+    expect(pkg).not.toContain('setup:cloudflare');
+    expect(pkg).not.toContain('setup-cloudflare.mjs');
+
+    const envExample = readRepoFile('.env.example');
+    expect(envExample).not.toContain('CLOUDFLARE_');
+    expect(envExample).not.toContain('pages.dev');
+
+    const doctor = readRepoFile('scripts/doctor.mjs');
+    expect(doctor).not.toContain('CLOUDFLARE_');
+    expect(doctor).not.toContain('api.cloudflare.com');
+
+    const appsScript = readRepoFile('scripts/apps-script.gs');
+    expect(appsScript).not.toContain('CLOUDFLARE_DEPLOY_HOOK_URL');
+    expect(appsScript).not.toContain('api.cloudflare.com');
   });
 });
