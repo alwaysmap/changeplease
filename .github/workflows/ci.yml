@@ -5,7 +5,6 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -15,6 +14,7 @@ jobs:
   tdd-and-lint:
     name: 1. TDD History & Lint (Fail-Fast)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +27,7 @@ jobs:
     name: 2. Unit Coverage & Firestore Rules
     needs: tdd-and-lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -37,6 +38,7 @@ jobs:
     name: 3a. SSR Build & WCAG A11y
     needs: unit-and-rules
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -47,6 +49,13 @@ jobs:
     name: 3b. E2E (${{ matrix.project }})
     needs: unit-and-rules
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
+      options: --ipc=host
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      MISE_DISABLE_TOOLS: java,terraform
     strategy:
       fail-fast: true
       matrix:
@@ -59,13 +68,51 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+        with:
+          install_args: node pnpm
+          cache_key_prefix: mise-playwright-container-v0
       - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright browsers and apt archives (bare-runner fallback)
+        if: env.PLAYWRIGHT_BROWSERS_PATH != '/ms-playwright'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-apt-debs
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ matrix.project }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright browser for ${{ matrix.project }}
         run: |
           if [[ "${{ matrix.project }}" == webkit* ]]; then
-            pnpm exec playwright install --with-deps webkit
+            BROWSER="webkit"
           else
-            pnpm exec playwright install --with-deps chromium
+            BROWSER="chromium"
+          fi
+          BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+          READY=0
+          if [[ "$BROWSER" == "webkit" ]]; then
+            compgen -G "${BROWSERS_DIR}/webkit-*" > /dev/null && READY=1
+          else
+            compgen -G "${BROWSERS_DIR}/chromium-*" > /dev/null && compgen -G "${BROWSERS_DIR}/chromium_headless_shell-*" > /dev/null && READY=1
+          fi
+          if [[ "$READY" -eq 1 ]]; then
+            echo "Using pre-installed Playwright ${BROWSER} from ${BROWSERS_DIR}"
+            exit 0
+          fi
+          APT_CACHE_DIR="$HOME/.cache/playwright-apt-debs"
+          mkdir -p "$APT_CACHE_DIR"
+          SUDO=""
+          if [ "$(id -u)" -ne 0 ] && command -v sudo > /dev/null 2>&1; then
+            SUDO="sudo"
+          fi
+          if [ -d /etc/apt/apt.conf.d ]; then
+            printf 'Acquire::http::Timeout "15";\nAcquire::https::Timeout "15";\nAcquire::Retries "3";\n' | $SUDO tee /etc/apt/apt.conf.d/99-fast-failover > /dev/null
+          fi
+          if compgen -G "${APT_CACHE_DIR}/*.deb" > /dev/null; then
+            $SUDO dpkg -i "${APT_CACHE_DIR}"/*.deb || $SUDO apt-get install -f -y
+            pnpm exec playwright install "$BROWSER"
+          else
+            pnpm exec playwright install --with-deps "$BROWSER"
+            cp -n /var/cache/apt/archives/*.deb "$APT_CACHE_DIR"/ 2>/dev/null || true
           fi
       - name: Run Playwright E2E (${{ matrix.project }})
         run: |
