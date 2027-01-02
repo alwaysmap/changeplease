@@ -65,6 +65,18 @@ test.describe('Landing page mobile layout & live /example sample map', () => {
     expect(frameBox).not.toBeNull();
     expect(frameBox!.width).toBeGreaterThan(200);
     expect(frameBox!.x + frameBox!.width).toBeLessThanOrEqual(viewport.width + 1);
+    // Sample map iframe must appear completely above the fold on both mobile and desktop viewports
+    expect(frameBox!.y).toBeLessThan(viewport.height);
+    expect(frameBox!.y + frameBox!.height).toBeLessThanOrEqual(viewport.height);
+
+    // Pronunciation eyebrow sits lower on the page (below the sample map, not above the hero H1)
+    const sampleMapBox = await page.locator('figure.sample-map').boundingBox();
+    const eyebrowBox = await page
+      .locator('.eyebrow', { hasText: /easy maps/i })
+      .boundingBox();
+    expect(sampleMapBox).not.toBeNull();
+    expect(eyebrowBox).not.toBeNull();
+    expect(eyebrowBox!.y).toBeGreaterThanOrEqual(sampleMapBox!.y + sampleMapBox!.height - 1);
 
     // Sample map iframe renders real interactive pins from /example
     const frame = page.frameLocator('iframe[src^="/example/embed"]');
