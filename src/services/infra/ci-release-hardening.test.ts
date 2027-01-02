@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = resolve(process.cwd());
+const readRepoFile = (relPath: string): string => readFileSync(resolve(ROOT, relPath), 'utf8');
+
+function readLockedPlaywrightVersion(): string {
+  const lockfile = readRepoFile('pnpm-lock.yaml');
+  const match = lockfile.match(
+    /'@playwright\/test':\s*\n\s*specifier:[^\n]+\n\s*version:\s*([^\s(]+)/,
+  );
+  return match?.[1] ?? '';
+}
+
+describe('CI & release Playwright/Cloud Run hardening', () => {
+  it('runs E2E inside the pre-baked Playwright container pinned to pnpm-lock.yaml', () => {
+    const playwrightVersion = readLockedPlaywrightVersion();
+    expect(playwrightVersion).not.toBe('');
+
+    const ci = readRepoFile('.github/workflows/ci.yml');
+    expect(ci).toContain(`image: mcr.microsoft.com/playwright:v${playwrightVersion}-resolute`);
+    expect(ci).toContain('options: --ipc=host');
+    expect(ci).toContain('PLAYWRIGHT_BROWSERS_PATH: /ms-playwright');
+    expect(ci).toContain('MISE_DISABLE_TOOLS: java,terraform');
+    expect(ci).toContain('install_args: node pnpm');
+    expect(ci).toContain('cache_key_prefix: mise-playwright-container-v0');
+    expect(ci).toContain('Using pre-installed Playwright ${BROWSER} from ${BROWSERS_DIR}');
+  });
+
+  it('caches Playwright browsers and apt archives as a bare-runner fallback', () => {
+    const ci = readRepoFile('.github/workflows/ci.yml');
+
+    expect(ci).toContain("if: env.PLAYWRIGHT_BROWSERS_PATH != '/ms-playwright'");
+    expect(ci).toContain('uses: actions/cache@v4');
+    expect(ci).toContain('~/.cache/ms-playwright');
+    expect(ci).toContain('~/.cache/playwright-apt-debs');
+    expect(ci).toContain('dpkg -i');
+  });
+
+  it('avoids duplicate CI runs on version tags while preserving PR, main, and workflow_call triggers', () => {
+    const ci = readRepoFile('.github/workflows/ci.yml');
+
+    expect(ci).toContain('workflow_call:');
+    expect(ci).toContain('pull_request:');
+    expect(ci).toContain('branches: [main]');
+    expect(ci).not.toMatch(/tags:\s*\[/);
+  });
+
+  it('serializes Cloud Run releases, bounds job timeouts, and sets apt fast-failover', () => {
+    const ci = readRepoFile('.github/workflows/ci.yml');
+    const release = readRepoFile('.github/workflows/release.yml');
+
+    expect(release).toContain('group: cloud-run-release');
+    expect(release).toContain('cancel-in-progress: true');
+    expect(release).toMatch(/deploy:[\s\S]*?timeout-minutes:\s*\d+/);
+
+    const ciTimeoutMatches = ci.match(/^\s*timeout-minutes:\s*\d+/gm) ?? [];
+    expect(ciTimeoutMatches.length).toBeGreaterThanOrEqual(4);
+
+    expect(ci).toContain('Acquire::http::Timeout "15"');
+    expect(ci).toContain('Acquire::Retries "3"');
+  });
+});
