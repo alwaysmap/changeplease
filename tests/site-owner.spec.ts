@@ -120,7 +120,7 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     await joinForm
       .locator('textarea[name="joinNote"]')
       .fill(`Expanding ${bizName} to Denver partners.`);
-    await joinForm.getByRole('button', { name: /request to join organizations/i }).click();
+    await joinForm.getByRole('button', { name: /request to join/i }).click();
 
     await expect(page.locator('#owner-join-requests')).toContainText(bizName);
     await expect(page.locator('#owner-join-requests')).toContainText('Pending approval');

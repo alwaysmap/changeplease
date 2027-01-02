@@ -27,12 +27,23 @@ test.describe('Mobile phone role scenarios — Business Owner, Org Admin, and Si
     await page.locator('#portal-draft-form input[name="types"][value="bakery"]').check();
     await page.locator('#portal-draft-form input[name="types"][value="community"]').check();
 
-    // 1-tap address geocoding
-    await page.locator('#portal-draft-form input[name="address"]').fill('5767 S Rapp St');
-    await page.locator('#portal-draft-form input[name="city"]').fill('Littleton');
-    await page.locator('#portal-draft-form input[name="state"]').fill('CO');
+    // Single location search box + interactive draggable pin map (no "geocode" jargon)
+    const portalText = ((await page.locator('.portal-shell').textContent()) ?? '').toLowerCase();
+    expect(portalText).not.toContain('geocode');
+    expect(portalText).not.toContain('organization slug');
+    expect(portalText).not.toContain('riverbend community network');
+
+    await page.locator('#portal-location-search').fill('5767 S Rapp St, Littleton, CO');
     await page.locator('#portal-geocode-btn').click();
     await expect(page.locator('#portal-geocode-status')).toContainText('Pinned');
+    await expect(page.locator('#portal-pin-map')).toBeVisible();
+
+    // Optional collapsible display-address override lets the owner customize what customers see
+    const addressOverride = page.locator('#portal-address-override');
+    await addressOverride.locator('summary').click();
+    await addressOverride.locator('input[name="address"]').fill('5767 S Rapp St, Suite 200');
+    await addressOverride.locator('input[name="city"]').fill('Littleton');
+    await addressOverride.locator('input[name="state"]').fill('CO');
 
     // Submit draft
     await page.getByRole('button', { name: /submit for approval/i }).click();
