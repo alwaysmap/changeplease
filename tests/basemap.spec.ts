@@ -308,6 +308,11 @@ test('embedded map renders geospatial basemap tiles and matches main map visuals
     .toBeGreaterThanOrEqual(4);
 
   // Clicking the topmost pin activates it and opens the same MapLibre .popup as the main map.
+  // Embed pins must preserve natural DOM stacking order (no inline zIndex overrides).
+  const inlineZIndexes = await page.locator('.cafe-pin.embed-pin').evaluateAll((els) =>
+    els.map((el) => (el as HTMLElement).style.zIndex).filter(Boolean),
+  );
+  expect(inlineZIndexes).toEqual([]);
   const topPin = page.locator('.cafe-pin.embed-pin').last();
   await topPin.click();
   await expect(topPin).toHaveClass(/cafe-pin--active/);
