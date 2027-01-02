@@ -51,9 +51,11 @@ test.describe('Phase 4 — Business photo upload, replace, remove & role default
     await expect(page.locator('#draft-action-status')).toContainText(/approved/i);
 
     // 6. Verify listedPublicly opt-in checkbox is present in Organization Settings
+    await page.getByRole('tab', { name: /settings/i }).click();
     await expect(page.locator('input[name="listedPublicly"]')).toBeVisible();
 
     // 7. Visit the business detail page and verify the uploaded photo loads cleanly
+    await page.getByRole('tab', { name: /businesses/i }).click();
     const firstBizLink = page.locator('#locations-table tbody tr a').first();
     const bizHref = (await firstBizLink.getAttribute('href')) ?? '';
     const firstLocId = (await page.locator('#locations-table tbody tr').first().getAttribute('data-location-id')) ?? '';

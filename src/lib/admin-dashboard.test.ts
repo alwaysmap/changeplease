@@ -5,35 +5,48 @@ import {
   filterPublicDirectoryBusinesses,
 } from './admin-dashboard';
 import type { Location, Tenant } from '../services/schemas';
+import { LocationSchema } from '../services/schemas';
 
 const makeTenant = (overrides: Partial<Tenant>): Tenant => ({
   schemaVersion: 1,
   slug: 'denver',
   displayName: 'Denver Coalition',
   mode: 'coalition',
+  defaultCenter: { lat: 39.7392, lng: -104.9903 },
+  defaultZoom: 11,
   releaseChannel: 'stable',
   listedPublicly: true,
   aboutText: '',
+  websiteUrl: null,
+  heroGraphic: null,
+  createdAt: null,
   ...overrides,
 });
 
-const makeLocation = (overrides: Partial<Location>): Location => ({
-  schemaVersion: 1,
-  id: 'loc-1',
-  name: 'Sunrise Coffee',
-  slug: 'sunrise-coffee',
-  type: 'coffee-shop',
-  types: ['coffee-shop'],
-  address: '100 Main St',
-  city: 'Denver',
-  state: 'CO',
-  lat: 39.74,
-  lng: -104.99,
-  status: 'active',
-  mission: 'Youth barista training.',
-  ownerUids: [],
-  ...overrides,
-});
+const makeLocation = (overrides: Partial<Location>): Location =>
+  LocationSchema.parse({
+    schemaVersion: 1,
+    id: 'loc-1',
+    name: 'Sunrise Coffee',
+    slug: 'sunrise-coffee',
+    type: 'coffee-shop',
+    types: ['coffee-shop'],
+    address: '100 Main St',
+    city: 'Denver',
+    state: 'CO',
+    lat: 39.74,
+    lng: -104.99,
+    website: null,
+    status: 'Approved',
+    mission: 'Youth barista training.',
+    populationsServed: [],
+    hiringModel: '',
+    photo: null,
+    featured: false,
+    lastModified: null,
+    ownerUids: [],
+    ...overrides,
+  });
 
 describe('collectPublicDirectoryBusinesses', () => {
   it('collects active public businesses from other public tenants and excludes already-added ones', () => {
@@ -62,9 +75,9 @@ describe('collectPublicDirectoryBusinesses', () => {
         }),
         makeLocation({
           id: 'b3',
-          name: 'Archived Shop',
-          slug: 'archived-shop',
-          status: 'archived',
+          name: 'Hidden Shop',
+          slug: 'hidden-shop',
+          status: 'Hidden',
           city: 'Boulder',
         }),
       ],
@@ -121,7 +134,7 @@ describe('collectPublicDirectoryBusinesses', () => {
         state: 'WI',
         lat: 43.073,
         lng: -89.4,
-        mission: 'Community bike repair.',
+        mission: 'Neighborhood bike repair.',
       },
     ];
 
@@ -160,5 +173,109 @@ describe('buildAdminActionSummary', () => {
       headline: '1 item needs your review',
       detail: '1 business edit',
     });
+
+    expect(buildAdminActionSummary({ pendingJoinRequests: 1, pendingDrafts: 2 })).toEqual({
+      total: 3,
+      hasActions: true,
+      headline: '3 items need your review',
+      detail: '1 business join request · 2 business edits',
+    });
+  });
+});
+
+describe('tabs and dialog helpers', () => {
+  it('wires click and arrow-key tab switching plus dialog backdrop light dismiss', async () => {
+    const { initTabs, wireDialogLightDismiss } = await import('./tabs');
+
+    type Listener = (ev: { key?: string; target?: unknown; preventDefault?: () => void }) => void;
+    const makeEl = (attrs: Record<string, string> = {}) => {
+      const listeners: Record<string, Listener[]> = {};
+      return {
+        attrs: { ...attrs },
+        dataset: { tabPanel: attrs['data-tab-panel'] ?? '' },
+        tabIndex: 0,
+        hidden: false,
+        focused: false,
+        scrolled: false,
+        closedWith: null as string | null,
+        setAttribute(k: string, v: string) {
+          this.attrs[k] = v;
+        },
+        addEventListener(type: string, fn: Listener) {
+          (listeners[type] ??= []).push(fn);
+        },
+        dispatch(type: string, ev: { key?: string; target?: unknown; preventDefault?: () => void } = {}) {
+          for (const fn of listeners[type] ?? []) fn(ev);
+        },
+        scrollIntoView() {
+          this.scrolled = true;
+        },
+        focus() {
+          this.focused = true;
+        },
+        close(val: string) {
+          this.closedWith = val;
+        },
+      };
+    };
+
+    const tab1 = makeEl({ 'data-tab-panel': 'p1' });
+    const tab2 = makeEl({ 'data-tab-panel': 'p2' });
+    const panel1 = makeEl();
+    const panel2 = makeEl();
+    panel2.hidden = true;
+
+    const tablist = {
+      querySelectorAll: () => [tab1, tab2],
+    };
+    const container = {
+      querySelector(sel: string) {
+        if (sel === '[role="tablist"]') return tablist;
+        if (sel === '#p1') return panel1;
+        if (sel === '#p2') return panel2;
+        return null;
+      },
+    };
+    const root = {
+      querySelectorAll: () => [container],
+    } as unknown as ParentNode;
+
+    const origCss = globalThis.CSS;
+    (globalThis as unknown as { CSS: { escape: (s: string) => string } }).CSS = {
+      escape: (s: string) => s,
+    };
+    try {
+      initTabs(root);
+      tab2.dispatch('click');
+      expect(tab2.attrs['aria-selected']).toBe('true');
+      expect(tab1.attrs['aria-selected']).toBe('false');
+      expect(panel1.hidden).toBe(true);
+      expect(panel2.hidden).toBe(false);
+
+      let prevented = false;
+      tab2.dispatch('keydown', { key: 'ArrowLeft', preventDefault: () => { prevented = true; } });
+      expect(prevented).toBe(true);
+      expect(tab1.focused).toBe(true);
+      expect(panel1.hidden).toBe(false);
+
+      tab1.dispatch('keydown', { key: 'ArrowRight', preventDefault: () => {} });
+      expect(tab2.focused).toBe(true);
+
+      tab2.dispatch('keydown', { key: 'Home', preventDefault: () => {} });
+      expect(tab1.attrs['aria-selected']).toBe('true');
+
+      tab1.dispatch('keydown', { key: 'End', preventDefault: () => {} });
+      expect(tab2.attrs['aria-selected']).toBe('true');
+    } finally {
+      (globalThis as unknown as { CSS: typeof origCss }).CSS = origCss;
+    }
+
+    const dlg = makeEl();
+    wireDialogLightDismiss(null);
+    wireDialogLightDismiss(dlg as unknown as HTMLDialogElement);
+    dlg.dispatch('click', { target: {} });
+    expect(dlg.closedWith).toBeNull();
+    dlg.dispatch('click', { target: dlg });
+    expect(dlg.closedWith).toBe('backdrop');
   });
 });

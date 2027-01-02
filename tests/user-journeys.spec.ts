@@ -13,12 +13,15 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin/);
 
-    // 2. Create a new business in Admin
+    // 2. Create a new business in Admin via the Add a Business modal
+    await page.locator('#open-add-business-btn').click();
+    await page.locator('#mode-create-btn').click();
     const addBizForm = page.locator('#add-location-form');
     await addBizForm.locator('input[name="name"]').fill(bizName);
     await addBizForm.locator('input[name="address"]').fill('1234 Impact Way');
     await addBizForm.locator('input[name="city"]').fill('Denver');
     await addBizForm.locator('input[name="state"]').fill('CO');
+    await addBizForm.locator('.coords-details summary').click();
     await addBizForm.locator('input[name="lat"]').fill('39.74');
     await addBizForm.locator('input[name="lng"]').fill('-104.99');
     await addBizForm.locator('textarea[name="mission"]').fill('Non-linear journey mission.');
@@ -34,26 +37,30 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await page.goto('/denver');
     await expect(page.getByText(bizName).first()).toBeVisible();
 
-    // 4. Hop back to Admin -> add a coalition member / business owner -> then remove (undo)
+    // 4. Hop back to Admin -> Team tab -> add a member -> then remove (undo)
     await page.goto('/denver/admin');
+    await page.getByRole('tab', { name: /team/i }).click();
     const memberForm = page.locator('#add-member-form');
     const memberEmail = `member-${tag}@example.org`;
     await memberForm.locator('input[name="displayName"]').fill('Sam Coalition');
     await memberForm.locator('input[name="email"]').fill(memberEmail);
     await memberForm.locator('select[name="role"]').selectOption('business_owner');
     await memberForm.getByRole('button', { name: /add member/i }).click();
+    await page.getByRole('tab', { name: /team/i }).click();
     await expect(page.locator('#members-table')).toContainText(memberEmail);
 
     const memberRow = page.locator('#members-table tbody tr', { hasText: memberEmail });
     await memberRow.getByRole('button', { name: /remove/i }).click();
     await expect(page.locator('#members-table')).not.toContainText(memberEmail);
 
-    // 5. Create a QR tracking campaign for the new business
+    // 5. Switch to QR & Embed tab -> create a QR tracking campaign for the new business
+    await page.getByRole('tab', { name: /qr & embed/i }).click();
     const campForm = page.locator('#add-campaign-form');
     await campForm.locator('select[name="locationId"]').selectOption({ label: bizName });
     await campForm.locator('input[name="name"]').fill('Farmers Market');
     await campForm.locator('input[name="code"]').fill(campCode);
     await campForm.getByRole('button', { name: /create tracking link/i }).click();
+    await page.getByRole('tab', { name: /qr & embed/i }).click();
     await expect(page.locator('#campaigns-table')).toContainText(campCode);
 
     // 6. Open the printable counter flyer and verify BOTH local SVG QR codes
@@ -80,14 +87,16 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await expect(page.locator('[data-share-panel] a[href*="linkedin.com"]')).toBeVisible();
     await expect(page.locator('[data-share-panel] a[href*="facebook.com"]')).toBeVisible();
 
-    // 8. Hop back to Admin -> verify rolled-up scan count incremented -> delete campaign (undo)
+    // 8. Hop back to Admin -> QR & Embed tab -> verify rolled-up scan count incremented -> delete campaign (undo)
     await page.goto('/denver/admin');
+    await page.getByRole('tab', { name: /qr & embed/i }).click();
     const campRow = page.locator('#campaigns-table tbody tr', { hasText: campCode });
     await expect(campRow).toContainText('1');
     await campRow.getByRole('button', { name: /delete/i }).click();
     await expect(page.locator('#campaigns-table')).not.toContainText(campCode);
 
-    // 9. Delete the test business (undo) -> verify it disappears from Admin and public map
+    // 9. Switch back to Businesses tab -> delete the test business (undo) -> verify it disappears
+    await page.getByRole('tab', { name: /businesses/i }).click();
     const bizRowAgain = page.locator('#locations-table tbody tr', { hasText: bizName });
     await bizRowAgain.getByRole('button', { name: /delete/i }).click();
     await expect(page.locator('#locations-table')).not.toContainText(bizName);
@@ -122,11 +131,12 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await expect(page.locator('.embed-pin')).toHaveCount(1);
     await expect(page.locator('#embed-card')).toBeVisible();
 
-    // 3. Embed Builder in Admin updates iframe snippet between tenant-wide and single-business
+    // 3. Embed Builder in Admin (QR & Embed tab) updates iframe snippet between tenant-wide and single-business
     await page.goto('/denver/login?next=/denver/admin');
     await page.getByRole('button', { name: /organization admin/i }).click();
     await expect(page).toHaveURL(/\/denver\/admin/);
 
+    await page.getByRole('tab', { name: /qr & embed/i }).click();
     const snippetArea = page.locator('#embed-snippet');
     await expect(snippetArea).toBeVisible();
     expect(await snippetArea.inputValue()).toContain('/denver/embed');

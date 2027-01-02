@@ -131,7 +131,7 @@ describe('resolveRoleBanner', () => {
 
     const adminOnAdmin = resolveRoleBanner(admin, '/denver/admin', 'denver');
     expect(adminOnAdmin.isViewingPublic).toBe(false);
-    expect(adminOnAdmin.viewContextLabel).toBe('Org Admin Dashboard');
+    expect(adminOnAdmin.viewContextLabel).toBe('Directory Admin');
     expect(adminOnAdmin.primaryAction).toEqual({ label: 'View Public Map', href: '/denver' });
     expect(adminOnAdmin.secondaryAction).toEqual({ label: 'Owner Portal', href: '/denver/portal' });
 

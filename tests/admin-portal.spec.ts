@@ -46,6 +46,7 @@ test.describe('Phase 2 — Auth, Business Owner Portal & Regional Admin Dashboar
     await expect(page.locator('#draft-action-status')).toContainText(/approved/i);
 
     // 6. Verify org settings & export endpoints are accessible to admin
+    await page.getByRole('tab', { name: /settings/i }).click();
     await expect(page.locator('select[name="releaseChannel"]')).toBeVisible();
     const exportResp = await page.request.get('/api/denver/admin/export?format=json');
     expect(exportResp.status()).toBe(200);

@@ -37,7 +37,7 @@ export function resolveRoleBanner(
   const viewContextLabel = inSiteOwner
     ? 'Site Owner Console'
     : inAdmin
-      ? 'Org Admin Dashboard'
+      ? 'Directory Admin'
       : inPortal
         ? 'Business Owner Portal'
         : 'Viewing Public Site';

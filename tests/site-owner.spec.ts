@@ -107,6 +107,7 @@ test.describe('Phase 5 — Platform Hub, Enrollment, Site Owner APIs & Bulk Expo
     await page.getByRole('button', { name: /business owner/i }).click();
     await expect(page).toHaveURL(/\/portland-arts\/portal$/);
 
+    await page.getByRole('tab', { name: /organizations/i }).click();
     const joinForm = page.locator('#join-orgs-form');
     await expect(joinForm).toBeVisible();
     // Uncheck any pre-checked default business and explicitly pick our test business

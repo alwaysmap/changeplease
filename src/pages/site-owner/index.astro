@@ -27,195 +27,293 @@ const [tenants, enrollments, siteOwners] = await Promise.all([
 ---
 
 <Base
-  title="Site Owner Dashboard"
+  title="Site Owner Console"
   description="Manage organization enrollments, directories, and full-platform exports."
 >
   <section class="owner-shell">
     <header class="owner-header">
       <div>
-        <h1>Site Owner Dashboard</h1>
+        <h1>Site Owner Console</h1>
         <p class="owner-sub">Signed in as <strong>{user.displayName}</strong> ({user.email})</p>
       </div>
       <div class="owner-actions">
         <a href="/platform">Platform Hub</a>
-        <a class="btn-outline" href="/api/site-owner/export">Export Full Platform JSON</a>
+        <a class="btn-outline" href="/api/site-owner/export">Export Platform JSON</a>
       </div>
     </header>
 
-    <section class="owner-panel" aria-labelledby="enrollments-heading">
-      <h2 id="enrollments-heading">Pending Enrollment Requests ({enrollments.length})</h2>
-      {enrollments.length === 0 ? (
-        <p class="owner-sub">No pending enrollment requests.</p>
-      ) : (
-        <table id="enrollments-table" class="owner-table">
-          <thead>
-            <tr>
-              <th>Applicant</th>
-              <th>Type</th>
-              <th>Slug</th>
-              <th>Contact</th>
-              <th>Home Page</th>
-              <th>Review</th>
-            </tr>
-          </thead>
-          <tbody>
-            {enrollments.map((enr) => (
-              <tr data-enrollment-id={enr.id}>
-                <td data-label="Applicant">
-                  <strong>{enr.displayName}</strong>
-                  {enr.region && <span class="cell-sub">{enr.region}</span>}
-                </td>
-                <td data-label="Type">
-                  <span
-                    class:list={[
-                      'type-badge',
-                      enr.mode === 'single' ? 'type-badge--single' : 'type-badge--coalition',
-                    ]}
-                  >
-                    {enr.mode === 'single' ? 'Individual Business' : 'Organization / Coalition'}
-                  </span>
-                </td>
-                <td data-label="Slug"><code>/{enr.slug}</code></td>
-                <td data-label="Contact">{enr.contactEmail}</td>
-                <td data-label="Home Page">
-                  {enr.listedPublicly ? 'Listed publicly' : 'Unlisted'}
-                </td>
-                <td data-label="Review" class="row-actions">
-                  <a
-                    class="btn-sm btn-primary"
-                    href={`/site-owner/enrollments/${encodeURIComponent(enr.id)}`}
-                  >
-                    Review request
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+    {/* === Quick Platform Overview === */}
+    <div class="stat-strip" aria-label="Platform overview">
+      <div class="stat-card">
+        <span class="stat-card__value">{tenants.length}</span>
+        <span class="stat-card__label">Directories</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card__value">{enrollments.length}</span>
+        <span class="stat-card__label">Pending Enrollments</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card__value">{siteOwners.length}</span>
+        <span class="stat-card__label">Site Owners</span>
+      </div>
+    </div>
 
-    <section class="owner-panel" aria-labelledby="tenants-heading">
-      <h2 id="tenants-heading">Active Directories ({tenants.length})</h2>
-      <table id="tenants-table" class="owner-table">
-        <thead>
-          <tr>
-            <th>Directory</th>
-            <th>Type</th>
-            <th>Slug</th>
-            <th>Home Page</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tenants.map((t) => (
-            <tr data-tenant-slug={t.slug}>
-              <td data-label="Directory">
-                <a href={`/${encodeURIComponent(t.slug)}`}>{t.displayName}</a>
-              </td>
-              <td data-label="Type">
-                <span
-                  class:list={[
-                    'type-badge',
-                    t.mode === 'single' ? 'type-badge--single' : 'type-badge--coalition',
-                  ]}
-                >
-                  {t.mode === 'single' ? 'Individual Business' : 'Organization / Coalition'}
-                </span>
-              </td>
-              <td data-label="Slug"><code>/{t.slug}</code></td>
-              <td data-label="Home Page">
-                {t.listedPublicly ? 'Listed publicly' : 'Unlisted'}
-              </td>
-              <td data-label="Actions" class="row-actions">
-                <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}`}>
-                  Map
-                </a>
-                <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}/admin`}>
-                  Admin
-                </a>
-                <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}/portal`}>
-                  Portal
-                </a>
-                <button
-                  type="button"
-                  class="btn-sm btn-danger"
-                  data-delete-tenant={t.slug}
-                >
-                  Delete
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-    <section class="owner-panel" aria-labelledby="site-owners-heading">
-      <h2 id="site-owners-heading">Site Owners ({siteOwners.length})</h2>
-      <p class="owner-sub">
-        Add backup Site Owners so there is never a single point of failure. The final remaining
-        Site Owner cannot be removed.
-      </p>
-      <form id="add-site-owner-form" class="owner-inline-form">
-        <input
-          type="email"
-          name="email"
-          required
-          placeholder="co-owner@example.org"
-          aria-label="New Site Owner email"
-        />
-        <input
-          type="text"
-          name="displayName"
-          placeholder="Display name (optional)"
-          aria-label="New Site Owner display name"
-        />
-        <button type="submit" class="btn-sm btn-primary">Add Site Owner</button>
-      </form>
-      <p id="site-owner-status" class="owner-sub" role="status" hidden></p>
-      <table id="site-owners-table" class="owner-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {siteOwners.map((owner) => (
-            <tr data-site-owner-id={owner.id}>
-              <td>{owner.displayName}</td>
-              <td>{owner.email}</td>
-              <td class="row-actions">
-                <button
-                  type="button"
-                  class="btn-sm btn-danger"
-                  data-remove-site-owner={owner.id}
-                  disabled={siteOwners.length <= 1}
-                >
-                  Remove
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+    {/* === Upfront Action Items: Pending Enrollment Requests === */}
+    {enrollments.length > 0 ? (
+      <section
+        class="action-strip action-strip--attention"
+        aria-labelledby="enrollments-heading"
+      >
+        <div class="action-strip__head">
+          <div>
+            <h2 id="enrollments-heading" class="action-strip__title">
+              Action Items · Pending Enrollment Requests ({enrollments.length})
+            </h2>
+            <p class="action-strip__detail">
+              Review and approve new organizations or individual businesses applying to join.
+            </p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="enrollments-table" class="owner-table card-table">
+            <thead>
+              <tr>
+                <th>Applicant</th>
+                <th>Type</th>
+                <th>Slug</th>
+                <th>Contact</th>
+                <th>Home Page</th>
+                <th>Review</th>
+              </tr>
+            </thead>
+            <tbody>
+              {enrollments.map((enr) => (
+                <tr data-enrollment-id={enr.id}>
+                  <td data-label="Applicant">
+                    <strong>{enr.displayName}</strong>
+                    {enr.region && <span class="cell-sub">{enr.region}</span>}
+                  </td>
+                  <td data-label="Type">
+                    <span
+                      class:list={[
+                        'type-badge',
+                        enr.mode === 'single' ? 'type-badge--single' : 'type-badge--coalition',
+                      ]}
+                    >
+                      {enr.mode === 'single' ? 'Individual Business' : 'Organization / Coalition'}
+                    </span>
+                  </td>
+                  <td data-label="Slug"><code>/{enr.slug}</code></td>
+                  <td data-label="Contact">{enr.contactEmail}</td>
+                  <td data-label="Home Page">
+                    {enr.listedPublicly ? 'Listed publicly' : 'Unlisted'}
+                  </td>
+                  <td data-label="Review" class="row-actions">
+                    <a
+                      class="btn-sm btn-primary"
+                      href={`/site-owner/enrollments/${encodeURIComponent(enr.id)}`}
+                    >
+                      Review request
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ) : (
+      <div class="action-strip action-strip--clear" role="status">
+        <p class="action-strip__title">✓ All caught up — no pending enrollment requests.</p>
+      </div>
+    )}
+
+    {/* === Tabbed Site Owner Workspace === */}
+    <div class="ui-tabs" data-tabs>
+      <div class="ui-tablist" role="tablist" aria-label="Site Owner sections">
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-owner-directories"
+          aria-selected="true"
+          tabindex="0"
+          data-tab-panel="panel-owner-directories"
+        >
+          <span>Directories</span>
+          <span class="ui-tab__count">{tenants.length}</span>
+        </button>
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-owner-admins"
+          aria-selected="false"
+          tabindex="-1"
+          data-tab-panel="panel-owner-admins"
+        >
+          <span>Site Owners</span>
+          <span class="ui-tab__count">{siteOwners.length}</span>
+        </button>
+      </div>
+
+      {/* === TAB 1: Active Directories === */}
+      <div
+        id="panel-owner-directories"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-owner-directories"
+      >
+        <section class="owner-panel" aria-labelledby="tenants-heading">
+          <div class="panel-toolbar">
+            <div>
+              <h2 id="tenants-heading">Active Directories ({tenants.length})</h2>
+              <p class="owner-sub">
+                Jump directly into any directory's public map, admin dashboard, or business owner
+                portal.
+              </p>
+            </div>
+            <a class="btn-outline" href="/enroll">+ Enroll Directory</a>
+          </div>
+          <div class="table-wrap">
+            <table id="tenants-table" class="owner-table card-table">
+              <thead>
+                <tr>
+                  <th>Directory</th>
+                  <th>Type</th>
+                  <th>Slug</th>
+                  <th>Home Page</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tenants.map((t) => (
+                  <tr data-tenant-slug={t.slug}>
+                    <td data-label="Directory">
+                      <a href={`/${encodeURIComponent(t.slug)}`}>
+                        <strong>{t.displayName}</strong>
+                      </a>
+                    </td>
+                    <td data-label="Type">
+                      <span
+                        class:list={[
+                          'type-badge',
+                          t.mode === 'single' ? 'type-badge--single' : 'type-badge--coalition',
+                        ]}
+                      >
+                        {t.mode === 'single' ? 'Individual Business' : 'Organization / Coalition'}
+                      </span>
+                    </td>
+                    <td data-label="Slug"><code>/{t.slug}</code></td>
+                    <td data-label="Home Page">
+                      {t.listedPublicly ? 'Listed publicly' : 'Unlisted'}
+                    </td>
+                    <td data-label="Actions" class="row-actions">
+                      <a class="btn-sm btn-primary" href={`/${encodeURIComponent(t.slug)}/admin`}>
+                        Admin
+                      </a>
+                      <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}`}>
+                        Map
+                      </a>
+                      <a class="btn-sm btn-outline" href={`/${encodeURIComponent(t.slug)}/portal`}>
+                        Portal
+                      </a>
+                      <button
+                        type="button"
+                        class="btn-sm btn-danger"
+                        data-delete-tenant={t.slug}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      {/* === TAB 2: Site Owners === */}
+      <div
+        id="panel-owner-admins"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-owner-admins"
+        hidden
+      >
+        <section class="owner-panel" aria-labelledby="site-owners-heading">
+          <div>
+            <h2 id="site-owners-heading">Site Owners ({siteOwners.length})</h2>
+            <p class="owner-sub">
+              Add backup Site Owners so there is never a single point of failure. The final
+              remaining Site Owner cannot be removed.
+            </p>
+          </div>
+          <div class="table-wrap">
+            <table id="site-owners-table" class="owner-table card-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {siteOwners.map((owner) => (
+                  <tr data-site-owner-id={owner.id}>
+                    <td data-label="Name"><strong>{owner.displayName}</strong></td>
+                    <td data-label="Email">{owner.email}</td>
+                    <td data-label="Actions" class="row-actions">
+                      <button
+                        type="button"
+                        class="btn-sm btn-danger"
+                        data-remove-site-owner={owner.id}
+                        disabled={siteOwners.length <= 1}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <form id="add-site-owner-form" class="owner-inline-form">
+            <input
+              type="email"
+              name="email"
+              required
+              placeholder="co-owner@example.org"
+              aria-label="New Site Owner email"
+            />
+            <input
+              type="text"
+              name="displayName"
+              placeholder="Display name (optional)"
+              aria-label="New Site Owner display name"
+            />
+            <button type="submit" class="btn-sm btn-primary">Add Site Owner</button>
+          </form>
+          <p id="site-owner-status" class="owner-sub" role="status" hidden></p>
+        </section>
+      </div>
+    </div>
   </section>
 </Base>
 
 <script>
+  import { initTabs } from '../../lib/tabs';
+
+  initTabs();
+
   const statusEl = document.getElementById('site-owner-status');
   function showStatus(msg: string) {
     if (!statusEl) return;
     statusEl.textContent = msg;
     statusEl.hidden = false;
   }
-
-  document.getElementById('owner-sign-out')?.addEventListener('click', async () => {
-    await fetch('/api/auth/session', { method: 'DELETE' });
-    window.location.assign('/login');
-  });
 
   document.getElementById('add-site-owner-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -262,145 +360,148 @@ const [tenants, enrollments, siteOwners] = await Promise.all([
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug }),
       });
-      if (res.ok) btn.closest('tr')?.remove();
+      if (res.ok) {
+        btn.closest('tr')?.remove();
+      }
     });
   });
 </script>
 
 <style>
   .owner-shell {
-    max-width: 1020px;
-    margin: 1.5rem auto 3rem;
+    max-width: 960px;
+    margin: 1.25rem auto 3rem;
     padding: 0 1rem;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1.15rem;
   }
   .owner-header {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 1rem;
+    gap: 0.75rem;
   }
-  .owner-header h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
-  .owner-sub { margin: 0; color: var(--muted); font-size: 0.92rem; }
-  .owner-actions, .row-actions {
+  .owner-header h1 {
+    margin: 0;
+    font-size: 1.55rem;
+  }
+  .owner-sub {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .owner-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.65rem;
   }
   .owner-panel {
-    background: var(--surface, #fff);
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 1.25rem;
+    padding: 1.1rem;
+    display: grid;
+    gap: 0.85rem;
   }
-  .owner-panel h2 { margin: 0 0 0.85rem; font-size: 1.15rem; }
+  .owner-panel h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
   .owner-table {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.9rem;
   }
-  .owner-table th, .owner-table td {
+  .owner-table th,
+  .owner-table td {
     text-align: left;
-    padding: 0.6rem 0.65rem;
+    padding: 0.5rem 0.6rem;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
   }
   .cell-sub {
     display: block;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     color: var(--muted);
-    margin-top: 0.15rem;
+    font-weight: 400;
   }
   .type-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.2rem 0.55rem;
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
     border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
-    white-space: nowrap;
   }
   .type-badge--coalition {
-    background: #e7f3ec;
-    color: #1d4d2e;
-    border: 1px solid #b8dcc5;
+    background: #e0f2fe;
+    color: #075985;
   }
   .type-badge--single {
-    background: #eef2ff;
-    color: #2b3f8f;
-    border: 1px solid #c7d2fe;
+    background: #f3e8ff;
+    color: #6b21a8;
   }
-  .btn-outline, .btn-primary {
-    display: inline-flex;
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
     align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0.5rem 1rem;
+  }
+  .owner-inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+  }
+  .owner-inline-form input {
+    flex: 1 1 180px;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
+    background: var(--surface);
+    color: var(--fg);
   }
-  .btn-outline { background: transparent; border: 1px solid var(--border); color: inherit; }
-  .btn-primary { background: var(--accent, #2c5e3b); color: #fff; border: none; }
+  .btn-primary,
+  .btn-outline,
   .btn-sm {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 36px;
-    padding: 0.35rem 0.75rem;
-    border-radius: 6px;
+    min-height: 40px;
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     font-weight: 600;
     cursor: pointer;
     text-decoration: none;
+    white-space: nowrap;
   }
-  .btn-danger { background: #fff; color: #b42318; border: 1px solid #f0b4ae; }
-  @media (max-width: 720px) {
-    .owner-table thead { display: none; }
-    .owner-table, .owner-table tbody, .owner-table tr, .owner-table td {
-      display: block;
-      width: 100%;
-    }
-    .owner-table tr {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.75rem;
-      margin-bottom: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
-    .owner-table td {
-      border-bottom: none;
-      padding: 0;
-      word-break: break-word;
-    }
-    .owner-table td[data-label]::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.74rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      margin-bottom: 0.12rem;
-    }
-    .owner-table td.row-actions::before {
-      margin-bottom: 0.35rem;
-    }
-    .owner-table td.row-actions {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-      margin-top: 0.25rem;
-    }
+  .btn-primary {
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-outline {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--fg);
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.84rem;
+  }
+  .btn-danger {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
   }
 </style>

@@ -1,5 +1,9 @@
 ---
 import Base from '../../../layouts/Base.astro';
+import {
+  buildAdminActionSummary,
+  collectPublicDirectoryBusinesses,
+} from '../../../lib/admin-dashboard';
 import { resolveSelectableTypes } from '../../../lib/default-types';
 import { buildEmbedSnippet } from '../../../lib/qr';
 import { resolvePublicOrigin } from '../../../lib/security';
@@ -20,30 +24,49 @@ if (!user) {
   return Astro.redirect(`/${tenantId}/login?next=${encodeURIComponent(`/${tenantId}/admin`)}`);
 }
 if (!canAccessAdmin(user, tenantId)) {
-  return new Response('Forbidden: Regional Admin access is required for this tenant.', {
+  return new Response('Forbidden: Organization Admin access is required for this directory.', {
     status: 403,
     headers: { 'Content-Type': 'text/plain; charset=utf-8', ...ADMIN_SECURITY_HEADERS },
   });
 }
 
 const store = await getAdminStore();
-const [tenant, locations, drafts, members, campaigns, types, pendingJoinRequests] = await Promise.all([
-  store.getTenant(tenantId),
-  store.listLocations(tenantId),
-  store.listDrafts(tenantId),
-  store.listMembers(tenantId),
-  store.listCampaigns(tenantId),
-  store.listTypes(tenantId),
-  store.listOrganizationJoinRequestsForTenant(tenantId, { status: 'pending' }),
-]);
+const [tenant, locations, drafts, members, campaigns, types, pendingJoinRequests, publicTenants] =
+  await Promise.all([
+    store.getTenant(tenantId),
+    store.listLocations(tenantId),
+    store.listDrafts(tenantId),
+    store.listMembers(tenantId),
+    store.listCampaigns(tenantId),
+    store.listTypes(tenantId),
+    store.listOrganizationJoinRequestsForTenant(tenantId, { status: 'pending' }),
+    store.listTenants({ onlyPublic: true }),
+  ]);
+
+const otherPublicTenants = publicTenants.filter((t) => t.slug !== tenantId);
+const otherLocationsEntries = await Promise.all(
+  otherPublicTenants.map(async (t) => [t.slug, await store.listLocations(t.slug)] as const),
+);
+const locationsByTenant = Object.fromEntries(otherLocationsEntries);
+const publicBusinesses = collectPublicDirectoryBusinesses({
+  currentTenantId: tenantId,
+  currentLocations: locations,
+  publicTenants,
+  locationsByTenant,
+});
+
 const selectableTypes = resolveSelectableTypes(types);
+const typeLabelByKey = new Map(selectableTypes.map((t) => [t.key, t.label]));
+const actionSummary = buildAdminActionSummary({
+  pendingJoinRequests: tenant.mode === 'coalition' ? pendingJoinRequests.length : 0,
+  pendingDrafts: drafts.length,
+});
 
 const uniqueLocationIds = [...new Set(campaigns.map((c) => c.locationId))];
 const summaries = await Promise.all(
-  uniqueLocationIds.map(async (locId) => [
-    locId,
-    await campaignTracker.getBusinessSummary(tenantId, locId),
-  ] as const),
+  uniqueLocationIds.map(
+    async (locId) => [locId, await campaignTracker.getBusinessSummary(tenantId, locId)] as const,
+  ),
 );
 const summaryByLoc = new Map(summaries);
 const campaignScans = new Map<string, number>();
@@ -61,10 +84,11 @@ const initialEmbedSnippet = buildEmbedSnippet({
 ---
 
 <Base
-  title={`Regional Admin — ${tenant.displayName}`}
-  description={`Regional Admin Dashboard for ${tenant.displayName}.`}
+  title={`Directory Admin — ${tenant.displayName}`}
+  description={`Manage businesses, approvals, team members, and settings for ${tenant.displayName}.`}
   tenantSlug={tenantId}
   brandName={tenant.displayName}
+  themePreset={tenant.themePreset}
 >
   <section
     class="admin-shell"
@@ -73,489 +97,827 @@ const initialEmbedSnippet = buildEmbedSnippet({
   >
     <header class="admin-header">
       <div>
-        <h1>Regional Admin Dashboard</h1>
+        <h1>{tenant.displayName}</h1>
         <p class="admin-sub">
-          {tenant.displayName} (<code>/{tenantId}</code>) · Signed in as{' '}
+          Directory Admin · <code>/{tenantId}</code> · Signed in as{' '}
           <strong>{user.displayName}</strong>
         </p>
       </div>
       <div class="admin-actions">
-        <a href={`/${tenantId}`}>View Map</a>
+        <a href={`/${tenantId}`}>View Public Map</a>
         <a href={`/${tenantId}/portal`}>Owner Portal</a>
       </div>
     </header>
 
-    {tenant.mode === 'coalition' && (
-      <section class="admin-panel" aria-labelledby="join-requests-heading">
-        <h2 id="join-requests-heading">
-          Business Join Requests ({pendingJoinRequests.length})
-        </h2>
+    {/* === Upfront Action Items (Always visible first when items need review) === */}
+    {actionSummary.hasActions ? (
+      <section
+        class="action-strip action-strip--attention"
+        aria-labelledby="action-items-heading"
+        data-admin-actions-strip
+      >
+        <div class="action-strip__head">
+          <div>
+            <h2 id="action-items-heading" class="action-strip__title">
+              Action Items · {actionSummary.headline}
+            </h2>
+            <p class="action-strip__detail">{actionSummary.detail}</p>
+          </div>
+        </div>
+
         <p id="join-action-status" class="admin-status" role="status" hidden></p>
-        {pendingJoinRequests.length === 0 ? (
-          <p class="admin-sub">No pending business requests to join this organization.</p>
-        ) : (
-          <ul class="draft-list" id="join-requests-list">
-            {pendingJoinRequests.map((req) => (
-              <li class="draft-card" data-join-request-id={req.id}>
-                <div class="draft-card__head">
-                  <strong>{req.businessName}</strong>
-                  <span class="draft-note">
-                    Requested by {req.ownerDisplayName} ({req.ownerEmail}) · from{' '}
-                    <code>/{req.sourceTenantId}</code>
-                  </span>
-                </div>
-                <dl class="join-detail-grid">
-                  <div>
-                    <dt>Location</dt>
-                    <dd>
-                      {[req.businessAddress, req.businessCity, req.businessState]
-                        .filter(Boolean)
-                        .join(', ') || '—'}
-                    </dd>
+        <p id="draft-action-status" class="admin-status" role="status" hidden></p>
+
+        {tenant.mode === 'coalition' && pendingJoinRequests.length > 0 && (
+          <div class="action-group">
+            <h3 class="action-group__title">
+              Business Join Requests ({pendingJoinRequests.length})
+            </h3>
+            <ul class="draft-list" id="join-requests-list">
+              {pendingJoinRequests.map((req) => (
+                <li class="draft-card" data-join-request-id={req.id}>
+                  <div class="draft-card__head">
+                    <strong>{req.businessName}</strong>
+                    <span class="draft-note">
+                      Requested by {req.ownerDisplayName} ({req.ownerEmail}) · from{' '}
+                      <code>/{req.sourceTenantId}</code>
+                    </span>
                   </div>
-                  <div>
-                    <dt>Website</dt>
-                    <dd>
-                      {req.businessWebsite ? (
-                        <a
-                          href={req.businessWebsite}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {req.businessWebsite}
-                        </a>
-                      ) : (
-                        '—'
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Mission</dt>
-                    <dd>{req.businessMission || '—'}</dd>
-                  </div>
-                  {req.note && (
+                  <dl class="join-detail-grid">
                     <div>
-                      <dt>Note from Business Owner</dt>
-                      <dd>{req.note}</dd>
+                      <dt>Location</dt>
+                      <dd>
+                        {[req.businessAddress, req.businessCity, req.businessState]
+                          .filter(Boolean)
+                          .join(', ') || '—'}
+                      </dd>
                     </div>
-                  )}
-                </dl>
-                <div class="draft-card__actions">
-                  <button
-                    type="button"
-                    class="btn-primary"
-                    data-join-action="approve"
-                    data-join-id={req.id}
-                  >
-                    Approve &amp; Add Business
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-outline"
-                    data-join-action="reject"
-                    data-join-id={req.id}
-                  >
-                    Reject
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                    <div>
+                      <dt>Website</dt>
+                      <dd>
+                        {req.businessWebsite ? (
+                          <a
+                            href={req.businessWebsite}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {req.businessWebsite}
+                          </a>
+                        ) : (
+                          '—'
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Mission</dt>
+                      <dd>{req.businessMission || '—'}</dd>
+                    </div>
+                    {req.note && (
+                      <div>
+                        <dt>Note from Business Owner</dt>
+                        <dd>{req.note}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <div class="draft-card__actions">
+                    <button
+                      type="button"
+                      class="btn-primary"
+                      data-join-action="approve"
+                      data-join-id={req.id}
+                    >
+                      Approve &amp; Add Business
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-outline"
+                      data-join-action="reject"
+                      data-join-id={req.id}
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {drafts.length > 0 && (
+          <div class="action-group">
+            <h3 class="action-group__title">
+              Pending Business Edits ({drafts.length})
+            </h3>
+            <ul class="draft-list">
+              {drafts.map((item) => (
+                <li class="draft-card" data-draft-id={item.locationId}>
+                  <div class="draft-card__head">
+                    <strong>{item.live?.name ?? item.draft.name ?? item.locationId}</strong>
+                    {item.draft.note && <span class="draft-note">Note: {item.draft.note}</span>}
+                  </div>
+                  <div class="table-wrap">
+                    <table class="diff-table">
+                      <thead>
+                        <tr>
+                          <th>Field</th>
+                          <th>Current</th>
+                          <th>Proposed</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {item.diff.map((d) => (
+                          <tr>
+                            <td>{d.label}</td>
+                            <td class="diff-before">{d.before ?? '—'}</td>
+                            <td class="diff-after">{d.after ?? '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="draft-card__actions">
+                    <button
+                      type="button"
+                      class="btn-primary"
+                      data-draft-action="approve"
+                      data-location-id={item.locationId}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-outline"
+                      data-draft-action="reject"
+                      data-location-id={item.locationId}
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
+    ) : (
+      <div class="action-strip action-strip--clear" role="status" data-admin-actions-strip>
+        <p class="action-strip__title">
+          ✓ {actionSummary.headline} — {actionSummary.detail}
+        </p>
+        <p id="join-action-status" class="admin-status" role="status" hidden></p>
+        <p id="draft-action-status" class="admin-status" role="status" hidden></p>
+      </div>
     )}
 
-    <section class="admin-panel" aria-labelledby="drafts-heading">
-      <h2 id="drafts-heading">Pending Drafts &amp; Submissions ({drafts.length})</h2>
-      <p id="draft-action-status" class="admin-status" role="status" hidden></p>
-      {drafts.length === 0 ? (
-        <p class="admin-sub">No pending business-owner edits right now.</p>
-      ) : (
-        <ul class="draft-list">
-          {drafts.map((item) => (
-            <li class="draft-card" data-draft-id={item.locationId}>
-              <div class="draft-card__head">
-                <strong>{item.live?.name ?? item.draft.name ?? item.locationId}</strong>
-                {item.draft.note && <span class="draft-note">Note: {item.draft.note}</span>}
-              </div>
-              <table class="diff-table">
+    {/* === Tabbed Directory Admin Workspace === */}
+    <div class="ui-tabs" data-tabs>
+      <div class="ui-tablist" role="tablist" aria-label="Directory Admin sections">
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-businesses"
+          aria-selected="true"
+          tabindex="0"
+          data-tab-panel="panel-businesses"
+        >
+          <span>Businesses</span>
+          <span class="ui-tab__count">{locations.length}</span>
+        </button>
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-team"
+          aria-selected="false"
+          tabindex="-1"
+          data-tab-panel="panel-team"
+        >
+          <span>Team</span>
+          <span class="ui-tab__count">{members.length}</span>
+        </button>
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-share"
+          aria-selected="false"
+          tabindex="-1"
+          data-tab-panel="panel-share"
+        >
+          <span>QR &amp; Embed</span>
+          <span class="ui-tab__count">{campaigns.length}</span>
+        </button>
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-settings"
+          aria-selected="false"
+          tabindex="-1"
+          data-tab-panel="panel-settings"
+        >
+          <span>Settings</span>
+        </button>
+      </div>
+
+      {/* === TAB 1: Businesses (Default — List first + Add a Business button) === */}
+      <div
+        id="panel-businesses"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-businesses"
+      >
+        <section class="admin-panel" aria-labelledby="locations-heading">
+          <div class="panel-toolbar">
+            <div>
+              <h2 id="locations-heading">Businesses ({locations.length})</h2>
+              <p class="admin-sub">
+                Businesses listed on your public map and directory.
+              </p>
+            </div>
+            <button type="button" id="open-add-business-btn" class="btn-primary">
+              + Add a Business
+            </button>
+          </div>
+
+          {locations.length === 0 ? (
+            <div class="empty-state">
+              <p class="admin-sub">
+                No businesses in this directory yet. Tap <strong>+ Add a Business</strong> to add
+                an existing public business or create a new one.
+              </p>
+            </div>
+          ) : (
+            <div class="table-wrap">
+              <table id="locations-table" class="loc-table card-table">
                 <thead>
                   <tr>
-                    <th>Field</th>
-                    <th>Current</th>
-                    <th>Proposed</th>
+                    <th>Business</th>
+                    <th>Categories</th>
+                    <th>City</th>
+                    <th>Slug</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {item.diff.map((d) => (
-                    <tr>
-                      <td>{d.label}</td>
-                      <td class="diff-before">{d.before ?? '—'}</td>
-                      <td class="diff-after">{d.after ?? '—'}</td>
+                  {locations.map((loc) => {
+                    const locTypes =
+                      loc.types && loc.types.length > 0 ? loc.types : [loc.type];
+                    return (
+                      <tr data-location-id={loc.id}>
+                        <td data-label="Business">
+                          <a href={`/${tenantId}/location/${loc.slug}`}>
+                            <strong>{loc.name}</strong>
+                          </a>
+                        </td>
+                        <td data-label="Categories">
+                          <div class="pill-row">
+                            {locTypes.map((key) => (
+                              <span class="cat-pill">{typeLabelByKey.get(key) ?? key}</span>
+                            ))}
+                          </div>
+                        </td>
+                        <td data-label="City">
+                          {[loc.city, loc.state].filter(Boolean).join(', ') || '—'}
+                        </td>
+                        <td data-label="Slug">
+                          <code>{loc.slug}</code>
+                        </td>
+                        <td data-label="Status">
+                          <span class="status-pill">{loc.status}</span>
+                        </td>
+                        <td data-label="Actions" class="row-actions">
+                          <a
+                            class="btn-sm btn-outline"
+                            href={`/${tenantId}/location/${loc.slug}`}
+                          >
+                            View
+                          </a>
+                          <a
+                            class="btn-sm btn-outline"
+                            href={`/${tenantId}/location/${loc.slug}/flyer`}
+                          >
+                            Flyer
+                          </a>
+                          <button
+                            type="button"
+                            class="btn-sm btn-danger"
+                            data-delete-location={loc.id}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* === TAB 2: Team & Business Owners === */}
+      <div
+        id="panel-team"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-team"
+        hidden
+      >
+        <section class="admin-panel" aria-labelledby="members-heading">
+          <div>
+            <h2 id="members-heading">Team &amp; Business Owners ({members.length})</h2>
+            <p class="admin-sub">
+              People who can manage this directory or submit edits for their business.
+            </p>
+          </div>
+
+          <div class="table-wrap">
+            <table id="members-table" class="loc-table card-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => (
+                  <tr data-member-id={m.id}>
+                    <td data-label="Name"><strong>{m.displayName}</strong></td>
+                    <td data-label="Email">{m.email}</td>
+                    <td data-label="Role">
+                      <code>{m.role}</code>
+                    </td>
+                    <td data-label="Actions" class="row-actions">
+                      <button
+                        type="button"
+                        class="btn-sm btn-danger"
+                        data-remove-member={m.id}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <form id="add-member-form" class="crud-form">
+            <h3 class="sub-heading">Add a Team Member or Business Owner</h3>
+            <div class="crud-grid">
+              <label>
+                <span>Full Name</span>
+                <input type="text" name="displayName" required placeholder="Alex Rivera" />
+              </label>
+              <label>
+                <span>Email</span>
+                <input type="email" name="email" required placeholder="alex@example.org" />
+              </label>
+              <label>
+                <span>Role</span>
+                <select name="role">
+                  <option value="business_owner">Business Owner</option>
+                  <option value="tenant_admin">Organization Admin</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit" class="btn-primary">Add member</button>
+          </form>
+        </section>
+      </div>
+
+      {/* === TAB 3: QR Campaigns & Embed Builder === */}
+      <div
+        id="panel-share"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-share"
+        hidden
+      >
+        <div class="tab-stack">
+          <section class="admin-panel" aria-labelledby="campaigns-heading">
+            <div>
+              <h2 id="campaigns-heading">QR Tracking Campaigns ({campaigns.length})</h2>
+              <p class="admin-sub">
+                Create event or counter QR tracking links (zero cookies, zero third-party scripts).
+              </p>
+            </div>
+
+            <div class="table-wrap">
+              <table id="campaigns-table" class="loc-table card-table">
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Code</th>
+                    <th>Scans</th>
+                    <th>Flyer</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {campaigns.map((camp) => (
+                    <tr data-campaign-id={camp.id}>
+                      <td data-label="Campaign"><strong>{camp.name}</strong></td>
+                      <td data-label="Code"><code>{camp.code}</code></td>
+                      <td data-label="Scans">{campaignScans.get(camp.id) ?? 0}</td>
+                      <td data-label="Flyer">
+                        <a
+                          href={`/${encodeURIComponent(tenantId)}/location/${encodeURIComponent(camp.locationSlug)}/flyer?c=${encodeURIComponent(camp.code)}`}
+                        >
+                          Print QR Flyer
+                        </a>
+                      </td>
+                      <td data-label="Actions" class="row-actions">
+                        <button
+                          type="button"
+                          class="btn-sm btn-danger"
+                          data-delete-campaign={camp.id}
+                        >
+                          Delete
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <div class="draft-card__actions">
-                <button
-                  type="button"
-                  class="btn-primary"
-                  data-draft-action="approve"
-                  data-location-id={item.locationId}
-                >
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  class="btn-outline"
-                  data-draft-action="reject"
-                  data-location-id={item.locationId}
-                >
-                  Reject
-                </button>
+            </div>
+
+            <form id="add-campaign-form" class="crud-form">
+              <h3 class="sub-heading">New QR Tracking Link</h3>
+              <div class="crud-grid">
+                <label>
+                  <span>Business</span>
+                  <select name="locationId" required>
+                    {locations.map((loc) => (
+                      <option value={loc.id}>{loc.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Campaign / Event Name</span>
+                  <input type="text" name="name" required placeholder="e.g., Farmers Market" />
+                </label>
+                <label>
+                  <span>Tracking Code</span>
+                  <input type="text" name="code" required placeholder="e.g., farmers-market" />
+                </label>
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+              <button type="submit" class="btn-primary">Create tracking link</button>
+            </form>
+          </section>
 
-    <section class="admin-panel" aria-labelledby="locations-heading">
-      <h2 id="locations-heading">Businesses ({locations.length})</h2>
-      <form id="add-location-form" class="crud-form">
-        <div class="crud-grid">
-          <label>
-            <span>Business Name</span>
-            <input type="text" name="name" required placeholder="e.g., Sunrise Bakery" />
-          </label>
-          <label>
-            <span>Address</span>
-            <input type="text" name="address" placeholder="123 Main St" />
-          </label>
-          <label>
-            <span>City</span>
-            <input type="text" name="city" placeholder="Denver" />
-          </label>
-          <label>
-            <span>State</span>
-            <input type="text" name="state" placeholder="CO" />
-          </label>
-        </div>
-
-        <div class="geocode-row">
-          <button type="button" id="admin-geocode-btn" class="btn-outline">
-            Find on Map (Geocode Address)
-          </button>
-          <p id="admin-geocode-status" class="geocode-status" role="status">
-            Enter an address and tap Find on Map to place the pin automatically.
-          </p>
-        </div>
-
-        <details class="coords-details" open>
-          <summary>Coordinates (auto-filled by Find on Map, or edit manually)</summary>
-          <div class="coords-details__grid">
-            <label>
-              <span>Latitude</span>
-              <input type="number" step="any" name="lat" placeholder="39.7392" />
-            </label>
-            <label>
-              <span>Longitude</span>
-              <input type="number" step="any" name="lng" placeholder="-104.9903" />
-            </label>
-          </div>
-        </details>
-
-        <fieldset class="tag-picker">
-          <legend>Business Categories (pick one or more)</legend>
-          <p class="tag-picker__hint">
-            Tap every category that applies. The first selected category sets the map pin icon.
-          </p>
-          <div class="tag-picker__grid">
-            {selectableTypes.map((t, idx) => (
-              <label class="tag-chip">
-                <input
-                  type="checkbox"
-                  name="types"
-                  value={t.key}
-                  checked={idx === 0}
-                />
-                <span class="tag-chip__dot" style={`background:${t.color}`} aria-hidden="true"></span>
-                <span>{t.label}</span>
+          <section class="admin-panel" aria-labelledby="embed-heading">
+            <h2 id="embed-heading">Embed Map on Your Website</h2>
+            <p class="admin-sub">
+              Embed either all businesses in this directory or a single business map into any
+              website.
+            </p>
+            <div class="crud-grid">
+              <label>
+                <span>Map Scope</span>
+                <select id="embed-scope">
+                  <option value="">All directory businesses (/{tenantId}/embed)</option>
+                  {locations.map((loc) => (
+                    <option value={loc.slug}>{loc.name} (/{tenantId}/{loc.slug}/embed)</option>
+                  ))}
+                </select>
               </label>
-            ))}
-          </div>
-        </fieldset>
+              <label>
+                <span>Sizing</span>
+                <select id="embed-sizing">
+                  <option value="responsive">Responsive (100% width)</option>
+                  <option value="fixed">Fixed (640 × 480)</option>
+                </select>
+              </label>
+            </div>
+            <label class="embed-code-label">
+              <span>Copy-paste iframe HTML</span>
+              <textarea id="embed-snippet" rows="3" readonly>{initialEmbedSnippet}</textarea>
+            </label>
+          </section>
+        </div>
+      </div>
 
-        <label>
-          <span>Mission</span>
-          <textarea name="mission" rows="2" placeholder="Describe the social impact mission"></textarea>
+      {/* === TAB 4: Organization Settings & Data Export === */}
+      <div
+        id="panel-settings"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-settings"
+        hidden
+      >
+        <div class="tab-stack">
+          <section class="admin-panel" aria-labelledby="settings-heading">
+            <h2 id="settings-heading">Organization Settings</h2>
+            <form id="settings-form" class="settings-form">
+              <label>
+                <span>Display Name</span>
+                <input type="text" name="displayName" value={tenant.displayName} required />
+              </label>
+              <div class="settings-grid">
+                <label>
+                  <span>Directory Mode</span>
+                  <select name="mode">
+                    <option value="coalition" selected={tenant.mode === 'coalition'}>
+                      Coalition (Multiple Businesses)
+                    </option>
+                    <option value="single" selected={tenant.mode === 'single'}>
+                      Single Business
+                    </option>
+                  </select>
+                </label>
+                <label>
+                  <span>Release Channel</span>
+                  <select name="releaseChannel">
+                    <option value="stable" selected={tenant.releaseChannel === 'stable'}>
+                      Stable (Recommended)
+                    </option>
+                    <option value="latest" selected={tenant.releaseChannel === 'latest'}>
+                      Latest (Early Access)
+                    </option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                <span>About Page Text</span>
+                <textarea
+                  name="aboutText"
+                  rows="3"
+                  placeholder="Tell visitors about your coalition or directory"
+                >{tenant.aboutText}</textarea>
+              </label>
+              <label>
+                <span>Main Organization Website URL</span>
+                <input
+                  type="url"
+                  name="websiteUrl"
+                  placeholder="https://example.org"
+                  value={tenant.websiteUrl ?? ''}
+                />
+              </label>
+              <label>
+                <span>About Page Graphic (JPEG, PNG, or WebP, max 5 MB)</span>
+                <input
+                  type="file"
+                  id="tenant-hero-input"
+                  accept="image/jpeg,image/png,image/webp"
+                />
+              </label>
+              <input
+                type="hidden"
+                name="heroGraphicUrl"
+                id="tenant-hero-url"
+                value={tenant.heroGraphic?.url ?? ''}
+              />
+              <p id="tenant-hero-status" class="admin-sub" role="status"></p>
+              <label>
+                <span>Directory Color Theme</span>
+                <select name="themePreset">
+                  {THEME_PRESETS.map((preset) => (
+                    <option
+                      value={preset.key}
+                      selected={(tenant.themePreset ?? 'forest') === preset.key}
+                    >
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" name="listedPublicly" checked={tenant.listedPublicly} />
+                <span>List this organization publicly on the platform home page</span>
+              </label>
+              <button type="submit" class="btn-primary">Save settings</button>
+              <p id="settings-status" class="admin-status" role="status" hidden></p>
+            </form>
+          </section>
+
+          <section class="admin-panel" aria-labelledby="portability-heading">
+            <h2 id="portability-heading">Data Safety: Export</h2>
+            <p class="admin-sub">
+              Download a lossless JSON archive or CSV spreadsheet of your directory at any time.
+            </p>
+            <div class="export-row">
+              <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=json`}>
+                Export JSON
+              </a>
+              <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=csv`}>
+                Export CSV
+              </a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* === Native Modal Dialog: Add a Business (Existing Public Business OR Create New) === */}
+  <dialog
+    id="add-business-dialog"
+    class="ui-modal"
+    aria-labelledby="add-business-dialog-title"
+    closedby="any"
+  >
+    <div class="ui-modal__head">
+      <h1 id="add-business-dialog-title" class="ui-modal__title">Add a Business</h1>
+      <button
+        type="button"
+        class="ui-modal__close"
+        id="close-add-business-btn"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+    </div>
+
+    <div class="ui-modal__body">
+      <div class="seg-switch" role="group" aria-label="Choose how to add a business">
+        <button
+          type="button"
+          class="seg-switch__btn"
+          id="mode-existing-btn"
+          aria-pressed="true"
+        >
+          Add Existing Business
+        </button>
+        <button
+          type="button"
+          class="seg-switch__btn"
+          id="mode-create-btn"
+          aria-pressed="false"
+        >
+          Create New Business
+        </button>
+      </div>
+
+      {/* Mode A: Pick from public businesses already in the app */}
+      <div id="add-existing-pane" class="modal-pane">
+        <p class="admin-sub">
+          Search public businesses already listed in other directories and add them to{' '}
+          <strong>{tenant.displayName}</strong> in one tap.
+        </p>
+        <label class="modal-field">
+          <span>Search public businesses</span>
+          <input
+            type="search"
+            id="public-biz-search"
+            placeholder="Search by name, city, or category…"
+          />
         </label>
-        <button type="submit" class="btn-primary">Add business</button>
-      </form>
+        <p id="add-existing-status" class="admin-status" role="status" hidden></p>
 
-      <div class="table-wrap">
-        <table id="locations-table" class="loc-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Slug</th>
-              <th>City</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {locations.map((loc) => (
-              <tr data-location-id={loc.id}>
-                <td>
-                  <a href={`/${tenantId}/location/${loc.slug}`}>{loc.name}</a>
-                </td>
-                <td><code>{loc.slug}</code></td>
-                <td>{loc.city}</td>
-                <td>{loc.status}</td>
-                <td class="row-actions">
-                  <a href={`/${tenantId}/location/${loc.slug}/flyer`}>Flyer</a>
+        {publicBusinesses.length === 0 ? (
+          <div class="empty-state">
+            <p class="admin-sub">
+              No additional public businesses from other directories are available to import right
+              now.
+            </p>
+            <button type="button" class="btn-outline" id="switch-to-create-btn">
+              Create a new business instead
+            </button>
+          </div>
+        ) : (
+          <ul class="public-biz-list" id="public-biz-list">
+            {publicBusinesses.map((biz) => {
+              const searchBlob = [
+                biz.name,
+                biz.city,
+                biz.state,
+                biz.sourceTenantName,
+                biz.type,
+                ...biz.types,
+              ]
+                .join(' ')
+                .toLowerCase();
+              return (
+                <li class="public-biz-card" data-search={searchBlob}>
+                  <div class="public-biz-card__info">
+                    <strong>{biz.name}</strong>
+                    <span class="public-biz-card__meta">
+                      {[biz.city, biz.state].filter(Boolean).join(', ') || 'Location listed'} ·
+                      From {biz.sourceTenantName}
+                    </span>
+                    <div class="pill-row">
+                      {biz.types.map((key) => (
+                        <span class="cat-pill">{typeLabelByKey.get(key) ?? key}</span>
+                      ))}
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    class="btn-sm btn-danger"
-                    data-delete-location={loc.id}
+                    class="btn-sm btn-primary"
+                    data-add-existing={JSON.stringify({
+                      name: biz.name,
+                      type: biz.type,
+                      types: biz.types,
+                      address: biz.address,
+                      city: biz.city,
+                      state: biz.state,
+                      lat: biz.lat,
+                      lng: biz.lng,
+                      website: biz.website ?? '',
+                      mission: biz.mission,
+                    })}
                   >
-                    Delete
+                    Add to Directory
                   </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
-    </section>
 
-    <section class="admin-panel" aria-labelledby="members-heading">
-      <h2 id="members-heading">Coalition Members &amp; Business Owners ({members.length})</h2>
-      <form id="add-member-form" class="crud-form">
-        <div class="crud-grid">
-          <label>
-            <span>Full Name</span>
-            <input type="text" name="displayName" required placeholder="Alex Rivera" />
-          </label>
-          <label>
-            <span>Email</span>
-            <input type="email" name="email" required placeholder="alex@example.org" />
-          </label>
-          <label>
-            <span>Role</span>
-            <select name="role">
-              <option value="business_owner">Business Owner</option>
-              <option value="tenant_admin">Regional Admin</option>
-            </select>
-          </label>
-        </div>
-        <button type="submit" class="btn-primary">Add member</button>
-      </form>
+      {/* Mode B: Create a brand-new business on someone's behalf */}
+      <div id="add-create-pane" class="modal-pane" hidden>
+        <p class="admin-sub">
+          Create a new listing on a business owner's behalf.
+        </p>
+        <form id="add-location-form" class="crud-form">
+          <div class="crud-grid">
+            <label>
+              <span>Business Name</span>
+              <input type="text" name="name" required placeholder="e.g., Sunrise Bakery" />
+            </label>
+            <label>
+              <span>Street Address</span>
+              <input type="text" name="address" placeholder="123 Main St" />
+            </label>
+            <label>
+              <span>City</span>
+              <input type="text" name="city" placeholder="Denver" />
+            </label>
+            <label>
+              <span>State</span>
+              <input type="text" name="state" placeholder="CO" />
+            </label>
+          </div>
 
-      <div class="table-wrap">
-        <table id="members-table" class="loc-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((m) => (
-              <tr data-member-id={m.id}>
-                <td>{m.displayName}</td>
-                <td>{m.email}</td>
-                <td><code>{m.role}</code></td>
-                <td>
-                  <button type="button" class="btn-sm btn-danger" data-remove-member={m.id}>
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+          <div class="geocode-row">
+            <button type="button" id="admin-geocode-btn" class="btn-outline">
+              Find on Map
+            </button>
+            <p id="admin-geocode-status" class="geocode-status" role="status">
+              Optional — auto-fills coordinates when you save.
+            </p>
+          </div>
 
-    <section class="admin-panel" aria-labelledby="campaigns-heading">
-      <h2 id="campaigns-heading">QR Tracking Campaigns ({campaigns.length})</h2>
-      <p class="admin-sub">
-        Create event or counter QR tracking links (zero cookies, zero third-party scripts).
-      </p>
-      <form id="add-campaign-form" class="crud-form">
-        <div class="crud-grid">
-          <label>
-            <span>Business</span>
-            <select name="locationId" required>
-              {locations.map((loc) => (
-                <option value={loc.id}>{loc.name}</option>
+          <details class="coords-details">
+            <summary>Edit coordinates manually (optional)</summary>
+            <div class="coords-details__grid">
+              <label>
+                <span>Latitude</span>
+                <input type="number" step="any" name="lat" placeholder="39.7392" />
+              </label>
+              <label>
+                <span>Longitude</span>
+                <input type="number" step="any" name="lng" placeholder="-104.9903" />
+              </label>
+            </div>
+          </details>
+
+          <fieldset class="tag-picker">
+            <legend>Business Categories (pick one or more)</legend>
+            <p class="tag-picker__hint">
+              Tap every category that applies. The first selected category sets the map pin icon.
+            </p>
+            <div class="tag-picker__grid">
+              {selectableTypes.map((t, idx) => (
+                <label class="tag-chip">
+                  <input type="checkbox" name="types" value={t.key} checked={idx === 0} />
+                  <span class="tag-chip__dot" style={`background:${t.color}`} aria-hidden="true"></span>
+                  <span>{t.label}</span>
+                </label>
               ))}
-            </select>
-          </label>
-          <label>
-            <span>Campaign / Event Name</span>
-            <input type="text" name="name" required placeholder="e.g., Farmers Market" />
-          </label>
-          <label>
-            <span>Tracking Code</span>
-            <input type="text" name="code" required placeholder="e.g., farmers-market" />
-          </label>
-        </div>
-        <button type="submit" class="btn-primary">Create tracking link</button>
-      </form>
+            </div>
+          </fieldset>
 
-      <div class="table-wrap">
-        <table id="campaigns-table" class="loc-table">
-          <thead>
-            <tr>
-              <th>Campaign</th>
-              <th>Code</th>
-              <th>Scans</th>
-              <th>Flyer</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {campaigns.map((camp) => (
-              <tr data-campaign-id={camp.id}>
-                <td>{camp.name}</td>
-                <td><code>{camp.code}</code></td>
-                <td>{campaignScans.get(camp.id) ?? 0}</td>
-                <td>
-                  <a href={`/${encodeURIComponent(tenantId)}/location/${encodeURIComponent(camp.locationSlug)}/flyer?c=${encodeURIComponent(camp.code)}`}>
-                    Print QR Flyer
-                  </a>
-                </td>
-                <td>
-                  <button type="button" class="btn-sm btn-danger" data-delete-campaign={camp.id}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <label>
+            <span>Social Impact Mission</span>
+            <textarea
+              name="mission"
+              rows="2"
+              placeholder="Describe the social impact mission"
+            ></textarea>
+          </label>
+          <button type="submit" class="btn-primary">Add business</button>
+        </form>
       </div>
-    </section>
-
-    <section class="admin-panel" aria-labelledby="embed-heading">
-      <h2 id="embed-heading">Embed Builder</h2>
-      <p class="admin-sub">
-        Embed either all businesses in this directory or a single business map into any website.
-      </p>
-      <div class="crud-grid">
-        <label>
-          <span>Map Scope</span>
-          <select id="embed-scope">
-            <option value="">All tenant businesses (/{tenantId}/embed)</option>
-            {locations.map((loc) => (
-              <option value={loc.slug}>{loc.name} (/{tenantId}/{loc.slug}/embed)</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Sizing</span>
-          <select id="embed-sizing">
-            <option value="responsive">Responsive (100% width)</option>
-            <option value="fixed">Fixed (640 × 480)</option>
-          </select>
-        </label>
-      </div>
-      <label class="embed-code-label">
-        <span>Copy-paste iframe HTML</span>
-        <textarea id="embed-snippet" rows="3" readonly>{initialEmbedSnippet}</textarea>
-      </label>
-    </section>
-
-    <section class="admin-panel" aria-labelledby="portability-heading">
-      <h2 id="portability-heading">Data Safety: Export &amp; Import</h2>
-      <p class="admin-sub">
-        Download a lossless JSON archive or CSV spreadsheet of your directory at any time.
-      </p>
-      <div class="export-row">
-        <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=json`}>Export JSON</a>
-        <a class="btn-outline" href={`/api/${tenantId}/admin/export?format=csv`}>Export CSV</a>
-      </div>
-    </section>
-
-    <section class="admin-panel" aria-labelledby="settings-heading">
-      <h2 id="settings-heading">Organization Settings</h2>
-      <form id="settings-form" class="settings-form">
-        <label>
-          <span>Display Name</span>
-          <input type="text" name="displayName" value={tenant.displayName} required />
-        </label>
-        <div class="settings-grid">
-          <label>
-            <span>Tenant Mode</span>
-            <select name="mode">
-              <option value="coalition" selected={tenant.mode === 'coalition'}>
-                Coalition (Multiple Businesses)
-              </option>
-              <option value="single" selected={tenant.mode === 'single'}>
-                Single Business
-              </option>
-            </select>
-          </label>
-          <label>
-            <span>Release Channel</span>
-            <select name="releaseChannel">
-              <option value="stable" selected={tenant.releaseChannel === 'stable'}>
-                Stable (Recommended)
-              </option>
-              <option value="latest" selected={tenant.releaseChannel === 'latest'}>
-                Latest (Early Access)
-              </option>
-            </select>
-          </label>
-        </div>
-        <label>
-          <span>About Page Text</span>
-          <textarea name="aboutText" rows="3" placeholder="Tell visitors about your coalition or directory">{tenant.aboutText}</textarea>
-        </label>
-        <label>
-          <span>Main Organization Website URL</span>
-          <input type="url" name="websiteUrl" placeholder="https://example.org" value={tenant.websiteUrl ?? ''} />
-        </label>
-        <label>
-          <span>About Page Graphic (JPEG, PNG, or WebP, max 5 MB)</span>
-          <input type="file" id="tenant-hero-input" accept="image/jpeg,image/png,image/webp" />
-        </label>
-        <input type="hidden" name="heroGraphicUrl" id="tenant-hero-url" value={tenant.heroGraphic?.url ?? ''} />
-        <p id="tenant-hero-status" class="admin-sub" role="status"></p>
-        <label>
-          <span>Directory Color Theme</span>
-          <select name="themePreset">
-            {THEME_PRESETS.map((preset) => (
-              <option
-                value={preset.key}
-                selected={(tenant.themePreset ?? 'forest') === preset.key}
-              >
-                {preset.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label class="checkbox-label">
-          <input
-            type="checkbox"
-            name="listedPublicly"
-            checked={tenant.listedPublicly}
-          />
-          <span>List this organization publicly on the platform home page</span>
-        </label>
-        <button type="submit" class="btn-primary">Save settings</button>
-        <p id="settings-status" class="admin-status" role="status" hidden></p>
-      </form>
-    </section>
-  </section>
+    </div>
+  </dialog>
 </Base>
 
 <script>
+  import { initTabs, wireDialogLightDismiss } from '../../../lib/tabs';
+
+  initTabs();
+
   const shell = document.querySelector<HTMLElement>('.admin-shell');
   const tenantId = shell?.dataset.tenantId ?? 'denver';
   const origin = shell?.dataset.origin ?? window.location.origin;
@@ -563,9 +925,70 @@ const initialEmbedSnippet = buildEmbedSnippet({
   const joinStatus = document.getElementById('join-action-status');
   const settingsStatus = document.getElementById('settings-status');
 
-  document.getElementById('admin-sign-out')?.addEventListener('click', async () => {
-    await fetch('/api/auth/session', { method: 'DELETE' });
-    window.location.assign(`/${tenantId}/login`);
+  // ---- Add a Business Modal (Existing Public Business vs Create New) ----
+  const addDialog = document.getElementById('add-business-dialog') as HTMLDialogElement | null;
+  const openAddBtn = document.getElementById('open-add-business-btn');
+  const closeAddBtn = document.getElementById('close-add-business-btn');
+  const modeExistingBtn = document.getElementById('mode-existing-btn');
+  const modeCreateBtn = document.getElementById('mode-create-btn');
+  const existingPane = document.getElementById('add-existing-pane');
+  const createPane = document.getElementById('add-create-pane');
+  const switchToCreateBtn = document.getElementById('switch-to-create-btn');
+  const publicBizSearch = document.getElementById('public-biz-search') as HTMLInputElement | null;
+  const addExistingStatus = document.getElementById('add-existing-status');
+
+  wireDialogLightDismiss(addDialog);
+
+  function setAddModalMode(mode: 'existing' | 'create') {
+    const isExisting = mode === 'existing';
+    modeExistingBtn?.setAttribute('aria-pressed', isExisting ? 'true' : 'false');
+    modeCreateBtn?.setAttribute('aria-pressed', isExisting ? 'false' : 'true');
+    if (existingPane) existingPane.hidden = !isExisting;
+    if (createPane) createPane.hidden = isExisting;
+  }
+
+  openAddBtn?.addEventListener('click', () => {
+    setAddModalMode('existing');
+    addDialog?.showModal();
+  });
+  closeAddBtn?.addEventListener('click', () => addDialog?.close('cancel'));
+  modeExistingBtn?.addEventListener('click', () => setAddModalMode('existing'));
+  modeCreateBtn?.addEventListener('click', () => setAddModalMode('create'));
+  switchToCreateBtn?.addEventListener('click', () => setAddModalMode('create'));
+
+  publicBizSearch?.addEventListener('input', () => {
+    const q = publicBizSearch.value.trim().toLowerCase();
+    document.querySelectorAll<HTMLLIElement>('#public-biz-list .public-biz-card').forEach((li) => {
+      const hay = li.dataset.search ?? '';
+      li.hidden = q.length > 0 && !hay.includes(q);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-add-existing]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const raw = btn.dataset.addExisting;
+      if (!raw) return;
+      btn.disabled = true;
+      try {
+        const payload = JSON.parse(raw) as Record<string, unknown>;
+        const res = await fetch(`/api/${tenantId}/admin/locations`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          window.location.reload();
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (addExistingStatus) {
+          addExistingStatus.hidden = false;
+          addExistingStatus.textContent = data.error ?? 'Could not add business.';
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
   });
 
   // ---- Business Join Request approval / rejection ----
@@ -652,7 +1075,8 @@ const initialEmbedSnippet = buildEmbedSnippet({
     if (!res.ok || !match) {
       if (adminGeocodeStatus) {
         adminGeocodeStatus.textContent =
-          data.error ?? 'Could not find that address. Try adding city & state or enter coordinates manually.';
+          data.error ??
+          'Could not find that address. Try adding city & state or enter coordinates manually.';
         adminGeocodeStatus.className = 'geocode-status geocode-status--err';
       }
       return null;
@@ -863,228 +1287,273 @@ const initialEmbedSnippet = buildEmbedSnippet({
 <style>
   .admin-shell {
     max-width: 960px;
-    margin: 1.5rem auto 3rem;
+    margin: 1.25rem auto 3rem;
     padding: 0 1rem;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1.15rem;
   }
   .admin-header {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 1rem;
+    gap: 0.75rem;
   }
   .admin-header h1 {
-    margin: 0 0 0.25rem;
-    font-size: 1.5rem;
+    margin: 0;
+    font-size: 1.55rem;
+    line-height: 1.2;
   }
   .admin-sub {
-    margin: 0;
+    margin: 0.25rem 0 0;
     color: var(--muted);
-    font-size: 0.92rem;
+    font-size: 0.9rem;
   }
-  .admin-actions,
-  .export-row,
-  .draft-card__actions,
-  .row-actions {
+  .admin-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
+  }
+  .admin-actions a {
+    font-size: 0.88rem;
+    font-weight: 600;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .tab-stack {
+    display: grid;
+    gap: 1.15rem;
   }
   .admin-panel {
-    background: var(--surface, #fff);
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 1.25rem;
+    padding: 1.1rem;
+    display: grid;
+    gap: 0.9rem;
   }
   .admin-panel h2 {
-    margin: 0 0 0.75rem;
+    margin: 0;
     font-size: 1.15rem;
   }
-  .crud-form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid var(--border);
+  .sub-heading {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
   }
-  .crud-grid,
-  .settings-grid {
+  .action-group {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 0.75rem;
+    gap: 0.6rem;
   }
-  .crud-form label,
-  .settings-form label,
-  .embed-code-label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-weight: 600;
+  .action-group__title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #92400e;
+  }
+  .empty-state {
+    padding: 1rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    display: grid;
+    gap: 0.65rem;
+    justify-items: start;
+  }
+  .modal-pane {
+    display: grid;
+    gap: 0.85rem;
+  }
+  .modal-pane[hidden] {
+    display: none;
+  }
+  .modal-field {
+    display: grid;
+    gap: 0.3rem;
     font-size: 0.88rem;
+    font-weight: 600;
   }
-  .crud-form input,
-  .crud-form select,
-  .crud-form textarea,
-  .settings-form input,
-  .settings-form select,
-  .embed-code-label textarea,
-  .crud-grid select {
-    font: inherit;
-    font-weight: 400;
-    min-height: 40px;
-    padding: 0.45rem 0.6rem;
+  .modal-field input {
+    padding: 0.6rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 6px;
-  }
-  .embed-code-label {
-    margin-top: 0.75rem;
+    border-radius: var(--radius);
+    font: inherit;
+    background: var(--surface);
+    color: var(--fg);
   }
   .draft-list {
     list-style: none;
-    padding: 0;
     margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
+    padding: 0;
+    display: grid;
+    gap: 0.85rem;
   }
   .draft-card {
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1rem;
+    border-radius: var(--radius);
+    padding: 0.95rem;
+    background: var(--surface);
+    display: grid;
+    gap: 0.7rem;
   }
   .draft-card__head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
+    gap: 0.45rem;
   }
   .draft-note {
+    font-size: 0.84rem;
     color: var(--muted);
-    font-size: 0.9rem;
-  }
-  .table-wrap {
-    overflow-x: auto;
   }
   .diff-table,
   .loc-table {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.9rem;
-    margin-bottom: 0.75rem;
   }
   .diff-table th,
   .diff-table td,
   .loc-table th,
   .loc-table td {
     text-align: left;
-    padding: 0.45rem 0.6rem;
+    padding: 0.5rem 0.6rem;
     border-bottom: 1px solid var(--border);
+    vertical-align: middle;
   }
   .diff-before {
-    color: #9a3412;
+    color: var(--muted);
   }
   .diff-after {
-    color: #166534;
-    font-weight: 500;
+    font-weight: 600;
+    color: var(--accent);
   }
-  .settings-form {
+  .draft-card__actions,
+  .export-row,
+  .row-actions {
     display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    max-width: 560px;
-  }
-  .btn-primary,
-  .btn-outline {
-    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0.55rem 1rem;
-    border-radius: var(--radius);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-  }
-  .btn-primary {
-    background: var(--accent, #2c5e3b);
-    color: #fff;
-    border: none;
-    align-self: flex-start;
-  }
-  .btn-outline {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: inherit;
-  }
-  .btn-sm {
-    min-height: 36px;
-    padding: 0.3rem 0.7rem;
-    border-radius: 6px;
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .btn-danger {
-    background: #fff;
-    color: #b42318;
-    border: 1px solid #f0b4ae;
   }
   .join-detail-grid {
+    margin: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0.65rem 1rem;
-    margin: 0.65rem 0 0.85rem;
-    padding: 0.75rem;
-    background: #fafaf9;
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.5rem 1rem;
+    font-size: 0.86rem;
   }
   .join-detail-grid dt {
-    font-size: 0.74rem;
     font-weight: 700;
+    font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
   }
   .join-detail-grid dd {
-    margin: 0.15rem 0 0;
+    margin: 0.1rem 0 0;
+  }
+  .crud-form,
+  .settings-form {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .crud-form {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+  .modal-pane .crud-form {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .crud-grid,
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.7rem;
+  }
+  .crud-form label,
+  .settings-form label,
+  .embed-code-label {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .crud-form input,
+  .crud-form select,
+  .crud-form textarea,
+  .settings-form input[type='text'],
+  .settings-form input[type='url'],
+  .settings-form select,
+  .settings-form textarea,
+  .embed-code-label textarea {
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font: inherit;
+    background: var(--surface);
+    color: var(--fg);
+  }
+  .embed-code-label textarea {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+  }
+  .checkbox-label {
+    display: flex !important;
+    align-items: center;
+    gap: 0.55rem;
+    font-weight: 500 !important;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  .btn-primary,
+  .btn-outline,
+  .btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0.5rem 0.95rem;
+    border-radius: var(--radius);
+    font: inherit;
     font-size: 0.9rem;
-    word-break: break-word;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-outline {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--fg);
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.84rem;
+  }
+  .btn-danger {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
   }
   .admin-status {
-    margin: 0.5rem 0;
+    margin: 0;
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--radius);
+    background: #eef6f0;
+    color: var(--accent);
     font-weight: 600;
-    color: var(--accent, #2c5e3b);
-  }
-  @media (max-width: 640px) {
-    .loc-table thead {
-      display: none;
-    }
-    .loc-table,
-    .loc-table tbody,
-    .loc-table tr,
-    .loc-table td {
-      display: block;
-      width: 100%;
-    }
-    .loc-table tr {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.5rem 0.65rem;
-      margin-bottom: 0.6rem;
-    }
-    .loc-table td {
-      border-bottom: none;
-      padding: 0.2rem 0;
-      word-break: break-word;
-    }
+    font-size: 0.9rem;
   }
 </style>

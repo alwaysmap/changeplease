@@ -61,6 +61,14 @@ const initialState = activeDraft?.draft.state ?? ownedLocation?.state ?? '';
 const initialSearchQuery = [initialAddress, initialCity, initialState].filter(Boolean).join(', ');
 const initialLat = activeDraft?.draft.lat ?? ownedLocation?.lat ?? null;
 const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
+const typeLabelByKey = new Map(selectableTypes.map((t) => [t.key, t.label]));
+const liveTypes =
+  ownedLocation?.types && ownedLocation.types.length > 0
+    ? ownedLocation.types
+    : ownedLocation?.type
+      ? [ownedLocation.type]
+      : [];
+const pendingJoinCount = ownerJoinRequests.filter((r) => r.status === 'pending').length;
 ---
 
 <Base
@@ -78,28 +86,100 @@ const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
   >
     <header class="portal-header">
       <div>
-        <h1>Business Owner Portal</h1>
+        <h1>My Business Portal</h1>
         <p class="portal-sub">
-          Signed in as <strong>{user.displayName}</strong> ({user.email}) · {tenant.displayName}
+          {tenant.displayName} · Signed in as <strong>{user.displayName}</strong> ({user.email})
         </p>
       </div>
       <div class="portal-actions">
-        <a class="portal-link" href={`/${tenantId}`}>View Map</a>
+        <a class="portal-link" href={`/${tenantId}`}>View Public Map</a>
       </div>
     </header>
 
-    {activeDraft && (
-      <div class="portal-banner" role="status">
-        <strong>Pending approval:</strong> Your latest edits are queued for review by the Regional
-        Admin.
+    {activeDraft ? (
+      <div class="action-strip action-strip--attention" role="status">
+        <p class="action-strip__title">
+          Pending approval — your latest edits are queued for review by your Organization Admin.
+        </p>
       </div>
-    )}
+    ) : ownedLocation ? (
+      <div class="action-strip action-strip--clear" role="status">
+        <div class="action-strip__head">
+          <p class="action-strip__title">
+            ✓ Your listing <strong>{ownedLocation.name}</strong> is live on {tenant.displayName}
+          </p>
+          <a class="btn-sm btn-outline" href={`/${tenantId}/location/${ownedLocation.slug}`}>
+            View Live Page
+          </a>
+        </div>
+      </div>
+    ) : null}
 
-    <div class="portal-card">
-      <h2>{ownedLocation ? `Edit ${ownedLocation.name}` : 'Submit your business listing'}</h2>
-      <p class="portal-sub">
-        Changes are saved to a private draft until approved by your Regional Admin.
-      </p>
+    <div class="ui-tabs" data-tabs>
+      <div class="ui-tablist" role="tablist" aria-label="Business Owner Portal sections">
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-portal-listing"
+          aria-selected="true"
+          tabindex="0"
+          data-tab-panel="panel-portal-listing"
+        >
+          <span>My Listing</span>
+        </button>
+        <button
+          type="button"
+          class="ui-tab"
+          role="tab"
+          id="tab-portal-orgs"
+          aria-selected="false"
+          tabindex="-1"
+          data-tab-panel="panel-portal-orgs"
+        >
+          <span>Organizations</span>
+          <span class="ui-tab__count">{pendingJoinCount || ownerJoinRequests.length}</span>
+        </button>
+      </div>
+
+      <div
+        id="panel-portal-listing"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-portal-listing"
+      >
+        <div class="portal-stack">
+          {ownedLocation && (
+            <section class="live-summary-card" aria-labelledby="live-summary-heading">
+              <div class="live-summary-card__head">
+                <h2 id="live-summary-heading" class="live-summary__title">
+                  Currently Live: {ownedLocation.name}
+                </h2>
+                <span class="status-pill">{ownedLocation.status}</span>
+              </div>
+              {liveTypes.length > 0 && (
+                <div class="pill-row">
+                  {liveTypes.map((key) => (
+                    <span class="cat-pill">{typeLabelByKey.get(key) ?? key}</span>
+                  ))}
+                </div>
+              )}
+              <p class="portal-sub">
+                {[ownedLocation.address, ownedLocation.city, ownedLocation.state]
+                  .filter(Boolean)
+                  .join(', ') || 'No street address listed yet'}
+              </p>
+              {ownedLocation.mission && (
+                <p class="live-summary__mission">{ownedLocation.mission}</p>
+              )}
+            </section>
+          )}
+
+          <div class="portal-card">
+            <h2>{ownedLocation ? `Edit ${ownedLocation.name}` : 'Submit your business listing'}</h2>
+            <p class="portal-sub">
+              Edits are saved to a private draft until approved by your Organization Admin.
+            </p>
 
       <form id="portal-draft-form" class="portal-form">
         <input type="hidden" name="locationId" value={ownedLocation?.id ?? ''} />
@@ -285,8 +365,17 @@ const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
         <p id="portal-status" class="portal-status" role="status" hidden></p>
       </form>
     </div>
+        </div>
+      </div>
 
-    <div class="portal-card join-card" aria-labelledby="join-orgs-heading">
+      <div
+        id="panel-portal-orgs"
+        class="ui-tabpanel"
+        role="tabpanel"
+        aria-labelledby="tab-portal-orgs"
+        hidden
+      >
+        <div class="portal-card join-card" aria-labelledby="join-orgs-heading">
       <h2 id="join-orgs-heading">Appear on Other Coalition Maps</h2>
       <p class="portal-sub">
         Your business is already part of <strong>{tenant.displayName}</strong>. If you also belong
@@ -412,6 +501,8 @@ const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
           </ul>
         </div>
       )}
+        </div>
+      </div>
     </div>
   </section>
 </Base>
@@ -419,6 +510,12 @@ const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
 <script>
   import * as maplibregl from 'maplibre-gl';
   import 'maplibre-gl/dist/maplibre-gl.css';
+  import { initTabs } from '../../../lib/tabs';
+
+  initTabs();
+  if (window.location.hash === '#orgs') {
+    document.getElementById('tab-portal-orgs')?.click();
+  }
 
   const shell = document.querySelector<HTMLElement>('.portal-shell');
   const tenantId = shell?.dataset.tenantId ?? 'denver';
@@ -689,6 +786,7 @@ const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
       if (res.ok) {
         const count = data.created?.length ?? 1;
         joinStatus.textContent = `Submitted ${count} join ${count === 1 ? 'request' : 'requests'} — pending Organization Admin approval.`;
+        window.location.hash = 'orgs';
         window.location.reload();
       } else {
         joinStatus.textContent = data.error ?? 'Could not submit join request.';
@@ -711,12 +809,25 @@ const initialLng = activeDraft?.draft.lng ?? ownedLocation?.lng ?? null;
 
 <style>
   .portal-shell {
-    max-width: 720px;
+    max-width: 760px;
     margin: 1.5rem auto 3rem;
     padding: 0 1rem;
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
+  }
+  .portal-stack {
+    display: grid;
+    gap: 1rem;
+  }
+  .live-summary__title {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .live-summary__mission {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--fg);
   }
   .portal-header {
     display: flex;
