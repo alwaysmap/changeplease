@@ -22,6 +22,7 @@ jobs:
     name: Build & Deploy Cloud Run Revision
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: vars.GCP_PROJECT_ID != '' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
     steps:
       - uses: actions/checkout@v4
