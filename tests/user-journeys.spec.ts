@@ -57,18 +57,16 @@ test.describe('Phase 3 — Non-linear human CRUD journeys, QR tracking, flyers &
     await expect(page.locator('#campaigns-table')).toContainText(campCode);
 
     // 6. Open the printable counter flyer and verify BOTH local SVG QR codes
-    //    (Business Share QR + Coalition Discovery QR), coalition label, and URLs render
+    //    (Business Share QR + Coalition Discovery QR) and coalition label render with no raw URLs
     await page.goto(`/denver/location/${bizSlug}/flyer?c=${campCode}`);
     await expect(page.getByRole('heading', { name: bizName })).toBeVisible();
     await expect(page.locator('.flyer-qr svg')).toBeVisible();
     await expect(page.locator('[data-qr-coalition]')).toContainText(
       'Part of the Denver Social Impact Coalition',
     );
-    await expect(page.locator('[data-qr-url]')).toContainText(
-      `/denver/location/${bizSlug}?c=${campCode}&share=1`,
-    );
+    await expect(page.locator('[data-qr-url]')).toHaveCount(0);
     await expect(page.locator('[data-qr-coalition-card] svg')).toBeVisible();
-    await expect(page.locator('[data-qr-coalition-url]')).toContainText('/denver');
+    await expect(page.locator('[data-qr-coalition-url]')).toHaveCount(0);
     await expect(page.locator('.flyer-toolbar a[href*="mode=share"]')).toBeVisible();
     await expect(page.locator('.flyer-toolbar a[href*="mode=coalition"]')).toBeVisible();
 

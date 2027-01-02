@@ -55,14 +55,14 @@ test.describe('Help Center & Collective visual diagram', () => {
     await expect(page.locator('iframe[src^="/example/embed"]')).toBeVisible();
     await expect(page.locator('iframe[src*="/denver/embed"]')).toHaveCount(0);
 
-    // Sample QR code uses /example and is clearly marked as an Example
+    // Sample QR code uses /example, is clearly marked as Example, and shows no raw URL
     const sampleQr = page.locator('[data-sample-qr]');
     await expect(sampleQr.locator('svg')).toBeVisible();
     await expect(sampleQr).toContainText(/example/i);
     await expect(sampleQr.locator('[data-qr-coalition]')).toContainText(
       'Part of the Riverbend Community Network',
     );
-    await expect(sampleQr.locator('[data-qr-url]')).toContainText('/example/location/');
+    await expect(sampleQr.locator('[data-qr-url]')).toHaveCount(0);
     await expect(sampleQr.locator('a[href^="/example/location/"][href*="/flyer"]')).toBeVisible();
 
     // No confusing raw coalition slugs (/denver, /example, /your-group) rendered on the landing page
@@ -70,6 +70,12 @@ test.describe('Help Center & Collective visual diagram', () => {
     await expect(page.locator('.sample-map__caption')).not.toContainText('/example');
     await expect(page.locator('.dir-grid')).not.toContainText('/denver');
     await expect(page.locator('.dir-grid')).not.toContainText('/example');
+
+    // /example map disables GPS geolocation so it stays centered on fictional Riverbend sample data
+    await page.goto('/example');
+    await expect(page.locator('#map')).toHaveAttribute('data-disable-geolocation', '1');
+    const cardCount = await page.locator('.cafe-card').count();
+    expect(cardCount).toBeGreaterThanOrEqual(8);
 
     // Sign in from top-level /login as Site Owner -> lands directly on /site-owner
     await page.goto('/login');
