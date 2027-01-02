@@ -20,6 +20,7 @@ describe('CI & release Playwright/Cloud Run hardening', () => {
 
     const ci = readRepoFile('.github/workflows/ci.yml');
     expect(ci).toContain(`image: mcr.microsoft.com/playwright:v${playwrightVersion}-resolute`);
+    expect(ci).toMatch(/e2e:[\s\S]*?defaults:\s*\n\s*run:\s*\n\s*shell:\s*bash/);
     expect(ci).toContain('options: --ipc=host');
     expect(ci).toContain('PLAYWRIGHT_BROWSERS_PATH: /ms-playwright');
     expect(ci).toContain('MISE_DISABLE_TOOLS: java,terraform');
