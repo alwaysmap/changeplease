@@ -134,6 +134,7 @@ const roleBanner = sessionUser
         ) : (
           <>
             <a href="/" aria-current={Astro.url.pathname === '/' ? 'page' : undefined}>Directories</a>
+            <a href="/map" aria-current={Astro.url.pathname === '/map' ? 'page' : undefined}>Map</a>
             <a href="/enroll" aria-current={Astro.url.pathname === '/enroll' ? 'page' : undefined}>Enroll</a>
             <a href="/help" aria-current={Astro.url.pathname === '/help' ? 'page' : undefined}>Help</a>
             {roleBanner ? (

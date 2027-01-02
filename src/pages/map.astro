@@ -1,0 +1,504 @@
+---
+import Base from '../layouts/Base.astro';
+import { serializeJsonForScript } from '../lib/html';
+import { dataSource } from '../services';
+import { getAdminStore } from '../services/admin';
+import { isFixtureAuthMode } from '../services/auth/session';
+import { loadPublicCommunityMap } from '../services/community-map';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+
+const store = await getAdminStore();
+const community = await loadPublicCommunityMap(store, dataSource, {
+  fixtureMode: isFixtureAuthMode(),
+});
+---
+
+<Base
+  title="Community Map — ESE Maps"
+  description="Explore every Employment Social Enterprise across all publicly listed coalitions on a single interactive map."
+>
+  <section class="community-shell">
+    <header class="community-head">
+      <p class="eyebrow">All Public Directories</p>
+      <h1>Community Map</h1>
+      {community.locations.length > 0 ? (
+        <p class="community-lead">
+          Showing <strong>{community.locations.length}</strong> mission-driven{' '}
+          {community.locations.length === 1 ? 'business' : 'businesses'} across{' '}
+          <strong>{community.directories.length}</strong> public{' '}
+          {community.directories.length === 1 ? 'directory' : 'directories'}.
+          {community.truncated && (
+            <span> (Showing the first {community.locations.length} of {community.totalCount}.)</span>
+          )}
+        </p>
+      ) : (
+        <p class="community-lead">
+          Every coalition that opts into public listing automatically appears here so neighbors can
+          discover Employment Social Enterprises across the entire community on one map.
+        </p>
+      )}
+    </header>
+
+    {community.locations.length === 0 ? (
+      <div class="community-empty" id="community-map" data-empty="1">
+        <h2>Ready for the first public coalitions</h2>
+        <p>
+          No public coalitions have listed businesses yet. Only coalitions that explicitly opt into
+          public discovery appear on this map.
+        </p>
+        <div class="community-empty__actions">
+          <a class="btn-primary" href="/enroll">Enroll Your Coalition</a>
+          <a class="btn-outline" href="/example">Explore the Example Map →</a>
+        </div>
+      </div>
+    ) : (
+      <>
+        <div class="community-controls" role="region" aria-label="Filter community map">
+          <label class="community-search">
+            <span class="sr-only">Search businesses or cities</span>
+            <input
+              type="search"
+              id="community-search-input"
+              placeholder="Search business, city, or coalition…"
+              autocomplete="off"
+            />
+          </label>
+          {community.directories.length > 1 && (
+            <div class="community-pills" role="group" aria-label="Filter by coalition">
+              <button
+                type="button"
+                class="pill-btn pill-btn--active"
+                data-tenant-filter="all"
+                aria-pressed="true"
+              >
+                All ({community.locations.length})
+              </button>
+              {community.directories.map((dir) => (
+                <button
+                  type="button"
+                  class="pill-btn"
+                  data-tenant-filter={dir.slug}
+                  aria-pressed="false"
+                >
+                  {dir.displayName} ({dir.count})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div class="community-map-wrap">
+          <div id="community-map" class="community-map" aria-label="Interactive community map"></div>
+        </div>
+
+        <section aria-labelledby="community-list-heading">
+          <div class="community-list-head">
+            <h2 id="community-list-heading">
+              Listed Businesses (<span id="community-visible-count">{community.locations.length}</span>)
+            </h2>
+          </div>
+          <ul class="community-grid" id="community-list">
+            {community.locations.map((loc) => (
+              <li
+                class="community-card"
+                data-tenant-slug={loc.tenantSlug}
+                data-search={`${loc.name} ${loc.city} ${loc.state} ${loc.tenantName} ${loc.typeLabel}`.toLowerCase()}
+              >
+                <div class="community-card__meta">
+                  <span class="type-badge" style={`--badge-color: ${loc.typeColor}`}>
+                    {loc.typeLabel}
+                  </span>
+                  <a class="coalition-link" href={loc.coalitionUrl}>
+                    {loc.tenantName}
+                  </a>
+                </div>
+                <h3>
+                  <a href={loc.detailUrl}>{loc.name}</a>
+                </h3>
+                <p class="community-card__addr">{loc.address}</p>
+                {loc.mission && <p class="community-card__mission">{loc.mission}</p>}
+                <div class="community-card__actions">
+                  <a class="card-link" href={loc.detailUrl}>View details →</a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <script
+          type="application/json"
+          id="community-map-data"
+          is:inline
+          set:html={serializeJsonForScript(community.locations)}
+        />
+      </>
+    )}
+  </section>
+</Base>
+
+<script>
+  import * as maplibregl from 'maplibre-gl';
+  import 'maplibre-gl/dist/maplibre-gl.css';
+  import { escapeHtml } from '../lib/html';
+  import { buildPinSvg, PIN_MARKER_OPTIONS, POPUP_OFFSET } from '../lib/map-visuals';
+  import type { CommunityLocation } from '../services/community-map';
+
+  const dataEl = document.getElementById('community-map-data');
+  const mapEl = document.getElementById('community-map');
+
+  if (dataEl && mapEl && !mapEl.dataset.empty) {
+    const items: CommunityLocation[] = JSON.parse(dataEl.textContent || '[]');
+    const searchInput = document.getElementById('community-search-input') as HTMLInputElement | null;
+    const countEl = document.getElementById('community-visible-count');
+    const listCards = Array.from(document.querySelectorAll<HTMLLIElement>('#community-list .community-card'));
+    const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tenant-filter]'));
+
+    const map = new maplibregl.Map({
+      container: mapEl,
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      center: items[0] ? [items[0].lng, items[0].lat] : [-98.5795, 39.8283],
+      zoom: items.length === 1 ? 13 : 4,
+      attributionControl: { compact: true },
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+    type Entry = {
+      item: CommunityLocation;
+      marker: maplibregl.Marker;
+      popup: maplibregl.Popup;
+      pinEl: HTMLButtonElement;
+      searchText: string;
+    };
+
+    let activePopup: maplibregl.Popup | null = null;
+    let activeTenant = 'all';
+
+    const entries: Entry[] = items.map((item) => {
+      const popup = new maplibregl.Popup({
+        offset: POPUP_OFFSET,
+        closeButton: true,
+        closeOnClick: true,
+        maxWidth: '270px',
+      }).setHTML(
+        `<div class="popup">` +
+          `<div class="popup__coalition"><a href="${escapeHtml(item.coalitionUrl)}">${escapeHtml(item.tenantName)}</a></div>` +
+          `<a class="popup__name" href="${escapeHtml(item.detailUrl)}">${escapeHtml(item.name)}</a>` +
+          `<div class="popup__addr">${escapeHtml(item.address)}</div>` +
+          `<a class="popup__more" href="${escapeHtml(item.detailUrl)}">View details →</a>` +
+        `</div>`,
+      );
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cafe-pin';
+      btn.setAttribute('aria-label', `${item.typeLabel}: ${item.name} (${item.tenantName})`);
+      btn.innerHTML = buildPinSvg({ color: item.typeColor, svgPath: item.typeSvgPath });
+
+      const marker = new maplibregl.Marker({ element: btn, ...PIN_MARKER_OPTIONS })
+        .setLngLat([item.lng, item.lat])
+        .addTo(map);
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (activePopup && activePopup !== popup) activePopup.remove();
+        activePopup = popup;
+        popup.setLngLat([item.lng, item.lat]).addTo(map);
+      });
+
+      return {
+        item,
+        marker,
+        popup,
+        pinEl: btn,
+        searchText: `${item.name} ${item.city} ${item.state} ${item.tenantName} ${item.typeLabel}`.toLowerCase(),
+      };
+    });
+
+    function fitVisible(visible: Entry[]) {
+      if (visible.length === 0) return;
+      if (visible.length === 1) {
+        map.easeTo({ center: [visible[0].item.lng, visible[0].item.lat], zoom: 13, duration: 250 });
+        return;
+      }
+      const bounds = new maplibregl.LngLatBounds();
+      for (const e of visible) bounds.extend([e.item.lng, e.item.lat]);
+      map.fitBounds(bounds, { padding: 56, maxZoom: 13, duration: 250 });
+    }
+
+    function applyFilters() {
+      const q = (searchInput?.value ?? '').trim().toLowerCase();
+      const visible: Entry[] = [];
+
+      for (const entry of entries) {
+        const matchesTenant = activeTenant === 'all' || entry.item.tenantSlug === activeTenant;
+        const matchesQuery = !q || entry.searchText.includes(q);
+        const show = matchesTenant && matchesQuery;
+        entry.pinEl.hidden = !show;
+        if (show) {
+          visible.push(entry);
+        } else if (entry.popup.isOpen()) {
+          entry.popup.remove();
+        }
+      }
+
+      for (const card of listCards) {
+        const matchesTenant = activeTenant === 'all' || card.dataset.tenantSlug === activeTenant;
+        const matchesQuery = !q || (card.dataset.search ?? '').includes(q);
+        card.hidden = !(matchesTenant && matchesQuery);
+      }
+
+      if (countEl) countEl.textContent = String(visible.length);
+      fitVisible(visible);
+    }
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTenant = btn.dataset.tenantFilter ?? 'all';
+        filterButtons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('pill-btn--active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        applyFilters();
+      });
+    });
+
+    searchInput?.addEventListener('input', applyFilters);
+
+    map.on('load', () => {
+      fitVisible(entries);
+    });
+  }
+</script>
+
+<style>
+  .community-shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    width: 100%;
+  }
+  .community-head {
+    margin-bottom: 1.25rem;
+  }
+  .eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 0.35rem;
+  }
+  .community-head h1 {
+    margin: 0 0 0.45rem;
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+  }
+  .community-lead {
+    margin: 0;
+    color: var(--muted);
+    max-width: 68ch;
+  }
+  .community-empty {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    padding: 2rem 1.5rem;
+    text-align: center;
+    margin-top: 1.25rem;
+  }
+  .community-empty h2 {
+    margin: 0 0 0.5rem;
+  }
+  .community-empty p {
+    margin: 0 auto 1.25rem;
+    max-width: 52ch;
+    color: var(--muted);
+  }
+  .community-empty__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .btn-primary,
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.6rem 1.15rem;
+    border-radius: var(--radius);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+  .btn-outline {
+    border: 1px solid var(--border);
+    color: var(--fg);
+    background: var(--surface);
+  }
+  .community-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+  .community-search {
+    flex: 1 1 260px;
+  }
+  .community-search input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: 1rem;
+  }
+  .community-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .pill-btn {
+    min-height: 40px;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--fg);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pill-btn--active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .community-map-wrap {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #f0ede6;
+    margin-bottom: 1.75rem;
+  }
+  .community-map {
+    width: 100%;
+    height: min(62vh, 520px);
+    min-height: 320px;
+  }
+  .community-list-head h2 {
+    margin: 0 0 0.85rem;
+    font-size: 1.2rem;
+  }
+  .community-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 0.9rem;
+  }
+  .community-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .community-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+  }
+  .type-badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--badge-color, var(--accent));
+    color: #fff;
+    font-weight: 600;
+  }
+  .coalition-link {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .community-card h3 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .community-card h3 a {
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .community-card h3 a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .community-card__addr {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  .community-card__mission {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--fg);
+  }
+  .community-card__actions {
+    margin-top: auto;
+    padding-top: 0.35rem;
+  }
+  .card-link {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .card-link:hover {
+    text-decoration: underline;
+  }
+  :global(.popup__coalition) {
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+  }
+  :global(.popup__coalition a) {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  :global(.popup__more) {
+    display: inline-block;
+    margin-top: 0.25rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>

@@ -35,7 +35,9 @@ function makeLocation(overrides: Partial<Location> & { id: string; name: string;
     types: ['coffee-shop'],
     featured: false,
     status: 'Approved',
-    createdAt: null,
+    lastModified: null,
+    ownerUid: null,
+    pendingDraft: null,
     ...overrides,
   };
 }
