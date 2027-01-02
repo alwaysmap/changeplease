@@ -46,6 +46,11 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
           turns everyday visits into word-of-mouth sharing, and gives funders clear proof of
           community support.
         </p>
+        <div class="success-callout" data-measure-of-success>
+          <strong>Our measure of success:</strong> More customers walking through the doors of
+          Employment Social Enterprises — with trustworthy proof connecting online discovery and
+          word-of-mouth shares to real in-person visits.
+        </div>
         <div class="hero__actions">
           <a class="btn-primary" href="/enroll">Enroll Your Coalition</a>
           <a class="btn-outline" href="/example">Explore Example Map</a>
@@ -74,14 +79,49 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
       </figure>
     </div>
 
+    <section class="how-it-works" aria-labelledby="how-it-works-heading" data-how-it-works>
+      <div class="how-it-works__head">
+        <h2 id="how-it-works-heading">How It Works</h2>
+        <p class="muted">
+          Three simple steps turn everyday neighborhood visits into measurable momentum — with zero
+          app downloads or customer logins. <a href="/help">Read the full guide →</a>
+        </p>
+      </div>
+      <ol class="features how-steps">
+        <li class="feature-card" data-step="1">
+          <span class="step-num" aria-hidden="true">1</span>
+          <h3>Put every ESE on one shared map</h3>
+          <p>
+            Your coalition lists its mission-driven businesses in one searchable map, giving each
+            storefront its own story page, categories, and directions.
+          </p>
+        </li>
+        <li class="feature-card" data-step="2">
+          <span class="step-num" aria-hidden="true">2</span>
+          <h3>Place two counter QR signs in each shop</h3>
+          <p>
+            One sign invites happy customers to share the shop with friends in a tap; the other
+            points them to nearby mission-driven businesses in your coalition.
+          </p>
+        </li>
+        <li class="feature-card" data-step="3">
+          <span class="step-num" aria-hidden="true">3</span>
+          <h3>Count real in-person support</h3>
+          <p>
+            Every discovery, share, and counter scan rolls up cleanly on a private dashboard —
+            giving business owners, coalitions, and funders reliable proof of what works.
+          </p>
+        </li>
+      </ol>
+    </section>
+
     {exampleTenant && sampleBusiness && sampleQrSvg && sampleFlyerPath && sampleQrUrl && sampleCoalitionLabel && (
       <section class="showcase" aria-labelledby="showcase-heading">
         <div class="showcase__header">
-          <h2 id="showcase-heading">How In-Store QR Signs Build Momentum</h2>
+          <h2 id="showcase-heading">Example Counter QR Sign</h2>
           <p class="muted">
-            Print two counter signs for every storefront: one invites happy customers to share the
-            shop with friends, and one points them to nearby mission-driven businesses — counting
-            real support with no customer sign-in.
+            Every storefront gets printable counter signs ready to hang by the register — no
+            customer sign-in required.
           </p>
         </div>
         <aside class="showcase__qr-card showcase__qr-card--wide" data-sample-qr>
@@ -106,31 +146,6 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
     )}
 
     <CollectiveDiagram />
-
-    <section class="features" aria-label="Why ESE Maps works">
-      <div class="feature-card">
-        <h2>Make Every ESE Easy to Find</h2>
-        <p>
-          People who want their everyday spending to create jobs and second chances finally have
-          one map to browse, search, and explore every local business in your coalition.
-        </p>
-      </div>
-      <div class="feature-card">
-        <h2>Turn Visits Into Word-of-Mouth</h2>
-        <p>
-          A quick counter scan lets a customer share a shop they love with friends or discover
-          other mission-driven businesses nearby — no account, app, or friction required.
-        </p>
-      </div>
-      <div class="feature-card">
-        <h2>Prove Real Community Support</h2>
-        <p>
-          Connect online discovery to real in-person visits and shares, giving business owners,
-          coalitions, and funders trustworthy evidence to grow future funding.{' '}
-          <a href="/help">See how it works →</a>
-        </p>
-      </div>
-    </section>
 
     <section class="directories" aria-labelledby="public-directories-heading">
       <div class="directories__header">
@@ -511,5 +526,47 @@ const sampleQrSvg = sampleQrUrl ? await generateQrSvg(sampleQrUrl) : null;
     color: var(--muted);
     word-break: break-all;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .success-callout {
+    margin: 0.85rem 0 1.25rem;
+    padding: 0.8rem 1rem;
+    border-left: 4px solid var(--accent);
+    background: var(--brand-tint, #f2f7f5);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.94rem;
+    line-height: 1.5;
+  }
+  .how-it-works {
+    margin: 2rem 0 2.5rem;
+  }
+  .how-it-works__head {
+    margin-bottom: 1rem;
+  }
+  .how-it-works__head h2 {
+    margin: 0 0 0.3rem;
+  }
+  .how-it-works__head p {
+    margin: 0;
+  }
+  .how-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .how-steps h3 {
+    margin: 0.5rem 0 0.35rem;
+    font-size: 1.05rem;
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.88rem;
   }
 </style>
