@@ -48,6 +48,7 @@ export function initTabs(root: ParentNode = document): void {
         }
       });
     }
+    container.dataset.tabsReady = '1';
   });
 }
 

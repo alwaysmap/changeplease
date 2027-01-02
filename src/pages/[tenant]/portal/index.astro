@@ -508,17 +508,80 @@ const pendingJoinCount = ownerJoinRequests.filter((r) => r.status === 'pending')
 </Base>
 
 <script>
-  import * as maplibregl from 'maplibre-gl';
-  import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-  maplibregl.setWorkerUrl(maplibreWorkerUrl);
-  import 'maplibre-gl/dist/maplibre-gl.css';
-  import { stripNoisyBasemapLayers } from '../../../lib/map-visuals';
   import { initTabs } from '../../../lib/tabs';
 
   initTabs();
   if (window.location.hash === '#orgs') {
     document.getElementById('tab-portal-orgs')?.click();
   }
+
+  const portalShell = document.querySelector<HTMLElement>('.portal-shell');
+  const portalTenantId = portalShell?.dataset.tenantId ?? 'denver';
+
+  document.getElementById('sign-out-btn')?.addEventListener('click', async () => {
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    window.location.assign(`/${portalTenantId}/login`);
+  });
+
+  const joinForm = document.getElementById('join-orgs-form') as HTMLFormElement | null;
+  const joinStatus = document.getElementById('join-orgs-status');
+  joinForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(joinForm);
+    const locationIds = fd.getAll('locationIds').map((v) => String(v).trim()).filter(Boolean);
+    const targetTenantIds = fd
+      .getAll('targetTenantIds')
+      .map((v) => String(v).trim().toLowerCase())
+      .filter(Boolean);
+    const customSlug = String(fd.get('customOrgSlug') ?? '')
+      .trim()
+      .replace(/^\/+/, '')
+      .toLowerCase();
+    if (customSlug) targetTenantIds.push(customSlug);
+    const note = String(fd.get('joinNote') ?? '');
+
+    const res = await fetch(`/api/${portalTenantId}/portal/join-requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ locationIds, targetTenantIds, note }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      created?: unknown[];
+      errors?: string[];
+      error?: string;
+    };
+    if (joinStatus) {
+      joinStatus.hidden = false;
+      if (res.ok) {
+        const count = data.created?.length ?? 1;
+        joinStatus.textContent = `Submitted ${count} join ${count === 1 ? 'request' : 'requests'} — pending Organization Admin approval.`;
+        window.location.hash = 'orgs';
+        window.location.reload();
+      } else {
+        joinStatus.textContent = data.error ?? 'Could not submit join request.';
+      }
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-withdraw-join]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.withdrawJoin;
+      const res = await fetch(`/api/${portalTenantId}/portal/join-requests`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) btn.closest('li')?.remove();
+    });
+  });
+</script>
+
+<script>
+  import * as maplibregl from 'maplibre-gl';
+  import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+  maplibregl.setWorkerUrl(maplibreWorkerUrl);
+  import 'maplibre-gl/dist/maplibre-gl.css';
+  import { stripNoisyBasemapLayers } from '../../../lib/map-visuals';
 
   const shell = document.querySelector<HTMLElement>('.portal-shell');
   const tenantId = shell?.dataset.tenantId ?? 'denver';
@@ -531,11 +594,6 @@ const pendingJoinCount = ownerJoinRequests.filter((r) => r.status === 'pending')
   const photoStatus = document.getElementById('portal-photo-status');
   const photoRemoveBtn = document.getElementById('portal-photo-remove') as HTMLButtonElement | null;
   let photoExplicitlyCleared = false;
-
-  document.getElementById('sign-out-btn')?.addEventListener('click', async () => {
-    await fetch('/api/auth/session', { method: 'DELETE' });
-    window.location.assign(`/${tenantId}/login`);
-  });
 
   photoInput?.addEventListener('change', async () => {
     const file = photoInput.files?.[0];
@@ -777,58 +835,6 @@ const pendingJoinCount = ownerJoinRequests.filter((r) => r.status === 'pending')
         statusEl.textContent = data.error ?? 'Could not save draft.';
       }
     }
-  });
-
-  const joinForm = document.getElementById('join-orgs-form') as HTMLFormElement | null;
-  const joinStatus = document.getElementById('join-orgs-status');
-  joinForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(joinForm);
-    const locationIds = fd.getAll('locationIds').map((v) => String(v).trim()).filter(Boolean);
-    const targetTenantIds = fd
-      .getAll('targetTenantIds')
-      .map((v) => String(v).trim().toLowerCase())
-      .filter(Boolean);
-    const customSlug = String(fd.get('customOrgSlug') ?? '')
-      .trim()
-      .replace(/^\/+/, '')
-      .toLowerCase();
-    if (customSlug) targetTenantIds.push(customSlug);
-    const note = String(fd.get('joinNote') ?? '');
-
-    const res = await fetch(`/api/${tenantId}/portal/join-requests`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ locationIds, targetTenantIds, note }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      created?: unknown[];
-      errors?: string[];
-      error?: string;
-    };
-    if (joinStatus) {
-      joinStatus.hidden = false;
-      if (res.ok) {
-        const count = data.created?.length ?? 1;
-        joinStatus.textContent = `Submitted ${count} join ${count === 1 ? 'request' : 'requests'} — pending Organization Admin approval.`;
-        window.location.hash = 'orgs';
-        window.location.reload();
-      } else {
-        joinStatus.textContent = data.error ?? 'Could not submit join request.';
-      }
-    }
-  });
-
-  document.querySelectorAll<HTMLButtonElement>('[data-withdraw-join]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.dataset.withdrawJoin;
-      const res = await fetch(`/api/${tenantId}/portal/join-requests`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-      if (res.ok) btn.closest('li')?.remove();
-    });
   });
 </script>
 
