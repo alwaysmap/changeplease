@@ -69,6 +69,7 @@ const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${enco
   ogImage={location.photo?.url ?? null}
   tenantSlug={tenantParam}
   brandName={coalitionName}
+  themePreset={tenant?.themePreset}
 >
   <article class="cafe-page">
     <a class="back-link" href={`/${encodeURIComponent(tenantParam)}?focus=${encodeURIComponent(location.slug)}`}>

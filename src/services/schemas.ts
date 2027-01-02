@@ -91,6 +91,7 @@ export const TenantSchema = z.looseObject({
   aboutText: z.string().default(''),
   websiteUrl: z.string().nullable().default(null),
   heroGraphic: z.object({ url: z.string() }).nullable().default(null),
+  themePreset: z.string().nullable().optional(),
   createdAt: z.string().nullable().default(null),
 });
 

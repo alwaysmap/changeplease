@@ -41,6 +41,7 @@ const [locations, types] = tenant
     description={tenant.aboutText || `Interactive directory map of organizations in ${tenant.displayName}.`}
     tenantSlug={tenantParam}
     brandName={tenant.displayName}
+    themePreset={tenant.themePreset}
   >
     <Locator
       locations={locations}

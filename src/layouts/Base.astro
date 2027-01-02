@@ -1,7 +1,9 @@
 ---
 import '../styles/global.css';
+import BrandLogo from '../components/BrandLogo.astro';
 import { resolveRoleBanner } from '../lib/role-context';
 import { resolvePublicOrigin } from '../lib/security';
+import { buildThemeStyleAttr, resolveThemeTokens } from '../lib/theme';
 import { getSessionFromRequest } from '../services/auth/session';
 
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
   brandName?: string;
   brandHref?: string;
   tagline?: string;
+  themePreset?: string | null;
 }
 
 const {
@@ -21,14 +24,16 @@ const {
   ogImage,
   canonical,
   tenantSlug,
-  brandName = 'Social Impact Directories',
+  brandName = 'ESE Maps',
   brandHref = tenantSlug ? `/${encodeURIComponent(tenantSlug)}` : '/',
-  tagline = 'Community directories of local organizations with a mission.',
+  tagline = 'Maps of local Employment Social Enterprises creating jobs & community impact.',
+  themePreset = null,
 } = Astro.props;
 const siteUrl = resolvePublicOrigin(Astro.request);
 const url = canonical ?? new URL(Astro.url.pathname, siteUrl).toString();
 const image = ogImage ??
-  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=Social+Impact+Directories%0AA+map+with+a+mission';
+  'https://placehold.co/1200x630/fcf3ec/1c1c1c/png?text=ESE+Maps%0AEmployment+Social+Enterprise+Directories';
+const themeStyle = buildThemeStyleAttr(resolveThemeTokens(themePreset));
 
 const sessionUser = await getSessionFromRequest(Astro.request);
 const roleBanner = sessionUser
@@ -36,10 +41,11 @@ const roleBanner = sessionUser
   : null;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" style={themeStyle}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
@@ -107,7 +113,12 @@ const roleBanner = sessionUser
       </div>
     )}
     <header class:list={['site', !tenantSlug && 'site--platform']}>
-      <h1><a href={brandHref} style="text-decoration:none;color:inherit;">{brandName}</a></h1>
+      <h1>
+        <a href={brandHref} class="brand-link" style="text-decoration:none;color:inherit;">
+          <BrandLogo size={22} />
+          <span>{brandName}</span>
+        </a>
+      </h1>
       <nav aria-label="Primary">
         {tenantSlug ? (
           <>
@@ -145,7 +156,7 @@ const roleBanner = sessionUser
           <>
             {' · '}
             <a href="/" class="site-footer__home" data-platform-home-link>
-              Social Impact Directories
+              ESE Maps
             </a>
           </>
         )}

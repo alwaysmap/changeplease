@@ -5,6 +5,7 @@ import {
   sanitizeMediaUrl,
   sanitizePlainText,
 } from '../../../../lib/security';
+import { isValidThemeChoice } from '../../../../lib/theme';
 import { resolveTenantId } from '../../../../lib/tenant-slugs';
 import { getAdminStore } from '../../../../services/admin';
 import { AuthError, assertTenantRole } from '../../../../services/auth/rbac';
@@ -53,6 +54,15 @@ export const POST: APIRoute = async ({ params, request }) => {
         return json({ error: 'Invalid hero graphic URL.' }, 400);
       }
       patch.heroGraphic = { url: safeHero };
+    }
+    if (body.themePreset === null || body.themePreset === '') {
+      patch.themePreset = null;
+    } else if (typeof body.themePreset === 'string') {
+      const cleanTheme = body.themePreset.trim().toLowerCase();
+      if (!isValidThemeChoice(cleanTheme)) {
+        return json({ error: 'Invalid theme preset or hex color.' }, 400);
+      }
+      patch.themePreset = cleanTheme;
     }
     if (typeof body.defaultZoom === 'number' && Number.isFinite(body.defaultZoom)) {
       patch.defaultZoom = body.defaultZoom;

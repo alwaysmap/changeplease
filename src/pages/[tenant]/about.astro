@@ -25,6 +25,7 @@ const description = tenant
     ogImage={tenant.heroGraphic?.url ?? null}
     tenantSlug={tenantParam}
     brandName={tenant.displayName}
+    themePreset={tenant.themePreset}
   >
     <article class="tenant-about">
       <a class="back-link" href={`/${encodeURIComponent(tenantParam)}`}>← Back to the map</a>

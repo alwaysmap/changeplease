@@ -16,6 +16,8 @@
   --accent: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
   --accent-hover: hsl(var(--accent-h) var(--accent-s) 22%);
   --active-glow: hsl(calc(var(--accent-h) + 35) 78% 55%);
+  --brand-heart: #e07a5f;
+  --brand-tint: #f2f7f5;
   --border: #e6e3dc;
   --pill-bg: #efece5;
   --radius: 6px;
@@ -153,7 +155,21 @@ header.site h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-header.site h1 a { color: inherit; }
+header.site h1 a {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+}
+header.site h1 a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand-logo {
+  flex-shrink: 0;
+  display: block;
+}
 header.site h1 a:hover { text-decoration: none; color: var(--accent); }
 header.site nav {
   display: flex;

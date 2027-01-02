@@ -4,6 +4,7 @@ import { resolveSelectableTypes } from '../../../lib/default-types';
 import { buildEmbedSnippet } from '../../../lib/qr';
 import { resolvePublicOrigin } from '../../../lib/security';
 import { resolveTenantId } from '../../../lib/tenant-slugs';
+import { THEME_PRESETS } from '../../../lib/theme';
 import { getAdminStore } from '../../../services/admin';
 import { canAccessAdmin } from '../../../services/auth/rbac';
 import { ADMIN_SECURITY_HEADERS, getSessionFromRequest } from '../../../services/auth/session';
@@ -526,6 +527,19 @@ const initialEmbedSnippet = buildEmbedSnippet({
         </label>
         <input type="hidden" name="heroGraphicUrl" id="tenant-hero-url" value={tenant.heroGraphic?.url ?? ''} />
         <p id="tenant-hero-status" class="admin-sub" role="status"></p>
+        <label>
+          <span>Directory Color Theme</span>
+          <select name="themePreset">
+            {THEME_PRESETS.map((preset) => (
+              <option
+                value={preset.key}
+                selected={(tenant.themePreset ?? 'forest') === preset.key}
+              >
+                {preset.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label class="checkbox-label">
           <input
             type="checkbox"
@@ -836,6 +850,7 @@ const initialEmbedSnippet = buildEmbedSnippet({
         aboutText: String(fd.get('aboutText') ?? ''),
         websiteUrl: websiteRaw || null,
         heroGraphicUrl: heroRaw || null,
+        themePreset: String(fd.get('themePreset') ?? '').trim() || null,
       }),
     });
     if (settingsStatus) {

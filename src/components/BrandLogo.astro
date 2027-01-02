@@ -1,0 +1,30 @@
+---
+// Cute, 100% themable inline SVG brand mark: a friendly rounded map pin
+// with a warm heart inside. Colors flow automatically from CSS variables
+// (--accent and --brand-heart) so any coalition theme re-colors the logo.
+interface Props {
+  size?: number;
+}
+
+const { size = 24 } = Astro.props;
+---
+<svg
+  class="brand-logo"
+  data-brand-logo
+  width={size}
+  height={size}
+  viewBox="0 0 32 32"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <path
+    d="M16 2.5C9.65 2.5 4.5 7.52 4.5 13.72C4.5 21.14 13.68 28.43 15.27 29.62C15.7 29.94 16.3 29.94 16.73 29.62C18.32 28.43 27.5 21.14 27.5 13.72C27.5 7.52 22.35 2.5 16 2.5Z"
+    fill="var(--accent, #2e6b5e)"
+  />
+  <circle cx="16" cy="13.5" r="7.2" fill="var(--surface, #ffffff)" />
+  <path
+    d="M16 17.85C15.78 17.85 15.56 17.77 15.39 17.61C12.97 15.42 11.45 14.04 11.45 12.42C11.45 11.12 12.46 10.1 13.75 10.1C14.54 10.1 15.3 10.49 15.76 11.1L16 11.42L16.24 11.1C16.7 10.49 17.46 10.1 18.25 10.1C19.54 10.1 20.55 11.12 20.55 12.42C20.55 14.04 19.03 15.42 16.61 17.61C16.44 17.77 16.22 17.85 16 17.85Z"
+    fill="var(--brand-heart, #e07a5f)"
+  />
+</svg>
