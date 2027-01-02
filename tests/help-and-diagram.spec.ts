@@ -111,4 +111,22 @@ test.describe('Help Center & Collective visual diagram', () => {
     await page.getByRole('button', { name: /site owner/i }).click();
     await expect(page).toHaveURL(/\/site-owner$/);
   });
+
+  test('/map aggregates approved businesses from public directories only (never unlisted or fictional /example)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('header.site nav a[href="/map"]')).toBeVisible();
+
+    const resp = await page.goto('/map');
+    expect(resp?.status()).toBe(200);
+    await expect(page.locator('main h1')).toContainText(/community map/i);
+    await expect(page.locator('#community-map')).toBeVisible();
+
+    // Public `denver` coalition is included; unlisted `portland-arts` and fictional `example` are excluded.
+    const bodyText = (await page.locator('main').textContent()) ?? '';
+    expect(bodyText).toContain('Denver Social Impact Coalition');
+    expect(bodyText).not.toContain('Portland Community Arts Alliance');
+    expect(bodyText).not.toContain('Riverbend Community Network');
+  });
 });
